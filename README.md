@@ -3,6 +3,11 @@
 App web de DJ (HTML, CSS e JavaScript puro + Web Audio API) para iPad (Safari) e PC.
 Sem framework e sem build: é só servir a pasta.
 
+## Testar sem PC (iPad/iPhone)
+
+O app fica numa página privada do claude.ai. A cada etapa ela é atualizada
+e você só abre o link no Safari. O link é o mesmo de sempre.
+
 ## Rodar no PC
 
 Na pasta do projeto:
