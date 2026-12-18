@@ -34,6 +34,7 @@ Abra http://localhost:8000
 | `js/deck-view.js` | Liga um deck aos botões da tela |
 | `js/crossfader.js` | Crossfader com curva equal-power |
 | `js/auto-transition.js` | Transição automática de 8 s |
+| `js/audio-params.js` | Muda ganhos com uma rampa curta, sem estalos |
 | `js/format.js` | Funções pequenas de texto (tempo, nome) |
 
 ## Tela bloqueada no iPad
@@ -46,3 +47,12 @@ O Safari pode suspender o áudio quando a tela bloqueia. Para tocar em festa:
 - O app pede para manter a tela acesa (Wake Lock), mas isso só funciona em `https://`
   ou `localhost`. Pelo IP da rede (`http://192.168...`) não funciona.
 - Se o áudio for pausado pelo sistema, a tela "Toque para começar" volta: um toque retoma.
+
+## Depurar no console
+
+Abra o console do navegador (F12 no PC) e digite `dj`. Exemplos:
+
+```js
+dj.crossfader.inputA.gain.value   // ganho atual do lado A
+dj.deckA.position                 // posição (s) da música no deck A
+```

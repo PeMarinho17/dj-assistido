@@ -6,8 +6,9 @@
 //
 // Posição: 0 = só deck A, 1 = só deck B.
 
+import { smoothSetParam } from './audio-params.js';
+
 const CURVE_POINTS = 256;   // resolução da automação durante a transição
-const SMOOTHING = 0.015;    // s: suaviza movimentos manuais (evita "estalos")
 
 export function equalPowerGains(position) {
   const angle = position * Math.PI / 2;
@@ -42,12 +43,8 @@ export class Crossfader {
     this.ramp = null;
     this.value = clamp01(position);
     const { a, b } = equalPowerGains(this.value);
-    const now = this.ctx.currentTime;
-    for (const [param, target] of [[this.inputA.gain, a], [this.inputB.gain, b]]) {
-      param.cancelScheduledValues(now);
-      param.setValueAtTime(param.value, now);
-      param.linearRampToValueAtTime(target, now + SMOOTHING);
-    }
+    smoothSetParam(this.inputA.gain, a, this.ctx);
+    smoothSetParam(this.inputB.gain, b, this.ctx);
   }
 
   // Movimento automático. A curva é agendada direto no motor de áudio
@@ -77,6 +74,12 @@ export class Crossfader {
   // Chamado no fim da rampa: fixa o valor final e libera o controle manual.
   finishRamp() {
     if (this.ramp) this.setPosition(this.ramp.to);
+  }
+
+  // Interrompe a rampa no meio e congela o crossfader onde ele está agora.
+  // (setPosition apaga a curva agendada no motor de áudio.)
+  cancelRamp() {
+    if (this.ramp) this.setPosition(this.position);
   }
 }
 

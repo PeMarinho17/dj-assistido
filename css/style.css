@@ -97,7 +97,6 @@ html, body {
 .btn:disabled { opacity: 0.35; cursor: default; }
 .btn-play.is-playing { background: var(--accent); color: #0b1a0c; }
 .btn-auto { background: #5c3fd1; min-height: 96px; }
-.btn-auto.is-running { background: #8e6cf5; }
 .btn-big { min-height: 96px; padding: 0 48px; font-size: 1.6rem; background: var(--accent); color: #0b1a0c; }
 
 /* O input de arquivo fica invisível por cima do botão (não usamos display:none
@@ -111,25 +110,36 @@ html, body {
 .crossfader-label:first-child { color: var(--deck-a); }
 .crossfader-label:last-child { color: var(--deck-b); }
 
-#crossfader {
+/* Estilo comum a todos os sliders (crossfader e volumes). */
+.fader {
   flex: 1;
+  width: 100%;
   -webkit-appearance: none;
   appearance: none;
   height: 72px;
   background: transparent;
   touch-action: none; /* o arraste do dedo não rola a página */
 }
-#crossfader::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: #3a3a4c; }
-#crossfader::-moz-range-track { height: 14px; border-radius: 7px; background: #3a3a4c; }
-#crossfader::-webkit-slider-thumb {
+.fader::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: #3a3a4c; }
+.fader::-moz-range-track { height: 14px; border-radius: 7px; background: #3a3a4c; }
+.fader::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 44px; height: 68px; margin-top: -27px;
   border-radius: 10px; background: #e8e8ee; border: 3px solid #555;
 }
-#crossfader::-moz-range-thumb {
+.fader::-moz-range-thumb {
   width: 44px; height: 68px; border-radius: 10px; background: #e8e8ee; border: 3px solid #555;
 }
-#crossfader:disabled { opacity: 0.8; }
+.fader:disabled { opacity: 0.8; }
+
+/* Volumes por canal */
+.volumes { display: flex; flex-direction: column; gap: 4px; }
+.volume { display: flex; align-items: center; gap: 12px; }
+.volume-label { width: 5.5em; font-weight: 700; }
+.volume:first-child .volume-label { color: var(--deck-a); }
+.volume:last-child .volume-label { color: var(--deck-b); }
+
+.btn-auto.is-running { background: #c62828; }
 
 .audio-status { margin: 0; text-align: center; color: var(--muted); }
 .audio-status.is-running { color: var(--accent); }

@@ -41,9 +41,20 @@
     <section class="mixer">
       <p id="audio-status" class="audio-status">Som: aguardando toque</p>
 
+      <div class="volumes">
+        <label class="volume">
+          <span class="volume-label">Volume A</span>
+          <input id="volume-a" class="fader" type="range" min="0" max="100" step="1" value="100">
+        </label>
+        <label class="volume">
+          <span class="volume-label">Volume B</span>
+          <input id="volume-b" class="fader" type="range" min="0" max="100" step="1" value="100">
+        </label>
+      </div>
+
       <div class="crossfader">
         <span class="crossfader-label">A</span>
-        <input id="crossfader" type="range" min="0" max="1000" step="1" value="500" aria-label="Crossfader">
+        <input id="crossfader" class="fader" type="range" min="0" max="1000" step="1" value="500" aria-label="Crossfader">
         <span class="crossfader-label">B</span>
       </div>
 

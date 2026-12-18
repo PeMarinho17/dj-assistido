@@ -48,4 +48,13 @@ export class AutoTransition {
       from.stop();
     }, duration * 1000);
   }
+
+  // O DJ assume o controle: o crossfader para onde está e os dois decks
+  // continuam tocando. Nada é desfeito "escondido".
+  cancel() {
+    if (!this.isRunning) return;
+    clearTimeout(this.timer);
+    this.timer = null;
+    this.crossfader.cancelRamp();
+  }
 }

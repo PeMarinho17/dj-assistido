@@ -39,6 +39,12 @@ const unlockAudio = setupAudioUnlock(ctx, (state) => {
 });
 $('#start-button').addEventListener('click', unlockAudio);
 
+// --- Volume por canal ---
+for (const [deck, id] of [[deckA, '#volume-a'], [deckB, '#volume-b']]) {
+  const fader = $(id);
+  fader.addEventListener('input', () => deck.setVolume(fader.value / 100));
+}
+
 // --- Crossfader manual ---
 const slider = $('#crossfader');
 slider.addEventListener('input', () => {
@@ -48,7 +54,12 @@ slider.addEventListener('input', () => {
 // --- Transição automática ---
 const autoButton = $('#auto-transition');
 autoButton.addEventListener('click', () => {
-  if (autoTransition.isRunning) return;
+  // Durante a transição, o mesmo botão vira "Cancelar".
+  if (autoTransition.isRunning) {
+    autoTransition.cancel();
+    showMessage('Transição cancelada: os dois decks seguem tocando, o crossfader é seu.');
+    return;
+  }
   const plan = planTransition(deckA, deckB, crossfader.position);
   if (plan.error) {
     showMessage(plan.error);
@@ -72,9 +83,13 @@ function renderLoop() {
 
   autoButton.classList.toggle('is-running', running);
   autoButton.textContent = running
-    ? `Transição… ${Math.ceil(autoTransition.secondsLeft)} s`
+    ? `Cancelar transição (${Math.ceil(autoTransition.secondsLeft)} s)`
     : `Transição automática (${TRANSITION_SECONDS} s)`;
 
   requestAnimationFrame(renderLoop);
 }
 requestAnimationFrame(renderLoop);
+
+// Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
+// Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
+window.dj = { ctx, deckA, deckB, crossfader, autoTransition };
