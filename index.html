@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <!-- Sem zoom por toque duplo: num app de DJ, zoom acidental atrapalha. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#101014">
+  <title>DJ Assistido</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <!-- O Safari só libera áudio depois de um toque: esta tela pede esse toque. -->
+  <div id="start-overlay" class="overlay">
+    <button id="start-button" class="btn btn-big" type="button">Toque para começar</button>
+    <p class="overlay-hint">O navegador só libera o som depois de um toque na tela.</p>
+  </div>
+
+  <p class="rotate-hint">Gire o aparelho para a horizontal 🔄</p>
+
+  <main class="app">
+    <section class="deck" id="deck-a">
+      <header class="deck-header">
+        <span class="deck-letter">A</span>
+        <h2 class="deck-title">Nenhuma música</h2>
+      </header>
+      <p class="deck-time">0:00 / 0:00</p>
+      <div class="deck-progress"><div class="deck-progress-bar"></div></div>
+      <label class="btn btn-load">
+        Carregar música
+        <input class="file-input" type="file" accept="audio/*">
+      </label>
+      <div class="deck-buttons">
+        <button class="btn btn-play" type="button" disabled>▶ Play</button>
+        <button class="btn btn-stop" type="button" disabled>■ Stop</button>
+      </div>
+    </section>
+
+    <section class="mixer">
+      <p id="audio-status" class="audio-status">Som: aguardando toque</p>
+
+      <div class="crossfader">
+        <span class="crossfader-label">A</span>
+        <input id="crossfader" type="range" min="0" max="1000" step="1" value="500" aria-label="Crossfader">
+        <span class="crossfader-label">B</span>
+      </div>
+
+      <button id="auto-transition" class="btn btn-auto" type="button">Transição automática (8 s)</button>
+      <p id="message" class="message" role="status"></p>
+    </section>
+
+    <section class="deck" id="deck-b">
+      <header class="deck-header">
+        <span class="deck-letter">B</span>
+        <h2 class="deck-title">Nenhuma música</h2>
+      </header>
+      <p class="deck-time">0:00 / 0:00</p>
+      <div class="deck-progress"><div class="deck-progress-bar"></div></div>
+      <label class="btn btn-load">
+        Carregar música
+        <input class="file-input" type="file" accept="audio/*">
+      </label>
+      <div class="deck-buttons">
+        <button class="btn btn-play" type="button" disabled>▶ Play</button>
+        <button class="btn btn-stop" type="button" disabled>■ Stop</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

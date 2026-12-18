@@ -1,0 +1,158 @@
+/* Tema escuro (bom em festa) e alvos de toque grandes (mín. ~64 px). */
+:root {
+  --bg: #101014;
+  --panel: #1c1c24;
+  --text: #f2f2f5;
+  --muted: #9a9aab;
+  --deck-a: #29b6f6;
+  --deck-b: #ff7043;
+  --accent: #66bb6a;
+  --radius: 16px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  /* Evita seleção de texto e o menu de "copiar" ao segurar o dedo. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Layout em paisagem: Deck A | Mixer | Deck B */
+.app {
+  display: grid;
+  grid-template-columns: 1fr minmax(260px, 0.8fr) 1fr;
+  gap: 16px;
+  height: 100dvh;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+           max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.deck, .mixer {
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+#deck-a { border-top: 6px solid var(--deck-a); }
+#deck-b { border-top: 6px solid var(--deck-b); }
+.mixer { justify-content: center; }
+
+.deck-header { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.deck-letter { font-size: 2.5rem; font-weight: 800; }
+#deck-a .deck-letter { color: var(--deck-a); }
+#deck-b .deck-letter { color: var(--deck-b); }
+
+.deck-title {
+  margin: 0;
+  font-size: 1.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deck-time { margin: 0; font-size: 2rem; font-variant-numeric: tabular-nums; }
+
+.deck-progress { height: 10px; background: #2c2c38; border-radius: 5px; overflow: hidden; }
+.deck-progress-bar {
+  height: 100%;
+  width: 100%;
+  transform-origin: left;
+  transform: scaleX(0);
+  background: var(--muted);
+}
+#deck-a .deck-progress-bar { background: var(--deck-a); }
+#deck-b .deck-progress-bar { background: var(--deck-b); }
+
+.deck-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: auto; }
+
+/* Botões */
+.btn {
+  min-height: 72px;
+  border: none;
+  border-radius: var(--radius);
+  background: #34344a;
+  color: var(--text);
+  font-size: 1.3rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation; /* tira o atraso de toque duplo */
+}
+.btn:active:not(:disabled) { transform: scale(0.97); filter: brightness(1.2); }
+.btn:disabled { opacity: 0.35; cursor: default; }
+.btn-play.is-playing { background: var(--accent); color: #0b1a0c; }
+.btn-auto { background: #5c3fd1; min-height: 96px; }
+.btn-auto.is-running { background: #8e6cf5; }
+.btn-big { min-height: 96px; padding: 0 48px; font-size: 1.6rem; background: var(--accent); color: #0b1a0c; }
+
+/* O input de arquivo fica invisível por cima do botão (não usamos display:none
+   porque o Safari do iOS às vezes ignora o toque em inputs escondidos assim). */
+.btn-load { position: relative; overflow: hidden; }
+.file-input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+
+/* Crossfader com "pegador" grande para o dedo */
+.crossfader { display: flex; align-items: center; gap: 12px; }
+.crossfader-label { font-size: 1.6rem; font-weight: 800; }
+.crossfader-label:first-child { color: var(--deck-a); }
+.crossfader-label:last-child { color: var(--deck-b); }
+
+#crossfader {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 72px;
+  background: transparent;
+  touch-action: none; /* o arraste do dedo não rola a página */
+}
+#crossfader::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: #3a3a4c; }
+#crossfader::-moz-range-track { height: 14px; border-radius: 7px; background: #3a3a4c; }
+#crossfader::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 44px; height: 68px; margin-top: -27px;
+  border-radius: 10px; background: #e8e8ee; border: 3px solid #555;
+}
+#crossfader::-moz-range-thumb {
+  width: 44px; height: 68px; border-radius: 10px; background: #e8e8ee; border: 3px solid #555;
+}
+#crossfader:disabled { opacity: 0.8; }
+
+.audio-status { margin: 0; text-align: center; color: var(--muted); }
+.audio-status.is-running { color: var(--accent); }
+.message { margin: 0; min-height: 3em; text-align: center; color: #ffd54f; }
+
+/* Tela inicial que pede o primeiro toque */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgba(10, 10, 14, 0.96);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+.overlay.is-hidden { display: none; }
+.overlay-hint { color: var(--muted); padding: 0 24px; text-align: center; }
+
+/* Em retrato o app empilha e mostra um aviso para girar. */
+.rotate-hint { display: none; }
+@media (orientation: portrait) {
+  .app { grid-template-columns: 1fr; height: auto; }
+  .rotate-hint { display: block; margin: 12px; text-align: center; color: #ffd54f; }
+}

@@ -1,0 +1,85 @@
+// Crossfader com curva "equal-power" (potência constante).
+//
+// Com uma curva linear (A = 1 - x, B = x), no meio os dois ficam em 0,5 e o
+// volume percebido cai (~ -3 dB): parece que a música "some" no meio da mixagem.
+// Com seno/cosseno, A² + B² = 1 sempre → a energia total fica constante.
+//
+// Posição: 0 = só deck A, 1 = só deck B.
+
+const CURVE_POINTS = 256;   // resolução da automação durante a transição
+const SMOOTHING = 0.015;    // s: suaviza movimentos manuais (evita "estalos")
+
+export function equalPowerGains(position) {
+  const angle = position * Math.PI / 2;
+  return { a: Math.cos(angle), b: Math.sin(angle) };
+}
+
+export class Crossfader {
+  constructor(ctx, destination) {
+    this.ctx = ctx;
+    this.inputA = ctx.createGain();
+    this.inputB = ctx.createGain();
+    this.inputA.connect(destination);
+    this.inputB.connect(destination);
+
+    this.value = 0.5;
+    this.ramp = null; // { from, to, startTime, duration } durante uma transição
+    this.setPosition(0.5);
+  }
+
+  // Posição atual (durante uma rampa, calcula onde ela está agora).
+  get position() {
+    if (!this.ramp) return this.value;
+    const { from, to, startTime, duration } = this.ramp;
+    const progress = clamp01((this.ctx.currentTime - startTime) / duration);
+    return from + (to - from) * progress;
+  }
+
+  get isRamping() { return this.ramp !== null; }
+
+  // Movimento manual (slider).
+  setPosition(position) {
+    this.ramp = null;
+    this.value = clamp01(position);
+    const { a, b } = equalPowerGains(this.value);
+    const now = this.ctx.currentTime;
+    for (const [param, target] of [[this.inputA.gain, a], [this.inputB.gain, b]]) {
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(param.value, now);
+      param.linearRampToValueAtTime(target, now + SMOOTHING);
+    }
+  }
+
+  // Movimento automático. A curva é agendada direto no motor de áudio
+  // (setValueCurveAtTime): fica precisa mesmo se a tela travar ou a aba
+  // desacelerar a animação. A interface só "lê" a posição para desenhar.
+  rampTo(target, duration) {
+    const from = this.position;
+    const to = clamp01(target);
+    const curveA = new Float32Array(CURVE_POINTS);
+    const curveB = new Float32Array(CURVE_POINTS);
+    for (let i = 0; i < CURVE_POINTS; i++) {
+      const gains = equalPowerGains(from + (to - from) * (i / (CURVE_POINTS - 1)));
+      curveA[i] = gains.a;
+      curveB[i] = gains.b;
+    }
+
+    const now = this.ctx.currentTime;
+    this.inputA.gain.cancelScheduledValues(now);
+    this.inputB.gain.cancelScheduledValues(now);
+    this.inputA.gain.setValueCurveAtTime(curveA, now, duration);
+    this.inputB.gain.setValueCurveAtTime(curveB, now, duration);
+
+    this.ramp = { from, to, startTime: now, duration };
+    this.value = to;
+  }
+
+  // Chamado no fim da rampa: fixa o valor final e libera o controle manual.
+  finishRamp() {
+    if (this.ramp) this.setPosition(this.ramp.to);
+  }
+}
+
+function clamp01(x) {
+  return Math.min(1, Math.max(0, x));
+}

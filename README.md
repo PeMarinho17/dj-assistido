@@ -1,0 +1,48 @@
+# DJ Assistido
+
+App web de DJ (HTML, CSS e JavaScript puro + Web Audio API) para iPad (Safari) e PC.
+Sem framework e sem build: é só servir a pasta.
+
+## Rodar no PC
+
+Na pasta do projeto:
+
+```bash
+python3 -m http.server 8000      # Windows: py -m http.server 8000
+```
+
+Abra http://localhost:8000
+
+> Por que um servidor e não abrir o `index.html` direto? Os arquivos JS usam
+> `import`/`export` (módulos), e o navegador bloqueia módulos em `file://`.
+
+## Testar no iPad (mesma rede Wi-Fi do PC)
+
+1. Descubra o IP do PC (`ipconfig` no Windows, `ip addr` ou `ifconfig` no Linux/Mac).
+2. No Safari do iPad, abra `http://IP-DO-PC:8000`.
+3. Se não abrir, libere a porta 8000 no firewall do PC.
+
+## Estrutura
+
+| Arquivo | O que faz |
+|---|---|
+| `js/main.js` | Monta o grafo de áudio e liga a interface |
+| `js/audio-engine.js` | Cria o `AudioContext` e o volume master |
+| `js/audio-unlock.js` | Libera o áudio no primeiro toque (regra do iOS) e recupera após interrupções |
+| `js/wake-lock.js` | Tenta manter a tela acesa |
+| `js/deck.js` | Um deck: carrega, toca, pausa, para |
+| `js/deck-view.js` | Liga um deck aos botões da tela |
+| `js/crossfader.js` | Crossfader com curva equal-power |
+| `js/auto-transition.js` | Transição automática de 8 s |
+| `js/format.js` | Funções pequenas de texto (tempo, nome) |
+
+## Tela bloqueada no iPad
+
+O Safari pode suspender o áudio quando a tela bloqueia. Para tocar em festa:
+
+- Ajustes → Tela e Brilho → Bloqueio Automático → **Nunca** (o mais garantido).
+- Deixe o iPad na tomada.
+- Opcional: Acesso Guiado (Ajustes → Acessibilidade) prende o iPad no app e evita toques acidentais fora dele.
+- O app pede para manter a tela acesa (Wake Lock), mas isso só funciona em `https://`
+  ou `localhost`. Pelo IP da rede (`http://192.168...`) não funciona.
+- Se o áudio for pausado pelo sistema, a tela "Toque para começar" volta: um toque retoma.

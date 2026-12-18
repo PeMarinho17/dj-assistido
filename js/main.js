@@ -1,0 +1,80 @@
+// Ponto de entrada: monta o grafo de áudio e liga a interface.
+//
+// Grafo:  Deck A ─┐
+//                 ├─ Crossfader (ganho A / ganho B) ─ Master ─ Saída
+//         Deck B ─┘
+
+import { createAudioEngine } from './audio-engine.js';
+import { setupAudioUnlock } from './audio-unlock.js';
+import { Crossfader } from './crossfader.js';
+import { Deck } from './deck.js';
+import { createDeckView } from './deck-view.js';
+import { AutoTransition, planTransition, TRANSITION_SECONDS } from './auto-transition.js';
+
+const $ = (selector) => document.querySelector(selector);
+
+const { ctx, master } = createAudioEngine();
+const crossfader = new Crossfader(ctx, master);
+const deckA = new Deck(ctx, crossfader.inputA, 'A');
+const deckB = new Deck(ctx, crossfader.inputB, 'B');
+const autoTransition = new AutoTransition(ctx, crossfader);
+
+const messageEl = $('#message');
+const showMessage = (text) => { messageEl.textContent = text; };
+
+const views = [
+  createDeckView(deckA, $('#deck-a'), showMessage),
+  createDeckView(deckB, $('#deck-b'), showMessage),
+];
+
+// --- Desbloqueio do áudio (iOS) ---
+const overlay = $('#start-overlay');
+const audioStatus = $('#audio-status');
+const unlockAudio = setupAudioUnlock(ctx, (state) => {
+  const running = state === 'running';
+  audioStatus.textContent = running ? 'Som: ativo' : 'Som: pausado — toque na tela';
+  audioStatus.classList.toggle('is-running', running);
+  // Se o sistema pausar o áudio (ex.: tela bloqueada), a tela de toque volta.
+  overlay.classList.toggle('is-hidden', running);
+});
+$('#start-button').addEventListener('click', unlockAudio);
+
+// --- Crossfader manual ---
+const slider = $('#crossfader');
+slider.addEventListener('input', () => {
+  crossfader.setPosition(slider.value / 1000);
+});
+
+// --- Transição automática ---
+const autoButton = $('#auto-transition');
+autoButton.addEventListener('click', () => {
+  if (autoTransition.isRunning) return;
+  const plan = planTransition(deckA, deckB, crossfader.position);
+  if (plan.error) {
+    showMessage(plan.error);
+    return;
+  }
+  showMessage(`Transição: deck ${plan.from.label} → deck ${plan.to.label}`);
+  autoTransition.start(plan);
+});
+
+// --- Atualiza a tela a cada quadro ---
+let wasRunning = false;
+
+function renderLoop() {
+  for (const view of views) view.render();
+
+  const running = autoTransition.isRunning;
+  slider.disabled = running;
+  // Durante a transição (e no quadro em que ela termina) o slider segue o crossfader.
+  if (running || wasRunning) slider.value = Math.round(crossfader.position * 1000);
+  wasRunning = running;
+
+  autoButton.classList.toggle('is-running', running);
+  autoButton.textContent = running
+    ? `Transição… ${Math.ceil(autoTransition.secondsLeft)} s`
+    : `Transição automática (${TRANSITION_SECONDS} s)`;
+
+  requestAnimationFrame(renderLoop);
+}
+requestAnimationFrame(renderLoop);
