@@ -1,0 +1,55 @@
+# Roadmap
+
+Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad (web) · ❌ impossível no Safari do iPad
+
+## Feito
+- ✅ 2 decks, crossfader equal-power, transição automática
+- ✅ Waveform (zoom + visão geral), tocar para pular
+- ✅ BPM automático com confiança, Sync, ÷2 / ×2
+- ✅ Beatgrid, frases de 16/32 tempos, correção "1 AQUI"
+- ✅ Transição que entra no começo da frase
+- ✅ EQ de 3 bandas, filtro, troca de graves automática
+
+## Etapa 5 — Biblioteca 🔜
+- Adicionar várias músicas de uma vez (no iPad não dá para escolher pasta, só vários arquivos)
+- Analisar uma por vez e guardar só o resumo: BPM, tom (Camelot), energia, intro/drop/outro
+- Guardar a análise no aparelho (IndexedDB) para não analisar de novo
+- Busca, ordenar por BPM, tom e energia, selo "combina com a que está tocando"
+
+## Etapa 6 — Auto DJ 📋
+- Tela simples: lista + botões grandes "Pular" e "Segurar"
+- Mostra o plano ("daqui a 32 tempos entra X no drop, troca de grave")
+- Estilos de transição: Suave, Clube (bass swap), Echo out, Filtro, Corte
+- Pontos de entrada e saída automáticos (mix-in/mix-out) por frase
+- Escolhe a próxima por BPM, tom e energia; usa echo out quando o salto de BPM é grande
+
+## Etapa 7 — Pré-escuta no fone 📋 ⚠️
+- Cabo divisor: master no lado esquerdo e fone no lado direito (ChannelMerger)
+
+## Etapa 8 — Ferramentas de DJ 📋
+- Hot cues (8 pads), cues automáticos nas frases
+- Loops (1/2/4/8/16 tempos), auto-loop, beat jump
+- Quantize, slip mode
+- Pitch fader fino, nudge (empurrar a batida) e jog
+- Waveform colorida por frequência, nomes das partes (intro/drop/break/outro)
+
+## Etapa 9 — Efeitos 📋
+- Beat FX sincronizados: echo, delay, reverb, flanger, roll
+- Botão de pânico: loop de emergência quando a próxima música não estiver pronta
+- VU meters e limitador no master; ganho automático (deixa as faixas no mesmo volume)
+
+## Etapa 10 — Modos 📋
+- Modo Fácil (Auto DJ + poucos botões) e Modo Pro (tudo), trocando sem parar o som
+- Dicas na tela para iniciantes
+
+## Etapa 11 — Extras 📋
+- Gravar o set (MediaRecorder) e baixar o arquivo
+- Instalar na Tela de Início (PWA)
+- Keylock / master tempo (SoundTouchJS) — testar se o iPad aguenta
+- Histórico do que tocou
+
+## Mais tarde / limites
+- ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido
+- ❌ Controladora MIDI: o Safari do iPad não tem Web MIDI
+- ❌ Placa de som com várias saídas: o Safari não deixa escolher saída
+- ❌ Spotify: a política deles proíbe mixar
