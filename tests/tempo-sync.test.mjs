@@ -51,9 +51,23 @@ test('syncDeck ajusta a velocidade e explica', () => {
   assert.match(message, /Deck B a 128,0 BPM \(velocidade \+3,2%, tom \+0,5 semitom\)/);
 });
 
-test('syncDeck avisa mudança grande (house 124 → trap 140)', () => {
-  const message = syncDeck(fakeDeck('B', 124), fakeDeck('A', 140));
+test('syncDeck avisa mudança grande (house 128 → trap 140)', () => {
+  const message = syncDeck(fakeDeck('B', 128), fakeDeck('A', 140));
   assert.match(message, /Mudança grande/);
+});
+
+test('syncDeck NÃO acelera demais (sertanejo 100 → house 128: voz fina)', () => {
+  const incoming = fakeDeck('B', 100, 1.2);
+  const message = syncDeck(incoming, fakeDeck('A', 128));
+  assert.equal(incoming.rate, 1);
+  assert.match(message, /BPM muito diferente \(100 × 128\).*voz ficaria fina \(\+28%\)/);
+});
+
+test('syncDeck NÃO freia demais (sertanejo 90 → house 128: voz grossa)', () => {
+  const incoming = fakeDeck('B', 90);
+  const message = syncDeck(incoming, fakeDeck('A', 128));
+  assert.equal(incoming.rate, 1);
+  assert.match(message, /voz ficaria grossa/);
 });
 
 test('syncDeck sem BPM não mexe e explica', () => {

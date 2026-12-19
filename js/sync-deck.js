@@ -3,7 +3,7 @@
 // assistente sempre diga o que fez, sem mudar o tom "escondido").
 
 import { formatDecimal, formatSigned } from './format.js';
-import { BIG_CHANGE, semitones, syncRate } from './tempo-sync.js';
+import { BIG_CHANGE, SYNC_MAX, semitones, syncRate } from './tempo-sync.js';
 
 export function syncDeck(deck, master) {
   if (!deck.bpm || !master.currentBpm) {
@@ -11,6 +11,13 @@ export function syncDeck(deck, master) {
   }
 
   const rate = syncRate(master.currentBpm, deck.bpm);
+  if (Math.abs(rate - 1) > SYNC_MAX) {
+    deck.setRate(1);
+    return `BPM muito diferente (${Math.round(deck.bpm)} × ${Math.round(master.currentBpm)}): `
+      + `o deck ${deck.label} fica na velocidade original, senão a voz ficaria `
+      + `${rate > 1 ? 'fina' : 'grossa'} (${formatSigned((rate - 1) * 100, 0, '%')}). `
+      + 'Faça a passagem por corte ou eco, sem misturar as batidas.';
+  }
   deck.setRate(rate);
 
   const parts = [
