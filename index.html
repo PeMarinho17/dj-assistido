@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#101014">
   <title>DJ Assistido</title>
-  <meta name="claude:search" content="App de DJ no navegador com dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM, sync e entrada no começo da frase (beatgrid), troca de graves e filtro automáticos, mixer com EQ de 3 bandas e sliders multitoque (vários dedos ao mesmo tempo), pads de performance em cada deck (8 hot cues com cues automáticos de início, entrada, drop e saída; loops de ¼ a 32 tempos com slip; beat jump; quantize), pitch fino de ±8/16/50% com nudge, jog arrastando a waveform, waveform colorida por frequência (grave vermelho, médio verde, agudo azul) e partes da música marcadas (intro, drop, break, outro), pré-escuta no fone com botão CUE por canal (som dividido: esquerda = festa, direita = fone, ou placa de som de 4 saídas), mistura cue/master e volume do fone, biblioteca que analisa várias músicas (BPM, tom Camelot, energia, drop) e ordena pelas que combinam com a que está tocando, Auto DJ que toca a lista sozinho e escolhe entre 8 técnicas de transição (mistura longa com EQ, troca de grave, filtro cruzado, eco, loop roll, freio de vinil, reverb, corte no 1) conforme BPM, tom e energia, explicando o porquê, com botões Pular, Segurar e escolher a próxima, waveform rolando estilo CDJ e visão geral da faixa. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Interface escura em paisagem com botões grandes para toque no iPad, parecida com um controlador de DJ.">
+  <meta name="claude:search" content="App de DJ no navegador com dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM, sync e entrada no começo da frase (beatgrid), troca de graves e filtro automáticos, mixer com EQ de 3 bandas e sliders multitoque (vários dedos ao mesmo tempo), pads de performance em cada deck (8 hot cues com cues automáticos de início, entrada, drop e saída; loops de ¼ a 32 tempos com slip; beat jump; quantize), pitch fino de ±8/16/50% com nudge, jog arrastando a waveform, waveform colorida por frequência (grave vermelho, médio verde, agudo azul) e partes da música marcadas (intro, drop, break, outro), página de efeitos sincronizados com a batida (eco, reverb, flanger, trans) por deck, botão SOS de emergência que põe a música num loop, medidores de volume (VU) do master e dos canais, limitador no master e auto-ganho que deixa as músicas no mesmo volume, pré-escuta no fone com botão CUE por canal (som dividido: esquerda = festa, direita = fone, ou placa de som de 4 saídas), mistura cue/master e volume do fone, biblioteca que analisa várias músicas (BPM, tom Camelot, energia, drop) e ordena pelas que combinam com a que está tocando, Auto DJ que toca a lista sozinho e escolhe entre 8 técnicas de transição (mistura longa com EQ, troca de grave, filtro cruzado, eco, loop roll, freio de vinil, reverb, corte no 1) conforme BPM, tom e energia, explicando o porquê, com botões Pular, Segurar e escolher a próxima, waveform rolando estilo CDJ e visão geral da faixa. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Interface escura em paisagem com botões grandes para toque no iPad, parecida com um controlador de DJ.">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/main.js"></script>
 </head>
@@ -65,13 +65,33 @@
     </section>
 
     <section class="mixer">
-      <p id="audio-status" class="audio-status">Som: aguardando toque</p>
-
-      <!-- Canais A e B: os controles (EQ, filtro, volume) são criados pelo mixer-view.js -->
-      <div class="channels">
-        <div class="channel" id="channel-a"><p class="channel-title">A</p></div>
-        <div class="channel" id="channel-b"><p class="channel-title">B</p></div>
+      <!-- Abas do mixer + botão de emergência -->
+      <div class="mixer-top">
+        <div class="mixer-tabs">
+          <button class="btn mixer-tab is-on" type="button" data-page="mixer">MIXER</button>
+          <button class="btn mixer-tab" type="button" data-page="fx">EFEITOS</button>
+        </div>
+        <button id="panic" class="btn btn-panic" type="button" aria-label="Emergência: loop na música que está tocando">🆘 SOS</button>
       </div>
+
+      <!-- Medidor do master (esquerda/direita) e luz do limitador (ver meters.js) -->
+      <div class="master-meter">
+        <p id="audio-status" class="audio-status">Som: aguardando toque</p>
+        <div class="master-bars">
+          <div class="meter" id="meter-left"><div class="meter-fill"></div></div>
+          <div class="meter" id="meter-right"><div class="meter-fill"></div></div>
+        </div>
+        <span id="limit-light" class="limit-light">LIMIT</span>
+      </div>
+
+      <!-- Página MIXER: canais A e B (controles criados pelo mixer-view.js) -->
+      <div class="channels mixer-page" data-page="mixer">
+        <div class="channel" id="channel-a"><p class="channel-title">A</p><div class="meter channel-meter"><div class="meter-fill"></div></div></div>
+        <div class="channel" id="channel-b"><p class="channel-title">B</p><div class="meter channel-meter"><div class="meter-fill"></div></div></div>
+      </div>
+
+      <!-- Página EFEITOS: beat FX e auto-ganho (criados pelo fx-view.js) -->
+      <div class="fx-page mixer-page" data-page="fx" hidden></div>
 
       <div class="crossfader">
         <span class="crossfader-label">A</span>

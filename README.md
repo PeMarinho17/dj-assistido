@@ -69,6 +69,10 @@ Abra http://localhost:8000
 | `js/pads-view.js` | Pads na tela: abas CUES / LOOP / PULO, Q (quantize) e ✕ (apagar) |
 | `js/pitch-view.js` | Pitch fino (±8/16/50%) e nudge ◀◀ ▶▶ (segurar para empurrar a batida) |
 | `js/track-sections.js` | Partes da música (INTRO, DROP, BREAK, OUTRO) pelo grave de cada frase |
+| `js/beat-fx.js` | Efeitos no ritmo por deck: ECO, REVERB, FLANGER, TRANS (¼ a 4 tempos) |
+| `js/fx-view.js` | Página EFEITOS do mixer (deck, efeito, tamanho, quantidade, ON, auto-ganho) |
+| `js/meters.js` | Limitador do master (segura em −1 dB) e medidores de volume (VU) |
+| `js/loudness.js` | Auto-ganho: mede o volume do "corpo" da música e iguala todas |
 | `js/cue-bus.js` | Pré-escuta no fone: divide o som (esquerda = festa, direita = fone) ou usa placa de 4 saídas |
 | `js/cue-view.js` | Botões 🎧 CUE dos canais e controles do fone (modo, mistura, volume) |
 | `js/auto-dj.js` | Auto DJ: carrega, sincroniza e agenda as transições sozinho (Pular, Segurar, Escolher) |
@@ -146,3 +150,12 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
 - **Waveform colorida**: vermelho = grave, verde = médio, azul = agudo.
 - **Partes da música**: faixa colorida (INTRO, DROP, BREAK, OUTRO) embaixo da visão geral e etiqueta da parte atual.
 - Com o Auto DJ ligado ou durante uma transição, pads, pitch, nudge e jog ficam travados.
+
+## Efeitos e volume (etapa 9)
+
+- Aba **EFEITOS** no mixer: escolha o deck, o efeito (ECO, REVERB, FLANGER, TRANS), o tamanho em
+  tempos (¼ a 4) e a quantidade; **ON** liga. O ECO e o REVERB deixam o "rabo" ao desligar.
+- **🆘 SOS**: desliga o Auto DJ, a transição e os efeitos, e põe a música que está tocando num loop de 8 tempos.
+- **Medidores**: master (esquerda/direita) e um por canal. Verde, amarelo e vermelho.
+  A luz **LIMIT** acende quando o limitador está segurando o volume.
+- **Auto-ganho**: cada música recebe um ganho (−9 a +6 dB) para todas tocarem no mesmo volume.

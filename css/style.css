@@ -115,7 +115,7 @@ html, body {
 .btn:active:not(:disabled) { transform: scale(0.97); filter: brightness(1.2); }
 .btn:disabled { opacity: 0.35; cursor: default; }
 .btn-play.is-playing { background: var(--accent); color: #0b1a0c; }
-.btn-auto { background: #5c3fd1; min-height: 96px; }
+.btn-auto { background: #5c3fd1; min-height: 60px; }
 .btn-auto.is-waiting { background: #b8860b; }
 .btn-phrase-length { min-height: 60px; font-size: 1.1rem; }
 .btn-big { min-height: 96px; padding: 0 48px; font-size: 1.6rem; background: var(--accent); color: #0b1a0c; }
@@ -262,7 +262,7 @@ html, body {
 
 /* ---------- Auto DJ ---------- */
 .mixer-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.mixer-nav .btn { font-size: 1.1rem; }
+.mixer-nav .btn { font-size: 1.1rem; min-height: 56px; }
 .btn-autodj { background: #7a2e6b; }
 .btn-autodj.is-on { background: #c2185b; }
 
@@ -344,3 +344,44 @@ html, body {
 .deck-section { font-weight: 800; font-size: 0.85rem; padding: 2px 8px; border-radius: 6px; color: #fff; }
 .deck-section:empty { display: none; }
 .pad-slip.is-on { background: #6a1b9a; color: #fff; }
+
+/* Topo do mixer: abas + SOS */
+.mixer-top { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.mixer-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mixer-tab { min-height: 44px; font-size: 0.95rem; background: #26262f; color: var(--muted); }
+.mixer-tab.is-on { background: #44445a; color: var(--text); }
+.btn-panic { min-height: 44px; padding: 0 14px; font-size: 1rem; background: #8e1c1c; color: #fff; }
+
+/* Medidores (VU) */
+.master-meter { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+.master-meter .audio-status { font-size: 0.8rem; white-space: nowrap; }
+.master-bars { display: flex; flex-direction: column; gap: 3px; }
+.meter { height: 6px; border-radius: 3px; background: #121218; overflow: hidden; }
+.meter-fill { height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: #43a047; }
+.meter[data-level="yellow"] .meter-fill { background: #fdd835; }
+.meter[data-level="red"] .meter-fill { background: #e53935; }
+.channel-meter { margin: 2px 0 4px; }
+.limit-light { font-size: 0.7rem; font-weight: 800; padding: 2px 6px; border-radius: 4px; background: #26262f; color: #555; }
+.limit-light.is-on { background: #e53935; color: #fff; }
+
+/* Página EFEITOS */
+.fx-page { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; border-radius: 12px; background: #24242f; }
+.fx-page[hidden] { display: none !important; }
+.fx-top { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 6px; }
+.fx-effects { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.fx-divisions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.fx-page .btn { min-height: 46px; padding: 0 4px; font-size: 0.85rem; }
+.fx-choice { background: #2f2f3c; }
+.fx-choice.is-on { background: #5c3fd1; color: #fff; }
+.fx-deck { background: #2f2f3c; }
+.fx-deck-a.is-on { background: color-mix(in srgb, var(--deck-a) 55%, #222); }
+.fx-deck-b.is-on { background: color-mix(in srgb, var(--deck-b) 55%, #222); }
+.fx-deck.has-fx { box-shadow: inset 0 -4px 0 #ffd54f; }
+.fx-on { background: #33333f; font-size: 1rem !important; font-weight: 800; }
+.fx-on.is-on { background: #ffd54f; color: #1a1400; }
+.fx-amount { display: flex; flex-direction: column; }
+.fx-label { color: var(--muted); font-size: 0.85rem; font-weight: 700; }
+.fx-gain { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
+.fx-autogain { background: #33333f; }
+.fx-autogain.is-on { background: #1f4d2a; color: #8fe39f; }
+.fx-gain-info { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }

@@ -77,7 +77,7 @@ export class SendFx {
   }
 }
 
-function getReverbImpulse(ctx) {
+export function getReverbImpulse(ctx) {
   if (reverbImpulse && reverbImpulse.sampleRate === ctx.sampleRate) return reverbImpulse;
   const length = Math.floor(REVERB_SECONDS * ctx.sampleRate);
   const buffer = ctx.createBuffer(2, length, ctx.sampleRate);

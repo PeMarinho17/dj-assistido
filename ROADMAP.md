@@ -39,10 +39,10 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Pitch fader fino, nudge (empurrar a batida) e jog (arrastar a waveform)
 - ✅ Waveform colorida por frequência, nomes das partes (intro/drop/break/outro)
 
-## Etapa 9 — Efeitos 📋
-- Beat FX sincronizados: echo, delay, reverb, flanger, roll
-- Botão de pânico: loop de emergência quando a próxima música não estiver pronta
-- VU meters e limitador no master; ganho automático (deixa as faixas no mesmo volume)
+## Etapa 9 — Efeitos ✅
+- ✅ Beat FX sincronizados: eco, reverb, flanger, trans (o roll é o loop + SLIP da etapa 8)
+- ✅ Botão SOS: loop de emergência de 8 tempos, desliga Auto DJ e efeitos
+- ✅ VU meters e limitador no master; ganho automático (deixa as faixas no mesmo volume)
 
 ## Etapa 10 — Modos 📋
 - Modo Fácil (Auto DJ + poucos botões) e Modo Pro (tudo), trocando sem parar o som

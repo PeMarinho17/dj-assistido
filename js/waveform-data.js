@@ -74,6 +74,7 @@ export function computeWaveform(buffer, binsPerSecond = DEFAULT_BINS_PER_SECOND)
     binsPerSecond: buffer.sampleRate / samplesPerBin, // valor exato (≈150)
     peaks,
     rms,
+    level: loudest, // pico real antes de normalizar (o auto-ganho usa)
     low: normalized(bands.low),
     colors: binColors(bands),
   };

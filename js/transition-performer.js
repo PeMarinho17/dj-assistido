@@ -162,7 +162,7 @@ export class TransitionPerformer {
       source.loopStart = loopStart;
       source.loopEnd = loopStart + size * plan.period;
       source.playbackRate.value = from.rate;
-      source.connect(from.strip.input);
+      source.connect(from.input);
       source.start(clock(b0), loopStart);
       source.stop(clock(b1));
       return source;

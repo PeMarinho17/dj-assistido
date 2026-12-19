@@ -28,6 +28,12 @@ import { SendFx } from './send-fx.js';
 import { TransitionPerformer } from './transition-performer.js';
 import { CueBus } from './cue-bus.js';
 import { createCueView } from './cue-view.js';
+import { BeatFx } from './beat-fx.js';
+import { createFxView } from './fx-view.js';
+import { LevelMeter, createLimiter, createMeterBar, limiterReduction } from './meters.js';
+import { autoTrimDb } from './loudness.js';
+import { loopRange } from './deck-tools.js';
+import { beatIndexAt, beatTime } from './beatgrid.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -216,8 +222,76 @@ function fillAutoCues(deck) {
   });
 }
 
+// --- Limitador e medidores (etapa 9) ---
+// master → limitador → (CueBus) → saída. O limitador segura os picos em −1 dB.
+const limiter = createLimiter(ctx);
+master.disconnect();
+master.connect(limiter);
+const masterSplit = ctx.createChannelSplitter(2); // ligado depois do CueBus (ver abaixo)
+const meterBars = [
+  createMeterBar(new LevelMeter(ctx, masterSplit, 0), $('#meter-left')),
+  createMeterBar(new LevelMeter(ctx, masterSplit, 1), $('#meter-right')),
+  ...[deckA, deckB].map((deck) => createMeterBar(
+    new LevelMeter(ctx, deck.preFader),
+    $(`#channel-${deck.label.toLowerCase()} .channel-meter`),
+  )),
+];
+const limitLight = $('#limit-light');
+
+// --- Beat FX (um por deck) e auto-ganho ---
+const settings = { autoGain: true };
+const fxUnits = new Map([deckA, deckB].map((deck) => {
+  const unit = new BeatFx(ctx, () => beatInfo(deck));
+  deck.insertEffect(unit);
+  return [deck, unit];
+}));
+
+// Duração de 1 tempo (com a velocidade) e quando vem a próxima batida.
+function beatInfo(deck) {
+  if (!deck.bpm) return null;
+  const beatSeconds = 60 / deck.currentBpm;
+  if (!deck.grid || !deck.isPlaying) return { beatSeconds, nextBeatTime: null };
+  const position = deck.position;
+  const next = beatTime(deck.grid, Math.ceil(beatIndexAt(deck.grid, position)));
+  return { beatSeconds, nextBeatTime: ctx.currentTime + (next - position) / (deck.rate * deck.nudge) };
+}
+const fxView = createFxView($('.fx-page'), [deckA, deckB], fxUnits, settings, showMessage);
+
+// Abas do mixer: MIXER (canais) ou EFEITOS.
+const mixerTabs = document.querySelectorAll('.mixer-tab');
+for (const tab of mixerTabs) {
+  tab.addEventListener('click', () => {
+    for (const other of mixerTabs) other.classList.toggle('is-on', other === tab);
+    for (const page of document.querySelectorAll('.mixer-page')) page.hidden = page.dataset.page !== tab.dataset.page;
+  });
+}
+
+// --- SOS: botão de pânico ---
+// Deu ruim (a próxima música não carregou, a transição saiu errada…)?
+// Para tudo que é automático, desliga os efeitos e põe a música que o público
+// está ouvindo num loop de 8 tempos. A festa não para e você ganha tempo.
+$('#panic').addEventListener('click', () => {
+  if (autoDj.enabled) autoDj.stop();
+  if (performer.isRunning) performer.cancel();
+  if (autoTransition.isRunning) autoTransition.cancel();
+  for (const unit of fxUnits.values()) unit.off();
+  const deck = referenceDeck();
+  if (!deck) {
+    showMessage('SOS: nenhuma música tocando.');
+    return;
+  }
+  if (!deck.grid) {
+    showMessage(`SOS: Auto DJ e efeitos desligados. O deck ${deck.label} não tem BPM, então não dá para fazer loop.`);
+    return;
+  }
+  deck.setLoop(loopRange(deck.grid, deck.position, 8));
+  showMessage(`SOS: deck ${deck.label} em loop de 8 tempos. Resolva com calma; para sair, aba LOOP do deck ${deck.label}, toque no 8.`);
+});
+
 // --- Pré-escuta no fone (CUE) ---
-const cueBus = new CueBus(ctx, master, [deckA, deckB]);
+const cueBus = new CueBus(ctx, limiter, [deckA, deckB]);
+// Só agora: o CueBus desliga tudo que sai do limitador quando nasce.
+limiter.connect(masterSplit);
 createCueView(cueBus, [deckA, deckB], $('.mixer'), showMessage);
 
 // --- Crossfader manual ---
@@ -271,6 +345,13 @@ function renderLoop() {
     if (deck.loop && padsLockReason()) deck.setLoop(null);
   }
   for (const view of padViews) view.render();
+  fxView.render();
+  for (const render of meterBars) render();
+  limitLight.classList.toggle('is-on', limiterReduction(limiter) > 0.5);
+  for (const deck of [deckA, deckB]) {
+    const trim = settings.autoGain ? autoTrimDb(deck.loudnessDb) : 0;
+    if (Math.abs(trim - deck.trimDb) > 0.01) deck.setTrimDb(trim);
+  }
   autoDjView.update();
   const autoLabel = autoDj.enabled ? 'Auto DJ ligado' : 'Auto DJ';
   if (autoDjButton.textContent !== autoLabel) autoDjButton.textContent = autoLabel;
@@ -308,4 +389,4 @@ requestAnimationFrame(renderLoop);
 
 // Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
 // Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
-window.dj = { ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus };
+window.dj = { ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings };

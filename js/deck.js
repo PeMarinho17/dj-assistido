@@ -13,16 +13,23 @@ import { trackNameFromFile } from './format.js';
 import { computeWaveform } from './waveform-data.js';
 import { HOT_CUE_COUNT, wrapInLoop } from './deck-tools.js';
 import { detectSections, lowLevelsFrom } from './track-sections.js';
+import { measureLoudnessDb } from './loudness.js';
 
 export class Deck {
   constructor(ctx, destination, label) {
     this.ctx = ctx;
     this.label = label;
-    // música → canal (EQ + filtro) → volume → destino (crossfader)
+    // música → ganho (trim) → canal (EQ + filtro) → [efeito] → volume → destino (crossfader)
+    this.input = ctx.createGain();     // ganho de entrada: deixa as músicas no mesmo volume
     this.strip = new ChannelStrip(ctx);
-    this.output = ctx.createGain(); // volume do canal
-    this.strip.output.connect(this.output);
+    this.preFader = ctx.createGain();  // depois do EQ/efeito, antes do volume (o CUE ouve daqui)
+    this.output = ctx.createGain();    // volume do canal
+    this.input.connect(this.strip.input);
+    this.strip.output.connect(this.preFader);
+    this.preFader.connect(this.output);
     this.output.connect(destination);
+    this.trimDb = 0;
+    this.loudnessDb = null;
 
     this.buffer = null;
     this.waveform = null;  // dados para desenhar (ver waveform-data.js)
@@ -124,6 +131,19 @@ export class Deck {
     this.grid = createBeatgrid(this.tempo, this.waveform, this.duration);
   }
 
+  // Ganho de entrada em dB (o auto-ganho usa isto). +6 dB = 2× mais alto.
+  setTrimDb(db) {
+    this.trimDb = db;
+    smoothSetParam(this.input.gain, 10 ** (db / 20), this.ctx);
+  }
+
+  // Encaixa um efeito entre o EQ e o volume: strip → efeito → preFader.
+  insertEffect(effect) {
+    this.strip.output.disconnect();
+    this.strip.output.connect(effect.input);
+    effect.output.connect(this.preFader);
+  }
+
   // Volume do canal. O ouvido percebe volume de forma logarítmica, então
   // elevar ao quadrado deixa o fader mais "natural" que uma reta: o meio do
   // fader fica bem mais baixo que o topo, como num mixer de verdade.
@@ -140,6 +160,7 @@ export class Deck {
       const data = await file.arrayBuffer();
       const buffer = await decode(this.ctx, data);
       this.waveform = computeWaveform(buffer);
+      this.loudnessDb = measureLoudnessDb(this.waveform); // para o auto-ganho
       this.buffer = buffer;
       this.name = trackNameFromFile(file.name);
       this.offset = 0;
@@ -174,7 +195,7 @@ export class Deck {
     const source = this.ctx.createBufferSource();
     source.buffer = this.buffer;
     source.playbackRate.value = this.#playbackRate;
-    source.connect(this.strip.input);
+    source.connect(this.input);
     source.onended = () => this.#handleEnded(source);
     if (this.loop) applyLoop(source, this.loop);
     source.start(when, this.offset);

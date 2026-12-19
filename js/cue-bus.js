@@ -13,7 +13,7 @@
 //   master ─ masterOut ──────────────────────────────────────────────┴─ merger ─ splitOut ─ saída
 //   master ─ direct ─ saída  (modo normal)
 //
-// O cue pega o som DEPOIS do EQ e ANTES do volume e do crossfader (como num
+// O cue pega o som DEPOIS do EQ (e do efeito) e ANTES do volume e do crossfader (como num
 // mixer de verdade): dá para ouvir uma música com o volume dela no zero.
 
 import { smoothSetParam } from './audio-params.js';
@@ -37,7 +37,7 @@ export class CueBus {
 
     this.cueTaps = new Map(decks.map((deck) => {
       const tap = gain(ctx, 0);
-      deck.strip.output.connect(tap);
+      deck.preFader.connect(tap);
       return [deck, tap];
     }));
     this.cueSum = gain(ctx, 1);
