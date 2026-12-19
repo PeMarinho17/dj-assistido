@@ -10,6 +10,7 @@
 
 import { beatIndexAt, beatTime, isBarStart, isPhraseStart } from './beatgrid.js';
 import { CUE_COLORS } from './deck-tools.js';
+import { SECTION_COLORS, SECTION_NAMES } from './track-sections.js';
 
 const VISIBLE_SECONDS = 6;      // quanto da música o zoom mostra
 const SEEK_INTERVAL_MS = 80;    // ao arrastar, no máximo um pulo a cada 80 ms
@@ -21,8 +22,14 @@ const BEAT_COLOR = 'rgba(255, 255, 255, 0.2)';
 const LOOP_FILL = 'rgba(67, 160, 71, 0.28)';
 const LOOP_EDGE = '#66bb6a';
 
+const JOG_SENSITIVITY = 0.25;   // quanto a velocidade do dedo empurra a música
+const JOG_MAX = 0.3;            // no máximo ±30% enquanto arrasta
+const JOG_IDLE_MS = 60;         // dedo parado = volta à velocidade normal
+const SECTION_STRIP = 12;       // altura (px) da faixa das partes na visão geral
+
 // getPhraseBeats: função que diz o tamanho de frase escolhido (16 ou 32).
-export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getPhraseBeats) {
+// isLocked: texto de trava (Auto DJ/transição) ou '' — o jog respeita a trava.
+export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getPhraseBeats, isLocked = () => '') {
   const zoomCtx = zoomCanvas.getContext('2d');
   const overviewCtx = overviewCanvas.getContext('2d');
   // A visão geral não muda durante a música: desenhamos uma vez numa imagem
@@ -31,6 +38,7 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
   let cacheKey = null;
 
   setupSeekByTouch(deck, overviewCanvas);
+  setupJog(deck, zoomCanvas, isLocked);
 
   function render() {
     fitToScreen(zoomCanvas);
@@ -57,8 +65,8 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
       const middle = height / 2;
       const xOf = (bin) => (bin / waveform.binsPerSecond - startTime) * pixelsPerSecond;
 
-      drawBars(zoomCtx, waveform.peaks, firstBin, lastBin, xOf, binWidth, middle, 0.45);
-      drawBars(zoomCtx, waveform.rms, firstBin, lastBin, xOf, binWidth, middle, 1);
+      drawBars(zoomCtx, waveform, waveform.peaks, firstBin, lastBin, xOf, binWidth, middle, 0.45);
+      drawBars(zoomCtx, waveform, waveform.rms, firstBin, lastBin, xOf, binWidth, middle, 1);
       if (deck.grid) drawBeatLines(startTime, pixelsPerSecond, height);
       drawMarks(zoomCtx, (time) => (time - startTime) * pixelsPerSecond, width, height, true);
     }
@@ -89,10 +97,13 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
     }
   }
 
-  function drawBars(ctx, values, firstBin, lastBin, xOf, binWidth, middle, alpha) {
+  // Cada fatia com a cor da sua frequência (vermelho grave, verde médio, azul agudo).
+  function drawBars(ctx, waveform, values, firstBin, lastBin, xOf, binWidth, middle, alpha) {
+    const colors = waveform.colors;
     ctx.fillStyle = color;
     ctx.globalAlpha = alpha;
     for (let bin = firstBin; bin <= lastBin; bin++) {
+      if (colors) ctx.fillStyle = colors[bin];
       const barHeight = values[bin] * middle * 0.95;
       ctx.fillRect(xOf(bin), middle - barHeight, binWidth + 0.5, barHeight * 2);
     }
@@ -114,6 +125,7 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
     }
     overviewCtx.drawImage(overviewCache, 0, 0);
     if (deck.grid) drawPhraseTicks(width, height);
+    drawSections(width, height);
     drawMarks(overviewCtx, (time) => (time / deck.duration) * width, width, height, false);
 
     // Parte já tocada fica escura; agulha branca na posição atual.
@@ -152,6 +164,25 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
     });
   }
 
+  // Faixa colorida embaixo da visão geral: INTRO / DROP / BREAK / OUTRO.
+  function drawSections(width, height) {
+    const strip = SECTION_STRIP * dpr();
+    overviewCtx.font = `bold ${9 * dpr()}px sans-serif`;
+    overviewCtx.textAlign = 'left';
+    overviewCtx.textBaseline = 'middle';
+    for (const section of deck.sections) {
+      const x0 = (section.start / deck.duration) * width;
+      const x1 = (section.end / deck.duration) * width;
+      overviewCtx.fillStyle = SECTION_COLORS[section.kind];
+      overviewCtx.fillRect(x0, height - strip, Math.max(1, x1 - x0 - dpr()), strip);
+      const name = SECTION_NAMES[section.kind];
+      if (x1 - x0 > overviewCtx.measureText(name).width + 6 * dpr()) {
+        overviewCtx.fillStyle = '#fff';
+        overviewCtx.fillText(name, x0 + 3 * dpr(), height - strip / 2);
+      }
+    }
+  }
+
   // Marquinhas amarelas em cima e embaixo de cada começo de frase.
   function drawPhraseTicks(width, height) {
     const grid = deck.grid;
@@ -184,16 +215,66 @@ function renderOverviewImage(waveform, width, height, color) {
     const to = Math.max(from + 1, Math.floor((x + 1) * binsPerPixel));
     let peak = 0;
     let rms = 0;
+    let loudestBin = from;
     for (let bin = from; bin < to && bin < waveform.peaks.length; bin++) {
       if (waveform.peaks[bin] > peak) peak = waveform.peaks[bin];
-      if (waveform.rms[bin] > rms) rms = waveform.rms[bin];
+      if (waveform.rms[bin] > rms) {
+        rms = waveform.rms[bin];
+        loudestBin = bin;
+      }
     }
+    if (waveform.colors) ctx.fillStyle = waveform.colors[loudestBin] || color;
     ctx.globalAlpha = 0.45;
     ctx.fillRect(x, middle - peak * middle, 1, peak * height);
     ctx.globalAlpha = 1;
     ctx.fillRect(x, middle - rms * middle, 1, rms * height);
   }
   return image;
+}
+
+// JOG: arrastar a waveform com zoom, como mexer num prato de toca-discos.
+//   - tocando: o arraste acelera/freia a música enquanto o dedo se move
+//     (empurrar para a esquerda = adiantar; para a direita = atrasar)
+//   - pausado: a música anda junto com o dedo, para achar o ponto exato
+function setupJog(deck, canvas, isLocked) {
+  let lastX = 0;
+  let lastTime = 0;
+  let pointer = null;
+  let idleTimer = 0;
+
+  const release = () => {
+    pointer = null;
+    clearTimeout(idleTimer);
+    if (deck.nudge !== 1) deck.setNudge(1);
+  };
+
+  canvas.style.touchAction = 'none';
+  canvas.addEventListener('pointerdown', (event) => {
+    if (!deck.isLoaded || isLocked()) return;
+    pointer = event.pointerId;
+    canvas.setPointerCapture(event.pointerId);
+    lastX = event.clientX;
+    lastTime = performance.now();
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== pointer) return;
+    const now = performance.now();
+    const dx = event.clientX - lastX;
+    const dt = Math.max(1, now - lastTime);
+    lastX = event.clientX;
+    lastTime = now;
+    if (deck.isPlaying) {
+      const speed = Math.max(-JOG_MAX, Math.min(JOG_MAX, (-dx / dt) * JOG_SENSITIVITY));
+      deck.setNudge(1 + speed);
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => deck.setNudge(1), JOG_IDLE_MS);
+    } else {
+      const secondsPerPixel = VISIBLE_SECONDS / canvas.clientWidth;
+      deck.seek(deck.position - dx * secondsPerPixel);
+    }
+  });
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
 }
 
 // Tocar ou arrastar na visão geral leva a música para aquele ponto.

@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#101014">
   <title>DJ Assistido</title>
-  <meta name="claude:search" content="App de DJ no navegador com dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM, sync e entrada no começo da frase (beatgrid), troca de graves e filtro automáticos, mixer com EQ de 3 bandas e sliders multitoque (vários dedos ao mesmo tempo), pads de performance em cada deck (8 hot cues com cues automáticos de início, entrada, drop e saída; loops de ¼ a 32 tempos; beat jump; quantize), pré-escuta no fone com botão CUE por canal (som dividido: esquerda = festa, direita = fone, ou placa de som de 4 saídas), mistura cue/master e volume do fone, biblioteca que analisa várias músicas (BPM, tom Camelot, energia, drop) e ordena pelas que combinam com a que está tocando, Auto DJ que toca a lista sozinho e escolhe entre 8 técnicas de transição (mistura longa com EQ, troca de grave, filtro cruzado, eco, loop roll, freio de vinil, reverb, corte no 1) conforme BPM, tom e energia, explicando o porquê, com botões Pular, Segurar e escolher a próxima, waveform rolando estilo CDJ e visão geral da faixa. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Interface escura em paisagem com botões grandes para toque no iPad, parecida com um controlador de DJ.">
+  <meta name="claude:search" content="App de DJ no navegador com dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM, sync e entrada no começo da frase (beatgrid), troca de graves e filtro automáticos, mixer com EQ de 3 bandas e sliders multitoque (vários dedos ao mesmo tempo), pads de performance em cada deck (8 hot cues com cues automáticos de início, entrada, drop e saída; loops de ¼ a 32 tempos com slip; beat jump; quantize), pitch fino de ±8/16/50% com nudge, jog arrastando a waveform, waveform colorida por frequência (grave vermelho, médio verde, agudo azul) e partes da música marcadas (intro, drop, break, outro), pré-escuta no fone com botão CUE por canal (som dividido: esquerda = festa, direita = fone, ou placa de som de 4 saídas), mistura cue/master e volume do fone, biblioteca que analisa várias músicas (BPM, tom Camelot, energia, drop) e ordena pelas que combinam com a que está tocando, Auto DJ que toca a lista sozinho e escolhe entre 8 técnicas de transição (mistura longa com EQ, troca de grave, filtro cruzado, eco, loop roll, freio de vinil, reverb, corte no 1) conforme BPM, tom e energia, explicando o porquê, com botões Pular, Segurar e escolher a próxima, waveform rolando estilo CDJ e visão geral da faixa. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Interface escura em paisagem com botões grandes para toque no iPad, parecida com um controlador de DJ.">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/main.js"></script>
 </head>
@@ -34,6 +34,7 @@
         <span class="deck-rate"></span>
         <span class="deck-phrase"></span>
         <span class="deck-key"></span>
+        <span class="deck-section"></span>
       </p>
       <canvas class="wave-zoom" aria-label="Waveform com zoom"></canvas>
       <canvas class="wave-overview" aria-label="Música inteira: toque para pular"></canvas>
@@ -46,11 +47,18 @@
       </div>
       <!-- Pads: hot cues, loops e beat jump (criados pelo pads-view.js) -->
       <div class="pads"></div>
-      <label class="btn btn-load">
-        Carregar música
-        <input class="file-input" type="file" accept="audio/*,.mp3,.m4a,.aac,.mp4,.wav,.aif,.aiff,.flac,.caf,.ogg,.oga,.opus,.webm">
-      </label>
+      <!-- Pitch fino + nudge (ver pitch-view.js) -->
+      <div class="pitch-row">
+        <button class="btn btn-nudge" type="button" data-nudge="-1" aria-label="Segurar para frear um pouco">◀◀</button>
+        <input class="pitch-fader fader fader-sm" type="range" aria-label="Pitch (velocidade)">
+        <button class="btn btn-nudge" type="button" data-nudge="1" aria-label="Segurar para acelerar um pouco">▶▶</button>
+        <button class="btn pitch-range" type="button" aria-label="Faixa do pitch">±8%</button>
+      </div>
       <div class="deck-buttons">
+        <label class="btn btn-load">
+          📂 Carregar
+          <input class="file-input" type="file" accept="audio/*,.mp3,.m4a,.aac,.mp4,.wav,.aif,.aiff,.flac,.caf,.ogg,.oga,.opus,.webm">
+        </label>
         <button class="btn btn-play" type="button" disabled>▶ Play</button>
         <button class="btn btn-stop" type="button" disabled>■ Stop</button>
       </div>
@@ -109,6 +117,7 @@
         <span class="deck-rate"></span>
         <span class="deck-phrase"></span>
         <span class="deck-key"></span>
+        <span class="deck-section"></span>
       </p>
       <canvas class="wave-zoom" aria-label="Waveform com zoom"></canvas>
       <canvas class="wave-overview" aria-label="Música inteira: toque para pular"></canvas>
@@ -121,11 +130,18 @@
       </div>
       <!-- Pads: hot cues, loops e beat jump (criados pelo pads-view.js) -->
       <div class="pads"></div>
-      <label class="btn btn-load">
-        Carregar música
-        <input class="file-input" type="file" accept="audio/*,.mp3,.m4a,.aac,.mp4,.wav,.aif,.aiff,.flac,.caf,.ogg,.oga,.opus,.webm">
-      </label>
+      <!-- Pitch fino + nudge (ver pitch-view.js) -->
+      <div class="pitch-row">
+        <button class="btn btn-nudge" type="button" data-nudge="-1" aria-label="Segurar para frear um pouco">◀◀</button>
+        <input class="pitch-fader fader fader-sm" type="range" aria-label="Pitch (velocidade)">
+        <button class="btn btn-nudge" type="button" data-nudge="1" aria-label="Segurar para acelerar um pouco">▶▶</button>
+        <button class="btn pitch-range" type="button" aria-label="Faixa do pitch">±8%</button>
+      </div>
       <div class="deck-buttons">
+        <label class="btn btn-load">
+          📂 Carregar
+          <input class="file-input" type="file" accept="audio/*,.mp3,.m4a,.aac,.mp4,.wav,.aif,.aiff,.flac,.caf,.ogg,.oga,.opus,.webm">
+        </label>
         <button class="btn btn-play" type="button" disabled>▶ Play</button>
         <button class="btn btn-stop" type="button" disabled>■ Stop</button>
       </div>

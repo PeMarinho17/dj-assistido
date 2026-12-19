@@ -93,7 +93,8 @@ html, body {
 .btn-small { min-height: 60px; font-size: 1.05rem; padding: 0 4px; }
 .btn-sync.is-active { background: var(--deck-color); color: #0b0b10; }
 
-.deck-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: auto; }
+.deck-buttons { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 10px; margin-top: auto; }
+.deck-buttons .btn-load { font-size: 1.1rem; }
 
 /* Botões */
 .btn {
@@ -332,3 +333,14 @@ html, body {
 }
 .pad.is-on { background: color-mix(in srgb, var(--pad-color, #43a047) 55%, #1a1a22); border-color: var(--pad-color, #43a047); color: #fff; }
 .pad.is-deleting { outline: 3px dashed #ff5252; }
+
+/* Pitch fino + nudge */
+.pitch-row { display: grid; grid-template-columns: 56px 1fr 56px 64px; gap: 8px; align-items: center; }
+.btn-nudge, .pitch-range { min-height: 48px; padding: 0; font-size: 1rem; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.btn-nudge.is-on { background: var(--deck-color); color: #0b0b10; }
+.pitch-range { background: #26262f; color: var(--muted); font-size: 0.9rem; }
+
+/* Parte da música (INTRO/DROP/BREAK/OUTRO) */
+.deck-section { font-weight: 800; font-size: 0.85rem; padding: 2px 8px; border-radius: 6px; color: #fff; }
+.deck-section:empty { display: none; }
+.pad-slip.is-on { background: #6a1b9a; color: #fff; }

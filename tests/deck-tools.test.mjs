@@ -58,3 +58,21 @@ test('cues automáticos: início, entrada, drop, saída (sem repetir)', () => {
   const same = autoCues(grid, { mixInTime: 32.1, dropTime: 32.1, mixOutTime: undefined });
   assert.deepEqual(same.map((c) => c?.label ?? null), ['Início', 'Entrada', null, null]);
 });
+
+import { detectSections, sectionAt } from '../js/track-sections.js';
+import { mixColor } from '../js/waveform-data.js';
+
+test('partes da música: intro, drop, break, drop, outro', () => {
+  // 120 BPM: frase de 16 tempos = 8 s. Grave por frase:
+  const bass = [0.1, 0.1, 1, 1, 0.2, 0.9, 1, 0.1];
+  const g = { bpm: 120, period: 0.5, firstBeat: 0, phraseOffset: 0 };
+  const sections = detectSections(g, 64, (start) => bass[Math.floor(start / 8)]);
+  assert.deepEqual(sections.map((s) => `${s.kind}:${s.start}-${s.end}`),
+    ['intro:0-16', 'drop:16-32', 'break:32-40', 'drop:40-56', 'outro:56-64']);
+  assert.equal(sectionAt(sections, 35).kind, 'break');
+});
+
+test('cor da waveform: grave = vermelho, agudo = azul', () => {
+  assert.equal(mixColor(1, 0, 0), 'rgb(255,60,60)');
+  assert.equal(mixColor(0, 0, 1), 'rgb(60,60,255)');
+});

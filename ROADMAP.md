@@ -32,12 +32,12 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Botão 🎧 CUE por canal (antes do volume e do crossfader), mistura cue/festa, volume do fone
 - ✅ Placa de som de 4 saídas no PC (1-2 festa, 3-4 fone), quando o navegador deixa
 
-## Etapa 8 — Ferramentas de DJ (8a ✅ pads · 8b 🔜 pitch, nudge, waveform colorida)
+## Etapa 8 — Ferramentas de DJ ✅
 - ✅ Hot cues (8 pads), cues automáticos (início, entrada, drop, saída)
 - ✅ Loops (¼ a 32 tempos), beat jump, loop move
-- ✅ Quantize · slip mode (8b)
-- Pitch fader fino, nudge (empurrar a batida) e jog
-- Waveform colorida por frequência, nomes das partes (intro/drop/break/outro)
+- ✅ Quantize, slip mode (nos loops)
+- ✅ Pitch fader fino, nudge (empurrar a batida) e jog (arrastar a waveform)
+- ✅ Waveform colorida por frequência, nomes das partes (intro/drop/break/outro)
 
 ## Etapa 9 — Efeitos 📋
 - Beat FX sincronizados: echo, delay, reverb, flanger, roll

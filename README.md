@@ -67,6 +67,8 @@ Abra http://localhost:8000
 | `js/deck-tools.js` | Contas dos pads: hot cues com quantize, loops, beat jump, cues automáticos |
 | `js/pad-actions.js` | O que cada pad faz no deck (salvar/pular cue, loop, pulo) |
 | `js/pads-view.js` | Pads na tela: abas CUES / LOOP / PULO, Q (quantize) e ✕ (apagar) |
+| `js/pitch-view.js` | Pitch fino (±8/16/50%) e nudge ◀◀ ▶▶ (segurar para empurrar a batida) |
+| `js/track-sections.js` | Partes da música (INTRO, DROP, BREAK, OUTRO) pelo grave de cada frase |
 | `js/cue-bus.js` | Pré-escuta no fone: divide o som (esquerda = festa, direita = fone) ou usa placa de 4 saídas |
 | `js/cue-view.js` | Botões 🎧 CUE dos canais e controles do fone (modo, mistura, volume) |
 | `js/auto-dj.js` | Auto DJ: carrega, sincroniza e agenda as transições sozinho (Pular, Segurar, Escolher) |
@@ -138,4 +140,9 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
 - **LOOP**: loops de ¼ a 32 tempos, sem buraco (o motor de áudio faz a volta). O mesmo pad de novo sai do loop.
 - **PULO**: beat jump de 1, 4, 16 ou 32 tempos. Dentro de um loop, o loop anda junto.
 - **Q** (quantize): cues e loops grudam na batida, e o pulo para um cue mantém o ritmo.
-- Com o Auto DJ ligado ou durante uma transição, os pads ficam travados.
+- **SLIP** (aba LOOP): ao sair do loop, a música volta para onde estaria se nunca tivesse entrado nele.
+- **Pitch** fino com faixa de ±8, ±16 ou ±50%, e **nudge** (◀◀ ▶▶): segure para frear ou acelerar 4%.
+- **Jog**: arraste a waveform com zoom. Tocando, o arraste empurra a batida; pausado, move a agulha.
+- **Waveform colorida**: vermelho = grave, verde = médio, azul = agudo.
+- **Partes da música**: faixa colorida (INTRO, DROP, BREAK, OUTRO) embaixo da visão geral e etiqueta da parte atual.
+- Com o Auto DJ ligado ou durante uma transição, pads, pitch, nudge e jog ficam travados.

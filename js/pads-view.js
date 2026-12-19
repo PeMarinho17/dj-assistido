@@ -3,6 +3,8 @@
 //   LOOP  = loops de ¼ a 32 tempos (mesmo pad de novo: sai do loop)
 //   PULO  = beat jump de 1, 4, 16 ou 32 tempos para trás/frente
 //   Q     = quantize (gruda na grade de batidas)
+//   SLIP  = (na aba LOOP) ao sair do loop, a música volta para onde estaria
+//           se nunca tivesse parado: dá para fazer efeitos sem perder a frase
 
 import { CUE_COLORS, HOT_CUE_COUNT, JUMP_SIZES, LOOP_SIZES, loopLabel } from './deck-tools.js';
 import { beatJump, deleteHotCue, pressHotCue, pressLoop } from './pad-actions.js';
@@ -44,7 +46,15 @@ export function createPadsView(deck, root, showMessage, actions) {
     deleting = !deleting;
     if (deleting) showMessage(`Deck ${deck.label}: toque no cue que quer apagar.`);
   });
-  tabs.append(quantizeButton, deleteButton);
+  const slipButton = makeButton('pad-tab pad-slip', 'SLIP');
+  slipButton.setAttribute('aria-label', 'Slip');
+  slipButton.addEventListener('click', () => {
+    deck.slip = !deck.slip;
+    showMessage(deck.slip
+      ? `Deck ${deck.label}: SLIP ligado. Faça um loop e saia: a música volta para onde estaria, sem perder a frase.`
+      : `Deck ${deck.label}: SLIP desligado.`);
+  });
+  tabs.append(quantizeButton, deleteButton, slipButton);
 
   const grid = document.createElement('div');
   grid.className = 'pad-grid';
@@ -86,6 +96,8 @@ export function createPadsView(deck, root, showMessage, actions) {
     quantizeButton.classList.toggle('is-on', deck.quantize);
     deleteButton.hidden = mode !== 'cue';
     deleteButton.classList.toggle('is-on', deleting);
+    slipButton.hidden = mode !== 'loop';
+    slipButton.classList.toggle('is-on', deck.slip);
 
     pads.forEach((pad, index) => {
       const look = padLook(index);

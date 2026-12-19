@@ -11,6 +11,7 @@ import { makeMultiTouch } from './touch-slider.js';
 import { Deck } from './deck.js';
 import { createDeckView } from './deck-view.js';
 import { createPadsView } from './pads-view.js';
+import { createPitchView } from './pitch-view.js';
 import { autoCues } from './deck-tools.js';
 import { createChannelView } from './mixer-view.js';
 import { AutoTransition, planTransition } from './auto-transition.js';
@@ -70,6 +71,7 @@ const actionsFor = (deck, other) => ({
   isSynced: () => areInSync(deck.currentBpm, other.currentBpm),
   phraseBeats: () => phraseBeats,
   keyText: () => deckKeyText(deck),
+  locked: () => padsLockReason(),
 });
 
 const views = [
@@ -195,9 +197,13 @@ function padsLockReason() {
   if (autoTransition.isRunning || performer.isRunning) return 'Espere a transição terminar para usar os pads.';
   return '';
 }
-const padViews = [deckA, deckB].map((deck) => createPadsView(
-  deck, $(`#deck-${deck.label.toLowerCase()} .pads`), showMessage, { locked: padsLockReason },
-));
+const padViews = [deckA, deckB].flatMap((deck) => {
+  const root = $(`#deck-${deck.label.toLowerCase()}`);
+  return [
+    createPadsView(deck, root.querySelector('.pads'), showMessage, { locked: padsLockReason }),
+    createPitchView(deck, root.querySelector('.pitch-row'), showMessage, { locked: padsLockReason }),
+  ];
+});
 
 // Hot cues automáticos (1 a 4) quando a biblioteca termina de analisar a música.
 // Só preenche pads vazios: os cues que você salvou ficam.

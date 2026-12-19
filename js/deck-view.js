@@ -5,6 +5,7 @@
 import { beatsUntilPhrase } from './beatgrid.js';
 import { formatDecimal, formatSigned, formatTime } from './format.js';
 import { createWaveformView } from './waveform-view.js';
+import { SECTION_COLORS, SECTION_NAMES, sectionAt } from './track-sections.js';
 
 export function createDeckView(deck, root, showMessage, actions) {
   const title = root.querySelector('.deck-title');
@@ -16,6 +17,7 @@ export function createDeckView(deck, root, showMessage, actions) {
     root.querySelector('.wave-overview'),
     color,
     actions.phraseBeats,
+    actions.locked,
   );
   const fileInput = root.querySelector('.file-input');
   const playButton = root.querySelector('.btn-play');
@@ -30,6 +32,7 @@ export function createDeckView(deck, root, showMessage, actions) {
   const phraseHereButton = root.querySelector('.btn-phrase-here');
   const phraseText = root.querySelector('.deck-phrase');
   const keyText = root.querySelector('.deck-key');
+  const sectionTag = root.querySelector('.deck-section');
 
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files[0];
@@ -70,6 +73,7 @@ export function createDeckView(deck, root, showMessage, actions) {
     waveform.render();
     renderTempo();
     setText(keyText, actions.keyText());
+    renderSection();
 
     const ready = deck.isLoaded && !deck.isLoading;
     playButton.disabled = !ready;
@@ -101,6 +105,14 @@ export function createDeckView(deck, root, showMessage, actions) {
       const unsure = deck.grid.phraseConfidence < 0.3 ? ' (?)' : '';
       setText(phraseText, `frase em ${beats}${unsure}`);
     }
+  }
+
+  // Em qual parte da música estamos (INTRO, DROP, BREAK, OUTRO).
+  function renderSection() {
+    const section = sectionAt(deck.sections, deck.position);
+    setText(sectionTag, section ? SECTION_NAMES[section.kind] : '');
+    const color = section ? SECTION_COLORS[section.kind] : '';
+    if (sectionTag.style.background !== color) sectionTag.style.background = color;
   }
 
   return { render };

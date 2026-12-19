@@ -12,6 +12,7 @@ import { ChannelStrip } from './channel-strip.js';
 import { trackNameFromFile } from './format.js';
 import { computeWaveform } from './waveform-data.js';
 import { HOT_CUE_COUNT, wrapInLoop } from './deck-tools.js';
+import { detectSections, lowLevelsFrom } from './track-sections.js';
 
 export class Deck {
   constructor(ctx, destination, label) {
@@ -42,6 +43,39 @@ export class Deck {
     this.hotCues = emptyCues(); // 8 pontos salvos: { time, label, auto }
     this.loop = null;           // loop ativo: { start, end, beats }
     this.quantize = true;       // grudar na grade de batidas
+
+    // Etapa 8b
+    this.nudge = 1;        // empurrão temporário na velocidade (1 = nenhum)
+    this.slip = false;     // slip: ao sair do loop, volta para onde a música estaria
+    this.slipAnchor = null;
+    this.sectionsCache = { grid: undefined, sections: [] };
+  }
+
+  // Partes da música (intro/drop/break/outro). Refaz quando a grade muda.
+  get sections() {
+    if (this.sectionsCache.grid !== this.grid) {
+      const sections = this.waveform?.low
+        ? detectSections(this.grid, this.duration, lowLevelsFrom(this.waveform))
+        : [];
+      this.sectionsCache = { grid: this.grid, sections };
+    }
+    return this.sectionsCache.sections;
+  }
+
+  // Velocidade que sai de verdade: a do pitch × o empurrão do nudge.
+  get #playbackRate() {
+    return this.rate * this.nudge;
+  }
+
+  // Nudge: acelera ou freia um pouquinho ENQUANTO você segura, para acertar a
+  // batida na mão (como empurrar o disco). Soltou: volta para 1.
+  setNudge(factor) {
+    if (this.isPlaying) {
+      this.offset = this.position;
+      this.startedAt = this.ctx.currentTime;
+    }
+    this.nudge = factor;
+    if (this.source) this.source.playbackRate.setValueAtTime(this.#playbackRate, this.ctx.currentTime);
   }
 
   get isLoaded() { return this.buffer !== null; }
@@ -56,7 +90,7 @@ export class Deck {
     if (!this.isPlaying) return this.offset;
     // Com rate 1,05, a cada 1 s de relógio andamos 1,05 s na música.
     // max(0, …): se o play foi agendado para o futuro, ainda não andou.
-    const elapsed = Math.max(0, this.ctx.currentTime - this.startedAt) * this.rate;
+    const elapsed = Math.max(0, this.ctx.currentTime - this.startedAt) * this.rate * this.nudge;
     const raw = this.offset + elapsed;
     // Num loop, a agulha dá a volta: passou do fim, volta para o começo.
     if (this.loop && this.offset < this.loop.end) return wrapInLoop(this.loop, raw);
@@ -69,7 +103,7 @@ export class Deck {
     if (this.isPlaying) {
       this.offset = this.position;
       this.startedAt = this.ctx.currentTime;
-      this.source.playbackRate.setValueAtTime(rate, this.ctx.currentTime);
+      this.source.playbackRate.setValueAtTime(rate * this.nudge, this.ctx.currentTime);
     }
     this.rate = rate;
   }
@@ -113,6 +147,8 @@ export class Deck {
       this.tempo = null;
       this.grid = null;
       this.loop = null;
+      this.slipAnchor = null;
+      this.nudge = 1;
       this.hotCues = emptyCues();
 
       // Dá um respiro para a tela mostrar "Analisando BPM…" antes do cálculo.
@@ -137,7 +173,7 @@ export class Deck {
     if (!this.buffer || this.isPlaying) return;
     const source = this.ctx.createBufferSource();
     source.buffer = this.buffer;
-    source.playbackRate.value = this.rate;
+    source.playbackRate.value = this.#playbackRate;
     source.connect(this.strip.input);
     source.onended = () => this.#handleEnded(source);
     if (this.loop) applyLoop(source, this.loop);
@@ -150,6 +186,7 @@ export class Deck {
 
   pause() {
     if (!this.isPlaying) return;
+    this.slipAnchor = null; // pausou: a música "por baixo" também para
     this.offset = this.position;
     this.#stopSource();
   }
@@ -162,7 +199,10 @@ export class Deck {
     if (wasPlaying) this.#stopSource();
     this.offset = Math.min(this.duration, Math.max(0, seconds));
     // Pulou para fora do loop: o loop acaba.
-    if (this.loop && (this.offset < this.loop.start || this.offset >= this.loop.end)) this.loop = null;
+    if (this.loop && (this.offset < this.loop.start || this.offset >= this.loop.end)) {
+      this.loop = null;
+      this.slipAnchor = null;
+    }
     if (wasPlaying) this.play();
   }
 
@@ -170,11 +210,25 @@ export class Deck {
     this.#stopSource();
     this.offset = 0;
     this.loop = null;
+    this.slipAnchor = null;
   }
 
   // Liga, muda ou desliga (null) o loop. O motor de áudio faz o loop sozinho
   // (source.loop), então a volta é perfeita, sem buraco.
   setLoop(loop) {
+    // SLIP: guarda onde a música estava ao entrar no loop. Ao sair, ela
+    // continua de onde estaria se nunca tivesse entrado (como se tocasse "por baixo").
+    if (loop && !this.loop && this.slip && this.isPlaying) {
+      this.slipAnchor = { position: this.position, clock: this.ctx.currentTime };
+    }
+    if (!loop && this.slipAnchor) {
+      const anchor = this.slipAnchor;
+      this.slipAnchor = null;
+      this.loop = null;
+      const elapsed = (this.ctx.currentTime - anchor.clock) * this.rate;
+      this.seek(anchor.position + elapsed);
+      return;
+    }
     if (this.isPlaying) {
       this.offset = this.position; // "fecha a conta" antes de mudar
       this.startedAt = this.ctx.currentTime;
