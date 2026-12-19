@@ -62,6 +62,22 @@ test('M4A: covr com moov no fim do arquivo', async () => {
   assert.equal(cover.bytes.length, JPEG.length);
 });
 
+test('MP3 com "unsynchronisation" (comum em conversores)', async () => {
+  const jpeg = [0xff, 0xd8, 0xff, 0xe0, 1, 2, 0xff, 0xe1, ...new Array(30).fill(5)];
+  const unsync = (bytes) => bytes.flatMap((b, i) => (b === 0xff && (bytes[i + 1] >= 0xe0 || bytes[i + 1] === 0) ? [b, 0] : [b]));
+  // v2.3: a etiqueta inteira embaralhada (flag 0x80 no cabeçalho)
+  // (na v2.3 os tamanhos dos quadros são os de antes do embaralhamento)
+  const body3 = unsync([...frame(3, 'APIC', [0, ...ascii('image/jpeg'), 0, 3, 0, ...jpeg]), ...new Array(10).fill(0)]);
+  const v3 = [...ascii('ID3'), 3, 0, 0x80, ...safe(body3.length), ...body3];
+  assert.deepEqual([...(await extractCover(blob(v3))).bytes], jpeg);
+  // v2.4: por quadro, com "data length indicator"
+  const raw = [0, ...ascii('image/jpeg'), 0, 3, 0, ...jpeg];
+  const pic4 = [...safe(raw.length), ...unsync(raw)];
+  const f4 = [...ascii('APIC'), ...safe(pic4.length), 0, 0x03, ...pic4];
+  const v4 = [...ascii('ID3'), 4, 0, 0, ...safe(f4.length + 10), ...f4, ...new Array(10).fill(0)];
+  assert.deepEqual([...(await extractCover(blob(v4))).bytes], jpeg);
+});
+
 test('sem capa ou formato desconhecido: null', async () => {
   assert.equal(await extractCover(blob(id3(3, [frame(3, 'TIT2', [0, ...ascii('x')])]))), null);
   assert.equal(await extractCover(blob(ascii('RIFF....WAVEfmt '))), null);

@@ -732,3 +732,4 @@ button, input { font-family: inherit; }
 .autodj-option-name { grid-column: 2; grid-row: 1; }
 .autodj-option-info { grid-column: 2; grid-row: 2; }
 .autodj-option .track-match { grid-column: 3; grid-row: 1 / 3; }
+.app-version { margin: 0; color: var(--dim); font-size: 0.75rem; opacity: 0.7; }

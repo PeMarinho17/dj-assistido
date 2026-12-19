@@ -52,16 +52,41 @@ function picture(bytes) {
 }
 
 // --- MP3 (ID3v2.2, 2.3 e 2.4) ---
+// Alguns conversores gravam duas etiquetas seguidas: olhamos até 3.
 async function fromId3(file) {
-  const header = await readBytes(file, 0, 10);
-  const version = header[3];
-  const flags = header[5];
-  const size = syncsafe(header, 6);
-  const tag = await readBytes(file, 10, size);
+  let start = 0;
+  let fallback = null;
+  for (let guard = 0; guard < 3; guard++) {
+    const header = await readBytes(file, start, 10);
+    if (text(header, 0, 3) !== 'ID3') break;
+    const size = syncsafe(header, 6);
+    const tag = await readBytes(file, start + 10, size);
+    const found = id3Frames(tag, header[3], header[5]);
+    if (found?.front) return found.image;
+    fallback = fallback || found?.image || null;
+    start += 10 + size + (header[5] & 0x10 ? 10 : 0); // 0x10 = tem rodapé
+  }
+  return fallback;
+}
+
+// "Unsynchronisation": o gravador põe um 0 depois de cada 0xFF. Aqui desfaz.
+function undoUnsync(bytes) {
+  const out = new Uint8Array(bytes.length);
+  let n = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    out[n++] = bytes[i];
+    if (bytes[i] === 0xff && bytes[i + 1] === 0x00) i++;
+  }
+  return out.subarray(0, n);
+}
+
+function id3Frames(rawTag, version, flags) {
+  const tagUnsync = Boolean(flags & 0x80);
+  // Na v2.2/2.3 o embaralhamento vale para a etiqueta inteira; na v2.4, por quadro.
+  const tag = tagUnsync && version < 4 ? undoUnsync(rawTag) : rawTag;
   let pos = 0;
   if (flags & 0x40 && version >= 3) {
-    // cabeçalho estendido: pula
-    pos = version === 4 ? syncsafe(tag, 0) : u32(tag, 0) + 4;
+    pos = version === 4 ? syncsafe(tag, 0) : u32(tag, 0) + 4; // cabeçalho estendido
   }
   const idLength = version === 2 ? 3 : 4;
   const headerLength = version === 2 ? 6 : 10;
@@ -69,17 +94,38 @@ async function fromId3(file) {
   while (pos + headerLength <= tag.length) {
     const id = text(tag, pos, pos + idLength);
     if (!/^[A-Z0-9]+$/.test(id)) break; // chegou no enchimento (zeros)
-    const frameSize = version === 2 ? u24(tag, pos + 3)
+    let frameSize = version === 2 ? u24(tag, pos + 3)
       : version === 4 ? syncsafe(tag, pos + 4) : u32(tag, pos + 4);
-    const body = tag.subarray(pos + headerLength, pos + headerLength + frameSize);
-    if (id === 'APIC' || id === 'PIC') {
-      const found = id3Picture(body, id === 'PIC');
-      if (found && found.type === 3) return found.image; // 3 = capa da frente
-      fallback = fallback || found?.image || null;
+    // Alguns programas gravam o tamanho "normal" na v2.4: se não fechar, tenta assim.
+    if (version === 4 && !nextLooksValid(tag, pos + headerLength + frameSize)) {
+      const plain = u32(tag, pos + 4);
+      if (nextLooksValid(tag, pos + headerLength + plain)) frameSize = plain;
     }
+    const format = version === 2 ? 0 : tag[pos + 9];
+    let body = tag.subarray(pos + headerLength, pos + headerLength + frameSize);
     pos += headerLength + frameSize;
+    if (id !== 'APIC' && id !== 'PIC') continue;
+    if (version === 4) {
+      if (format & 0x0c) continue; // comprimido ou criptografado: pula
+      if (format & 0x01) body = body.subarray(4); // "tamanho original" na frente
+      if (format & 0x02 || tagUnsync) body = undoUnsync(body);
+    } else if (version === 3) {
+      if (format & 0xc0) continue; // comprimido ou criptografado: pula
+      if (format & 0x20) body = body.subarray(1); // byte de grupo
+    }
+    const found = id3Picture(body, id === 'PIC');
+    if (found && found.type === 3) return { image: found.image, front: true };
+    fallback = fallback || found?.image || null;
   }
-  return fallback;
+  return fallback ? { image: fallback, front: false } : null;
+}
+
+// Depois de um quadro vem outro quadro (letras maiúsculas), zeros ou o fim.
+function nextLooksValid(tag, pos) {
+  if (pos === tag.length) return true;
+  if (pos > tag.length) return false;
+  if (tag[pos] === 0) return true;
+  return /^[A-Z0-9]{4}$/.test(text(tag, pos, pos + 4));
 }
 
 function id3Picture(body, isOld) {
@@ -132,8 +178,7 @@ async function fromMp4(file) {
   const moov = await findTopAtom(file, 'moov');
   if (!moov) return null;
   const udta = childAtom(moov, 0, moov.length, 'udta');
-  if (!udta) return null;
-  const meta = childAtom(moov, udta.start, udta.end, 'meta');
+  const meta = (udta && childAtom(moov, udta.start, udta.end, 'meta')) || childAtom(moov, 0, moov.length, 'meta');
   if (!meta) return null;
   // "meta" normalmente tem 4 bytes de versão/flags antes dos filhos.
   const metaStart = text(moov, meta.start + 4, meta.start + 8) === 'hdlr' ? meta.start : meta.start + 4;

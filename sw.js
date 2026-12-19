@@ -6,7 +6,7 @@
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const CACHE = 'dj-assistido-v2';
+const CACHE = 'dj-assistido-v3';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
@@ -15,7 +15,9 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
   event.respondWith(
-    fetch(request)
+    // cache "no-cache": sempre pergunta ao servidor se tem versão nova
+    // (sem isso o navegador reaproveita arquivos de até 10 min atrás).
+    fetch(new Request(request.url, { cache: 'no-cache', credentials: 'same-origin' }))
       .then((response) => {
         if (response.ok) {
           const copy = response.clone();
