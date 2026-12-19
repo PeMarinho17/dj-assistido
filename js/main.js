@@ -10,6 +10,8 @@ import { Crossfader } from './crossfader.js';
 import { Deck } from './deck.js';
 import { createDeckView } from './deck-view.js';
 import { AutoTransition, planTransition, TRANSITION_SECONDS } from './auto-transition.js';
+import { syncDeck } from './sync-deck.js';
+import { areInSync } from './tempo-sync.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -22,9 +24,15 @@ const autoTransition = new AutoTransition(ctx, crossfader);
 const messageEl = $('#message');
 const showMessage = (text) => { messageEl.textContent = text; };
 
+// O SYNC de um deck sempre segue o OUTRO deck.
+const actionsFor = (deck, other) => ({
+  sync: () => syncDeck(deck, other),
+  isSynced: () => areInSync(deck.currentBpm, other.currentBpm),
+});
+
 const views = [
-  createDeckView(deckA, $('#deck-a'), showMessage),
-  createDeckView(deckB, $('#deck-b'), showMessage),
+  createDeckView(deckA, $('#deck-a'), showMessage, actionsFor(deckA, deckB)),
+  createDeckView(deckB, $('#deck-b'), showMessage, actionsFor(deckB, deckA)),
 ];
 
 // --- Desbloqueio do áudio (iOS) ---
@@ -65,7 +73,9 @@ autoButton.addEventListener('click', () => {
     showMessage(plan.error);
     return;
   }
-  showMessage(`Transição: deck ${plan.from.label} → deck ${plan.to.label}`);
+  // Antes de entrar, a música nova é sincronizada com a que está tocando.
+  const syncInfo = syncDeck(plan.to, plan.from);
+  showMessage(`Transição ${plan.from.label} → ${plan.to.label}. ${syncInfo}`);
   autoTransition.start(plan);
 });
 

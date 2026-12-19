@@ -1,10 +1,11 @@
-// Liga um Deck aos elementos da tela (botões, nome, tempo, waveforms).
+// Liga um Deck aos elementos da tela (botões, nome, tempo, BPM, waveforms).
 // A lógica de áudio fica no Deck; aqui só tem interface.
+// "actions" vem do main.js: sync precisa conhecer o OUTRO deck, e o deck-view não.
 
-import { formatTime } from './format.js';
+import { formatDecimal, formatSigned, formatTime } from './format.js';
 import { createWaveformView } from './waveform-view.js';
 
-export function createDeckView(deck, root, showMessage) {
+export function createDeckView(deck, root, showMessage, actions) {
   const title = root.querySelector('.deck-title');
   const time = root.querySelector('.deck-time');
   const color = getComputedStyle(root).getPropertyValue('--deck-color').trim();
@@ -17,6 +18,13 @@ export function createDeckView(deck, root, showMessage) {
   const fileInput = root.querySelector('.file-input');
   const playButton = root.querySelector('.btn-play');
   const stopButton = root.querySelector('.btn-stop');
+  const bpmText = root.querySelector('.deck-bpm');
+  const confidenceTag = root.querySelector('.deck-confidence');
+  const rateText = root.querySelector('.deck-rate');
+  const syncButton = root.querySelector('.btn-sync');
+  const halfButton = root.querySelector('.btn-half');
+  const doubleButton = root.querySelector('.btn-double');
+  const resetRateButton = root.querySelector('.btn-reset-rate');
 
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files[0];
@@ -37,21 +45,50 @@ export function createDeckView(deck, root, showMessage) {
 
   stopButton.addEventListener('click', () => deck.stop());
 
+  syncButton.addEventListener('click', () => showMessage(actions.sync()));
+  halfButton.addEventListener('click', () => deck.multiplyBpm(0.5));
+  doubleButton.addEventListener('click', () => deck.multiplyBpm(2));
+  resetRateButton.addEventListener('click', () => deck.setRate(1));
+
   // Chamado a cada quadro pelo main.js: a tela sempre reflete o estado do deck,
   // mesmo quando quem mudou foi a transição automática.
   function render() {
-    if (deck.isLoading) title.textContent = 'Carregando…';
+    if (deck.isAnalyzing) title.textContent = 'Analisando BPM…';
+    else if (deck.isLoading) title.textContent = 'Carregando…';
     else title.textContent = deck.name || 'Nenhuma música';
 
     time.textContent = `${formatTime(deck.position)} / ${formatTime(deck.duration)}`;
     waveform.render();
+    renderTempo();
 
     const ready = deck.isLoaded && !deck.isLoading;
     playButton.disabled = !ready;
     stopButton.disabled = !ready;
     playButton.textContent = deck.isPlaying ? '❚❚ Pause' : '▶ Play';
     playButton.classList.toggle('is-playing', deck.isPlaying);
+    for (const button of [syncButton, halfButton, doubleButton]) button.disabled = !ready || !deck.bpm;
+    resetRateButton.disabled = !ready || deck.rate === 1;
+  }
+
+  function renderTempo() {
+    if (!deck.tempo) {
+      bpmText.textContent = deck.isLoaded ? 'BPM ?' : '— BPM';
+      setText(confidenceTag, '');
+      setText(rateText, '');
+      return;
+    }
+    setText(bpmText, `${formatDecimal(deck.currentBpm)} BPM`);
+    const label = deck.tempo.confidenceLabel;
+    setText(confidenceTag, `confiança ${label}`);
+    confidenceTag.className = `deck-confidence is-${label}`;
+    setText(rateText, `velocidade ${formatSigned((deck.rate - 1) * 100, 1, '%')}`);
+    syncButton.classList.toggle('is-active', actions.isSynced());
   }
 
   return { render };
+}
+
+// Só mexe no texto se mudou: evita trabalho à toa 60 vezes por segundo.
+function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
 }

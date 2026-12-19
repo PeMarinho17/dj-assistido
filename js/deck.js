@@ -6,6 +6,7 @@
 // a cada play criamos um novo e guardamos a posição por conta própria.
 
 import { smoothSetParam } from './audio-params.js';
+import { detectTempo } from './bpm-detect.js';
 import { trackNameFromFile } from './format.js';
 import { computeWaveform } from './waveform-data.js';
 
@@ -21,6 +22,9 @@ export class Deck {
     this.waveform = null;  // dados para desenhar (ver waveform-data.js)
     this.name = '';
     this.isLoading = false;
+    this.isAnalyzing = false;
+    this.tempo = null;     // resultado do detector: { bpm, confidence, ... }
+    this.rate = 1;         // velocidade (1 = original; 1,03 = +3%)
     this.isPlaying = false;
     this.source = null;
     this.offset = 0;       // posição (s) na música quando pausada
@@ -32,10 +36,32 @@ export class Deck {
   get isLoaded() { return this.buffer !== null; }
   get duration() { return this.buffer ? this.buffer.duration : 0; }
 
+  // BPM original da música (null se não detectado).
+  get bpm() { return this.tempo ? this.tempo.bpm : null; }
+  // BPM que está saindo agora, já com a velocidade aplicada.
+  get currentBpm() { return this.bpm ? this.bpm * this.rate : null; }
+
   get position() {
     if (!this.isPlaying) return this.offset;
-    const elapsed = this.ctx.currentTime - this.startedAt;
+    // Com rate 1,05, a cada 1 s de relógio andamos 1,05 s na música.
+    const elapsed = (this.ctx.currentTime - this.startedAt) * this.rate;
     return Math.min(this.offset + elapsed, this.duration);
+  }
+
+  // Muda a velocidade. Se estiver tocando, "fecha a conta" da posição antes,
+  // porque daqui para frente o tempo da música anda num ritmo diferente.
+  setRate(rate) {
+    if (this.isPlaying) {
+      this.offset = this.position;
+      this.startedAt = this.ctx.currentTime;
+      this.source.playbackRate.setValueAtTime(rate, this.ctx.currentTime);
+    }
+    this.rate = rate;
+  }
+
+  // Correção manual do detector (ex.: leu 70 mas a música é 140).
+  multiplyBpm(factor) {
+    if (this.tempo) this.tempo = { ...this.tempo, bpm: this.tempo.bpm * factor };
   }
 
   // Volume do canal. O ouvido percebe volume de forma logarítmica, então
@@ -57,8 +83,20 @@ export class Deck {
       this.buffer = buffer;
       this.name = trackNameFromFile(file.name);
       this.offset = 0;
+      this.rate = 1;
+      this.tempo = null;
+
+      // Dá um respiro para a tela mostrar "Analisando BPM…" antes do cálculo.
+      this.isAnalyzing = true;
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      try {
+        this.tempo = detectTempo(buffer);
+      } catch (error) {
+        console.warn('Falha ao detectar BPM', error); // a música toca mesmo assim
+      }
     } finally {
       this.isLoading = false;
+      this.isAnalyzing = false;
     }
   }
 
@@ -66,6 +104,7 @@ export class Deck {
     if (!this.buffer || this.isPlaying) return;
     const source = this.ctx.createBufferSource();
     source.buffer = this.buffer;
+    source.playbackRate.value = this.rate;
     source.connect(this.output);
     source.onended = () => this.#handleEnded(source);
     source.start(0, this.offset);

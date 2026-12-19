@@ -10,3 +10,15 @@ export function formatTime(seconds) {
 export function trackNameFromFile(fileName) {
   return fileName.replace(/\.[^.]+$/, '');
 }
+
+// Número com vírgula (padrão brasileiro): 128.04 → "128,0".
+export function formatDecimal(value, digits = 1) {
+  return value.toFixed(digits).replace('.', ',');
+}
+
+// Número com sinal: formatSigned(3.2, 1, '%') → "+3,2%" ; formatSigned(-0.5) → "−0,5".
+export function formatSigned(value, digits = 1, suffix = '') {
+  const text = formatDecimal(Math.abs(value), digits);
+  const sign = Number(text.replace(',', '.')) === 0 ? '±' : value > 0 ? '+' : '−';
+  return `${sign}${text}${suffix}`;
+}

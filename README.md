@@ -43,6 +43,10 @@ Abra http://localhost:8000
 | `js/auto-transition.js` | Transição automática de 8 s |
 | `js/audio-params.js` | Muda ganhos com uma rampa curta, sem estalos |
 | `js/format.js` | Funções pequenas de texto (tempo, nome) |
+| `js/bpm-detect.js` | Detecta BPM, confiança e primeira batida (análise offline) |
+| `js/tempo-sync.js` | Matemática do sync: velocidade, semitons, dobro/metade |
+| `js/sync-deck.js` | Ação de sincronizar um deck com o outro e explicar o que mudou |
+| `tests/` | Testes no Node com músicas sintéticas (house, trap, mandelão) |
 
 ## Tela bloqueada no iPad
 
@@ -63,3 +67,14 @@ Abra o console do navegador (F12 no PC) e digite `dj`. Exemplos:
 dj.crossfader.inputA.gain.value   // ganho atual do lado A
 dj.deckA.position                 // posição (s) da música no deck A
 ```
+
+## Testes
+
+O detector de BPM e a matemática do sync não dependem da tela, então rodam no Node:
+
+```bash
+npm test
+```
+
+`tests/synth.mjs` gera "músicas" sintéticas (house, trap em half-time, mandelão
+com tamborzão 3-3-2 e ruído) para conferir BPM e confiança sem arquivos reais.
