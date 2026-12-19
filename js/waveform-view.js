@@ -41,6 +41,8 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
   setupJog(deck, zoomCanvas, isLocked);
 
   function render() {
+    // Painel escondido (abas do iPhone): não há onde desenhar.
+    if (!zoomCanvas.clientWidth || !overviewCanvas.clientWidth) return;
     fitToScreen(zoomCanvas);
     const overviewResized = fitToScreen(overviewCanvas);
     drawZoom();

@@ -75,6 +75,7 @@ Abra http://localhost:8000
 | `js/loudness.js` | Auto-ganho: mede o volume do "corpo" da música e iguala todas |
 | `js/modes.js` | Modo Fácil × Modo Pro (troca só a tela; o som continua) e a escolha salva no aparelho |
 | `js/cover-art.js` | Capa (arte) que vem dentro do arquivo: MP3 (ID3), M4A e FLAC. Mostra nos decks, na biblioteca e no Auto DJ |
+| `js/phone-tabs.js` | No iPhone: abas embaixo (Deck A / Mixer / Deck B) que mostram uma parte por vez |
 | `js/now-playing-view.js` | Tela Visual: capa grande pulsando na batida, cores da capa no fundo, nome, artista e a próxima, sem controles |
 | `css/icons.css` | Ícones desenhados (SVG). Num botão, basta `data-icon="play"`; a cor vem do texto |
 | `tools/make-icons.py` | Gera o `css/icons.css` (para mudar ou criar um ícone, edite e rode `python3 tools/make-icons.py css/icons.css`) |
@@ -199,3 +200,10 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
 - Capa da música (se o arquivo tiver): no deck (com um brilho das cores dela no fundo), na biblioteca e no Auto DJ.
 - Endereço próprio (instalável na Tela de Início): https://pemarinho17.github.io/dj-assistido/
 - **Tela Visual** (botão Visual no mixer ou no Auto DJ): só para olhar enquanto toca. Mostra a música que o público está ouvindo e troca sozinha na transição. Tocar na tela volta.
+
+## iPhone
+
+- Em tela pequena (largura até 700px ou altura até 500px) aparecem **abas embaixo**: Deck A, Mixer e Deck B.
+  Uma parte por vez; o app lembra a última aba. A aba do deck mostra a música e uma bolinha verde quando ele toca.
+- **Em pé**: tudo em uma coluna, botões grandes. **Deitado**: deck e mixer em duas colunas (melhor para mixar).
+- Biblioteca, Auto DJ, modo Fácil, tela Visual e a tela inicial também se ajustam à tela pequena.

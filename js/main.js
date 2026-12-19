@@ -41,6 +41,7 @@ import { PlayHistory } from './play-history.js';
 import { createExtrasView } from './extras-view.js';
 import { STYLES } from './transition-styles.js';
 import { createNowPlayingView } from './now-playing-view.js';
+import { setupPhoneTabs } from './phone-tabs.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -438,6 +439,9 @@ function visualNow() {
 const nowPlaying = createNowPlayingView({ root: $('#visual'), getNow: visualNow, keyText: deckKeyText });
 for (const button of document.querySelectorAll('.open-visual')) button.addEventListener('click', nowPlaying.open);
 
+// iPhone: abas Deck A · Mixer · Deck B (no iPad/PC ficam escondidas).
+const phoneTabs = setupPhoneTabs($('.phone-tabs'), [deckA, deckB]);
+
 // --- Atualiza a tela a cada quadro ---
 let wasRunning = false;
 
@@ -464,6 +468,7 @@ function renderLoop() {
   }
   autoDjView.update();
   nowPlaying.render();
+  phoneTabs.render();
   const autoLabel = autoDj.enabled ? 'Auto DJ ligado' : 'Auto DJ';
   if (autoDjButton.textContent !== autoLabel) autoDjButton.textContent = autoLabel;
   autoDjButton.classList.toggle('is-on', autoDj.enabled);

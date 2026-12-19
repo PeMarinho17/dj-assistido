@@ -830,3 +830,216 @@ button, input { font-family: inherit; }
 .visual::before { background:
     linear-gradient(90deg, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.62) 70%),
     radial-gradient(120% 100% at 50% 50%, transparent 50%, rgba(0, 0, 0, 0.6)); }
+
+/* =====================================================================
+   iPhone (tela pequena): um painel por vez + barra de abas embaixo.
+   "Pequena" = estreita (em pé) ou baixa (deitado). O iPad não entra aqui.
+   ===================================================================== */
+.phone-tabs { display: none; }
+@media (max-width: 700px), (max-height: 500px) {
+  :root { --tabbar: calc(60px + env(safe-area-inset-bottom)); }
+  .rotate-hint { display: none !important; }
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    height: calc(100dvh - var(--tabbar));
+    gap: 0;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
+  }
+  body[data-panel="mixer"] .app > .deck,
+  body[data-panel="deck-a"] .app > :not(#deck-a),
+  body[data-panel="deck-b"] .app > :not(#deck-b) { display: none; }
+  .deck, .mixer { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px; gap: 8px; }
+
+  /* Barra de abas */
+  .phone-tabs {
+    display: grid; grid-template-columns: 1fr 0.8fr 1fr; gap: 6px;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: var(--tabbar);
+    padding: 6px max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    background: #0d0c11; border-top: 1px solid var(--line);
+  }
+  .phone-tab {
+    display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0;
+    border: 0; border-radius: 13px; background: transparent; color: var(--muted);
+    font: 700 0.9rem/1 var(--body); padding: 0 8px; cursor: pointer; touch-action: manipulation;
+  }
+  .phone-tab[data-icon]::before {
+    content: ""; flex: none; width: 1.2em; height: 1.2em; background: currentColor;
+    -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
+  }
+  .phone-tab.is-on { background: linear-gradient(180deg, #34333d, #292830); color: var(--text); }
+  .phone-tab-letter {
+    position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+    font: 900 0.95rem/1 var(--display); color: #07070a;
+  }
+  [data-panel="deck-a"] .phone-tab-letter { background: var(--deck-a); }
+  [data-panel="deck-b"] .phone-tab-letter { background: var(--deck-b); }
+  .phone-tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* bolinha verde: este deck está tocando */
+  .phone-tab.is-playing .phone-tab-letter::after {
+    content: ""; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--go); box-shadow: 0 0 0 2px #0d0c11, 0 0 8px var(--go);
+  }
+
+  /* Controles um pouco mais compactos (continuam ≥ 40 px para o dedo) */
+  .deck-letter { width: 38px; height: 38px; font-size: 1.4rem; border-radius: 11px; }
+  .deck-cover { width: 38px; height: 38px; border-radius: 10px; }
+  .deck-title { font-size: 1rem; }
+  .deck-time { font-size: 1.15rem; }
+  .deck-bpm { font-size: 1.35rem; }
+  .deck-tempo { min-height: 0; gap: 6px; }
+  .btn-small { min-height: 46px; font-size: 0.92rem; }
+  .pad { min-height: 44px; font-size: 0.82rem; }
+  .pad-tab { min-height: 34px; }
+  .deck-buttons .btn { min-height: 54px; }
+  .deck-buttons .btn-play { font-size: 1.15rem; }
+  .wave-zoom { min-height: 90px; }
+
+  /* Tela inicial: cartões um embaixo do outro quando estreita */
+  .overlay-modes .btn-big { min-height: 110px; padding: 16px 20px; }
+  .mode-icon { width: 34px; height: 34px; }
+  .mode-name { font-size: 1.4rem; }
+
+  /* Painéis por cima (Auto DJ, Biblioteca, Histórico) */
+  .library, .autodj { gap: 8px; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  .library-header, .autodj-header { flex-wrap: wrap; gap: 6px; }
+  .library-heading { font-size: 1.35rem; }
+  .library-header .btn, .autodj-header .btn { min-height: 44px; font-size: 0.86rem; padding: 0 10px; }
+  .autodj-header .btn-rec { min-width: 0; }
+  .autodj-header .open-history { min-width: 44px; }
+  .autodj-main, .autodj-side { padding: 12px; }
+  .autodj-title { font-size: 1.6rem; }
+  .autodj-cover { width: 76px; height: 76px; border-radius: 14px; }
+  .autodj-plan { font-size: 1rem; }
+  .autodj-tip { font-size: 0.9rem; padding: 10px 12px 10px 40px; }
+  .autodj-tip::before { left: 13px; top: 11px; }
+  .autodj-controls { gap: 8px; }
+  .autodj-controls .btn { min-height: 60px; font-size: 1.1rem; border-radius: 16px; }
+
+  /* Biblioteca: cada música em 2 linhas (nome em cima, detalhes embaixo) */
+  .library-toolbar { flex-wrap: wrap; gap: 8px; }
+  .library-search { flex-basis: 100%; height: 46px; }
+  .library-sort { overflow-x: auto; max-width: 100%; }
+  .library-sort .btn-chip { flex: none; min-height: 40px; padding: 0 12px; font-size: 0.88rem; }
+  .library-reference { font-size: 0.85rem; }
+  .track-row {
+    grid-template-columns: auto auto auto minmax(0, 1fr) 48px 48px;
+    grid-template-areas: "info info info info a b" "match bpm key energy a b";
+    gap: 6px 10px; padding: 8px 10px;
+  }
+  .track-info { grid-area: info; }
+  .track-match { grid-area: match; font-size: 0.75rem; padding: 4px 8px; }
+  .track-bpm { grid-area: bpm; text-align: left; font-size: 1rem; }
+  .track-key { grid-area: key; min-width: 44px; padding: 4px 0; font-size: 0.85rem; }
+  .track-energy { grid-area: energy; }
+  .btn-load-deck[data-load="A"] { grid-area: a; }
+  .btn-load-deck[data-load="B"] { grid-area: b; }
+  .btn-load-deck { min-height: 0; height: 100%; }
+  .track-cover { width: 42px; height: 42px; }
+  .history-row { grid-template-columns: 52px 1fr; }
+  .history-details { grid-column: 2; }
+}
+
+/* iPhone em pé */
+@media (max-width: 700px) {
+  .overlay-modes { grid-template-columns: 1fr; }
+  .overlay-art { width: min(420px, 90vw); }
+  .autodj-body { display: flex; flex-direction: column; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .autodj-main, .autodj-side { overflow: visible; flex: none; }
+  .autodj-add-more { margin-top: 8px; }
+  .autodj-controls { grid-template-columns: 1fr 1fr; }
+  .btn-autodj-toggle { grid-column: 1 / -1; }
+  .autodj .autodj-sos { margin-left: 0; }
+}
+
+/* iPhone deitado: deck e mixer em duas colunas para caber na altura */
+@media (max-height: 500px) {
+  .deck {
+    display: grid; column-gap: 14px; row-gap: 8px;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(40px, 1fr) auto auto;
+    grid-template-areas: "head tb" "info pads" "zoom pads" "over pitch" "btns btns";
+  }
+  .deck-header { grid-area: head; }
+  .deck-tempo { grid-area: info; }
+  .deck .wave-zoom { grid-area: zoom; min-height: 0; height: 100%; }
+  .deck .wave-overview { grid-area: over; height: 40px; align-self: center; }
+  .tempo-buttons { grid-area: tb; }
+  .tempo-buttons .btn-small { min-height: 42px; }
+  .pads { grid-area: pads; }
+  .pad { min-height: 40px; }
+  .pitch-row { grid-area: pitch; }
+  .deck-buttons { grid-area: btns; margin-top: 0; }
+  .deck-buttons .btn { min-height: 48px; }
+
+  .knob .fader-sm { height: 30px; }
+  .btn-cue { min-height: 36px; }
+  .channel-title { width: 26px; height: 26px; margin-bottom: 2px; }
+  .mixer-top .btn, .btn-tips { min-height: 44px; }
+  .mixer-tab { min-height: 36px; }
+  .crossfader .fader { height: 52px; }
+  .crossfader .fader::-webkit-slider-thumb { height: 48px; margin-top: -19px; }
+  .btn-auto { min-height: 46px; }
+  .mixer-row .btn { min-height: 42px; }
+  .mixer-nav .btn { flex-direction: row; min-height: 44px; }
+  .mixer-nav .btn::before { width: 1.1em; height: 1.1em; }
+  .message { min-height: 0; }
+
+  .autodj-title { font-size: 1.35rem; }
+  .autodj-cover { width: 60px; height: 60px; }
+  .autodj-controls .btn { min-height: 52px; }
+  .visual-cover { width: min(70vh, 40vw); height: min(70vh, 40vw); }
+  .visual-title { font-size: clamp(1.8rem, 4.5vw, 2.6rem); }
+  .visual-progress { margin-top: 8px; }
+  .visual-next { margin-top: 10px; }
+}
+
+/* Ajustes finos do iPhone */
+@media (max-width: 700px), (max-height: 500px) {
+  .deck-buttons .btn { font-size: 0.95rem; padding: 0 8px; gap: 0.35em; }
+}
+@media (max-height: 500px) {
+  :root { --tabbar: calc(50px + env(safe-area-inset-bottom)); }
+  .phone-tab { font-size: 0.85rem; }
+  .mixer-nav .btn { min-height: 40px; font-size: 0.74rem; padding: 0 4px; }
+  .mixer-nav .btn::before { display: none; }
+  .knob .fader-sm { height: 28px; }
+  .knob .fader-sm::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -10px; border-radius: 7px; }
+  .knob .fader-sm::-moz-range-thumb { width: 26px; height: 26px; border-radius: 7px; }
+  .channel { padding: 6px 8px 2px; }
+  .channel-meter { margin: 0 0 2px; }
+  .mixer-top .btn, .btn-tips { min-height: 42px; }
+  .master-meter { padding: 4px 4px 4px 10px; }
+  .btn-rec-small { min-height: 32px; }
+}
+@media (max-height: 500px) {
+  /* Mixer deitado: canais (e efeitos) à esquerda, o resto à direita, em linhas de altura fixa. */
+  .mixer {
+    display: grid; column-gap: 14px; row-gap: 6px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-rows: 42px 38px 50px 44px auto minmax(0, 1fr);
+    grid-template-areas: "ch top" "ch meter" "ch xf" "ch auto" "nav cue" "msg tip";
+  }
+  .mixer > .channels, .mixer > .fx-page { grid-area: ch; min-height: 0; overflow-y: auto; }
+  .mixer > .mixer-top { grid-area: top; }
+  .mixer > .mixer-top .btn, .mixer > .mixer-top .mixer-tabs { min-height: 0; height: 100%; }
+  .mixer-tab { min-height: 0; }
+  .mixer > .master-meter { grid-area: meter; padding-block: 0; }
+  .mixer > .crossfader { grid-area: xf; }
+  .mixer > .crossfader .fader { height: 50px; }
+  .crossfader .fader::-webkit-slider-thumb { height: 44px; margin-top: -17px; }
+  .mixer > .btn-auto { grid-area: auto; min-height: 0; }
+  .mixer > .cue-panel { grid-area: cue; }
+  .mixer > .mixer-nav { grid-area: nav; align-self: center; }
+  .mixer > .tip { grid-area: tip; }
+  .mixer > .message { grid-area: msg; min-height: 0; text-align: left; font-size: 0.8rem; }
+  .channel-title { display: none; }
+  .channel { border-top: 3px solid var(--deck-color); }
+}
+@media (max-height: 500px) {
+  .mixer {
+    grid-template-rows: 42px 38px 50px 44px auto auto auto;
+    grid-template-areas: "ch top" "ch meter" "ch xf" "ch auto" "ch cue" "nav tip" "msg msg";
+  }
+  .mixer > .mixer-nav { align-self: start; }
+  .mixer > .message:empty { display: none; }
+}

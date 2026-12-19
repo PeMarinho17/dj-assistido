@@ -57,6 +57,8 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 ## Etapa 12 — Visual ✅
 - ✅ Tema novo (controladora à noite), ícones desenhados, tela inicial ilustrada
 - ✅ Mixer reorganizado (transição em destaque; fone/frase e navegação embaixo) e versão compacta para telas baixas
+- ✅ Capas das músicas e tela Visual
+- ✅ iPhone: abas Deck A / Mixer / Deck B, em pé e deitado
 
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido
