@@ -48,11 +48,11 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Modo Fácil (Auto DJ + poucos botões) e Modo Pro (tudo), trocando sem parar o som
 - ✅ Dicas na tela para iniciantes (próximo passo no Fácil, 💡 por controle no Pro)
 
-## Etapa 11 — Extras 📋
-- Gravar o set (MediaRecorder) e baixar o arquivo
-- Instalar na Tela de Início (PWA)
-- Keylock / master tempo (SoundTouchJS) — testar se o iPad aguenta
-- Histórico do que tocou
+## Etapa 11 — Extras ✅
+- ✅ Gravar o set (MediaRecorder) e salvar o arquivo (.m4a no Safari, .webm no Chrome)
+- ✅ Instalar na Tela de Início (manifest + service worker; offline só em endereço próprio)
+- ⚠️ Keylock próprio (AudioWorklet leve, sem biblioteca) — experimental; se tremer demais, trocar por WSOLA
+- ✅ Histórico do que tocou + tracklist em .txt
 
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido

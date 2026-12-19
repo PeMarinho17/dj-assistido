@@ -75,6 +75,11 @@ Abra http://localhost:8000
 | `js/loudness.js` | Auto-ganho: mede o volume do "corpo" da música e iguala todas |
 | `js/modes.js` | Modo Fácil × Modo Pro (troca só a tela; o som continua) e a escolha salva no aparelho |
 | `js/tips.js` | Dicas 💡: tocar num controle mostra o que ele faz |
+| `js/keylock-worklet.js` | Keylock (🔒 TOM): muda a velocidade sem mudar o tom (roda num AudioWorklet) |
+| `js/set-recorder.js` | Grava o som do master (⏺ REC) e salva o arquivo |
+| `js/play-history.js` | Histórico do que tocou (guardado no aparelho) e a tracklist em texto |
+| `js/extras-view.js` | Botões REC e a tela 📜 Histórico |
+| `manifest.json`, `sw.js`, `icons/` | Instalar na Tela de Início e abrir sem internet (só no endereço próprio do app) |
 | `js/cue-bus.js` | Pré-escuta no fone: divide o som (esquerda = festa, direita = fone) ou usa placa de 4 saídas |
 | `js/cue-view.js` | Botões 🎧 CUE dos canais e controles do fone (modo, mistura, volume) |
 | `js/auto-dj.js` | Auto DJ: carrega, sincroniza e agenda as transições sozinho (Pular, Segurar, Escolher) |
@@ -168,3 +173,14 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
   dica que muda conforme o momento (adicionar músicas → iniciar → pular/segurar).
 - **Modo Pro**: a tela completa. O botão **💡** liga as dicas: tocar num controle explica o que ele faz.
 - A tela inicial pergunta o modo; o app lembra. Trocar de modo não para o som.
+
+## Extras (etapa 11)
+
+- **⏺ REC** (mixer, ou no topo do Modo Fácil): grava o que sai no master. Toque de novo para parar e
+  em **💾 Salvar set**. Safari salva `.m4a`, Chrome salva `.webm`. No iPad vai para Arquivos › Downloads.
+- **📜 Histórico**: lista o que tocou de verdade (com a hora e se foi manual ou Auto DJ).
+  Dá para salvar a tracklist em `.txt` ou copiar.
+- **🔒 TOM** (keylock, ao lado do pitch): acelera/desacelera sem a música ficar "fina" ou "grossa".
+  É experimental: em mudanças grandes o som pode "tremer" um pouco. Vem desligado.
+- **Tela de Início**: o app tem ícone e manifest. Funciona de verdade (tela cheia + offline) só quando
+  o app tem endereço próprio (ex.: GitHub Pages); no link do claude.ai vira só um atalho.

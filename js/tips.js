@@ -43,8 +43,10 @@ export const TIPS = [
 ];
 
 // Liga as dicas: escuta toques no app (sem atrapalhar) e mostra a frase.
+// Usa pointerup (dedo saindo), não pointerdown: se a tela mudasse enquanto o
+// dedo ainda está encostado, o toque podia cair fora do botão.
 export function setupTips(root, tipElement, isOn) {
-  root.addEventListener('pointerdown', (event) => {
+  root.addEventListener('pointerup', (event) => {
     if (!isOn()) return;
     const tip = tipFor(event.target);
     if (tip) tipElement.textContent = `💡 ${tip}`;

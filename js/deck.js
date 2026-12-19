@@ -30,6 +30,8 @@ export class Deck {
     this.output.connect(destination);
     this.trimDb = 0;
     this.loudnessDb = null;
+    this.keylock = false;      // trava de tom (etapa 11)
+    this.keylockNode = null;   // AudioWorklet (ver keylock-worklet.js), se o navegador tiver
 
     this.buffer = null;
     this.waveform = null;  // dados para desenhar (ver waveform-data.js)
@@ -83,6 +85,32 @@ export class Deck {
     }
     this.nudge = factor;
     if (this.source) this.source.playbackRate.setValueAtTime(this.#playbackRate, this.ctx.currentTime);
+    this.#updateKeylock();
+  }
+
+  // Onde a música (e o loop roll das transições) entra: no keylock, se existir.
+  get sourceInput() {
+    return this.keylockNode || this.input;
+  }
+
+  // Liga o worklet do keylock no caminho: música → keylock → ganho → EQ…
+  attachKeylock(node) {
+    this.keylockNode = node;
+    node.connect(this.input);
+    this.#updateKeylock();
+  }
+
+  // KEYLOCK: muda a velocidade sem mudar o tom.
+  setKeylock(on) {
+    this.keylock = on && Boolean(this.keylockNode);
+    this.#updateKeylock();
+  }
+
+  // O keylock desfaz o efeito da velocidade no tom: tom × 1/velocidade.
+  #updateKeylock() {
+    if (!this.keylockNode) return;
+    const pitch = this.keylock ? 1 / this.#playbackRate : 1;
+    this.keylockNode.parameters.get('pitch').setValueAtTime(pitch, this.ctx.currentTime);
   }
 
   get isLoaded() { return this.buffer !== null; }
@@ -113,6 +141,7 @@ export class Deck {
       this.source.playbackRate.setValueAtTime(rate * this.nudge, this.ctx.currentTime);
     }
     this.rate = rate;
+    this.#updateKeylock();
   }
 
   // Correção manual do detector (ex.: leu 70 mas a música é 140).
@@ -170,6 +199,7 @@ export class Deck {
       this.loop = null;
       this.slipAnchor = null;
       this.nudge = 1;
+      this.#updateKeylock();
       this.hotCues = emptyCues();
 
       // Dá um respiro para a tela mostrar "Analisando BPM…" antes do cálculo.
@@ -195,7 +225,7 @@ export class Deck {
     const source = this.ctx.createBufferSource();
     source.buffer = this.buffer;
     source.playbackRate.value = this.#playbackRate;
-    source.connect(this.input);
+    source.connect(this.sourceInput);
     source.onended = () => this.#handleEnded(source);
     if (this.loop) applyLoop(source, this.loop);
     source.start(when, this.offset);

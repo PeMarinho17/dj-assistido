@@ -34,6 +34,18 @@ export function createPitchView(deck, root, showMessage, actions) {
     deck.setRate(1 + (Number(slider.value) / SLIDER_STEPS) * range());
   });
 
+  const keylockButton = root.querySelector('.btn-keylock');
+  keylockButton.addEventListener('click', () => {
+    if (!deck.keylockNode) {
+      showMessage('Keylock indisponível neste navegador (precisa de AudioWorklet).');
+      return;
+    }
+    deck.setKeylock(!deck.keylock);
+    showMessage(deck.keylock
+      ? `Deck ${deck.label}: keylock ligado. A velocidade muda, o tom fica o original.`
+      : `Deck ${deck.label}: keylock desligado. Acelerar volta a deixar o som mais agudo, como num toca-discos.`);
+  });
+
   rangeButton.addEventListener('click', () => {
     rangeIndex = (rangeIndex + 1) % RANGES.length;
     showMessage(`Deck ${deck.label}: pitch de ±${RANGES[rangeIndex]}%.`);
@@ -69,6 +81,8 @@ export function createPitchView(deck, root, showMessage, actions) {
     const ready = deck.isLoaded && !deck.isLoading;
     slider.disabled = !ready;
     for (const button of root.querySelectorAll('.btn-nudge')) button.disabled = !ready;
+    keylockButton.classList.toggle('is-on', deck.keylock);
+    keylockButton.disabled = !deck.keylockNode;
     const label = `±${RANGES[rangeIndex]}%`;
     if (rangeButton.textContent !== label) rangeButton.textContent = label;
     if (!dragging) {

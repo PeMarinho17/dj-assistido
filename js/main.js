@@ -36,6 +36,10 @@ import { loopRange } from './deck-tools.js';
 import { beatIndexAt, beatTime } from './beatgrid.js';
 import { createModes } from './modes.js';
 import { setupTips } from './tips.js';
+import { SetRecorder } from './set-recorder.js';
+import { PlayHistory } from './play-history.js';
+import { createExtrasView } from './extras-view.js';
+import { STYLES } from './transition-styles.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -66,6 +70,7 @@ const entryOf = (deck) => library.find(deckEntryIds[deck.label]);
 function deckCamelot(deck) {
   const key = entryOf(deck)?.summary?.key;
   if (!key || key.confidenceLabel === 'baixa') return null;
+  if (deck.keylock) return key.camelot; // keylock: o tom não muda com a velocidade
   return shiftCamelot(key.camelot, semitones(deck.rate));
 }
 
@@ -267,6 +272,16 @@ function fillAutoCues(deck) {
   });
 }
 
+// --- Keylock (etapa 11) ---
+// Carrega o worklet do keylock. Navegador sem AudioWorklet: segue sem keylock.
+if (ctx.audioWorklet) {
+  ctx.audioWorklet.addModule('js/keylock-worklet.js').then(() => {
+    for (const deck of [deckA, deckB]) {
+      deck.attachKeylock(new AudioWorkletNode(ctx, 'keylock', { outputChannelCount: [2] }));
+    }
+  }).catch((error) => console.warn('Keylock indisponível', error));
+}
+
 // --- Limitador e medidores (etapa 9) ---
 // master → limitador → (CueBus) → saída. O limitador segura os picos em −1 dB.
 const limiter = createLimiter(ctx);
@@ -343,6 +358,27 @@ function panic() {
 const cueBus = new CueBus(ctx, limiter, [deckA, deckB]);
 // Só agora: o CueBus desliga tudo que sai do limitador quando nasce.
 limiter.connect(masterSplit);
+
+// --- Gravar o set e histórico (etapa 11) ---
+const recorder = new SetRecorder(ctx, limiter); // grava o que a festa ouve
+const playHistory = new PlayHistory();
+const extrasView = createExtrasView({ recorder, history: playHistory, historyRoot: $('#history'), showMessage });
+
+// Registra no histórico quando a música que o público ouve muda.
+function observeHistory() {
+  const deck = referenceDeck();
+  if (!deck || !deck.isPlaying || !deck.waveform) return;
+  // Com o Auto DJ, a música nova vira a "do público" no meio da transição,
+  // e a técnica usada já é a última da lista dele.
+  const lastStyle = autoDj.history[0];
+  const via = !autoDj.enabled ? 'manual' : (STYLES[lastStyle]?.label ?? 'Auto DJ');
+  playHistory.observe(deck.waveform, {
+    name: deck.name,
+    bpm: deck.currentBpm,
+    key: deckCamelot(deck) || '',
+    via,
+  });
+}
 createCueView(cueBus, [deckA, deckB], $('.mixer'), showMessage);
 
 // --- Crossfader manual ---
@@ -397,6 +433,8 @@ function renderLoop() {
   }
   for (const view of padViews) view.render();
   fxView.render();
+  observeHistory();
+  extrasView.render();
   for (const render of meterBars) render();
   // O Chrome às vezes informa uma redução "velha" com silêncio: só acende se
   // o som estiver de fato alto (perto do teto) E o limitador agindo.
@@ -441,6 +479,13 @@ function renderLoop() {
 }
 requestAnimationFrame(renderLoop);
 
+// --- PWA (etapa 11) ---
+// Registra o service worker para abrir sem internet. Dentro do link do
+// claude.ai isso é bloqueado (tudo bem: o app funciona igual, só não offline).
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* bloqueado aqui */ });
+}
+
 // Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
 // Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
-window.dj = { ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings };
+window.dj = { ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory };
