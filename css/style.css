@@ -88,7 +88,8 @@ html, body {
 .deck-confidence.is-média { background: #4d4214; color: #ffd54f; }
 .deck-confidence.is-baixa { background: #5a1f1f; color: #ff9a9a; }
 
-.tempo-buttons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.deck-phrase { color: #ffd54f; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tempo-buttons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .btn-small { min-height: 60px; font-size: 1.05rem; padding: 0 4px; }
 .btn-sync.is-active { background: var(--deck-color); color: #0b0b10; }
 
@@ -114,6 +115,8 @@ html, body {
 .btn:disabled { opacity: 0.35; cursor: default; }
 .btn-play.is-playing { background: var(--accent); color: #0b1a0c; }
 .btn-auto { background: #5c3fd1; min-height: 96px; }
+.btn-auto.is-waiting { background: #b8860b; }
+.btn-phrase-length { min-height: 60px; font-size: 1.1rem; }
 .btn-big { min-height: 96px; padding: 0 48px; font-size: 1.6rem; background: var(--accent); color: #0b1a0c; }
 
 /* O input de arquivo fica invisível por cima do botão (não usamos display:none

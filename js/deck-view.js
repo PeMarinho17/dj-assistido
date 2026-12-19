@@ -2,6 +2,7 @@
 // A lógica de áudio fica no Deck; aqui só tem interface.
 // "actions" vem do main.js: sync precisa conhecer o OUTRO deck, e o deck-view não.
 
+import { beatsUntilPhrase } from './beatgrid.js';
 import { formatDecimal, formatSigned, formatTime } from './format.js';
 import { createWaveformView } from './waveform-view.js';
 
@@ -14,6 +15,7 @@ export function createDeckView(deck, root, showMessage, actions) {
     root.querySelector('.wave-zoom'),
     root.querySelector('.wave-overview'),
     color,
+    actions.phraseBeats,
   );
   const fileInput = root.querySelector('.file-input');
   const playButton = root.querySelector('.btn-play');
@@ -25,6 +27,8 @@ export function createDeckView(deck, root, showMessage, actions) {
   const halfButton = root.querySelector('.btn-half');
   const doubleButton = root.querySelector('.btn-double');
   const resetRateButton = root.querySelector('.btn-reset-rate');
+  const phraseHereButton = root.querySelector('.btn-phrase-here');
+  const phraseText = root.querySelector('.deck-phrase');
 
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files[0];
@@ -49,6 +53,10 @@ export function createDeckView(deck, root, showMessage, actions) {
   halfButton.addEventListener('click', () => deck.multiplyBpm(0.5));
   doubleButton.addEventListener('click', () => deck.multiplyBpm(2));
   resetRateButton.addEventListener('click', () => deck.setRate(1));
+  phraseHereButton.addEventListener('click', () => {
+    deck.setPhraseStartHere();
+    showMessage(`Deck ${deck.label}: começo de frase marcado na batida mais perto da agulha.`);
+  });
 
   // Chamado a cada quadro pelo main.js: a tela sempre reflete o estado do deck,
   // mesmo quando quem mudou foi a transição automática.
@@ -68,6 +76,7 @@ export function createDeckView(deck, root, showMessage, actions) {
     playButton.classList.toggle('is-playing', deck.isPlaying);
     for (const button of [syncButton, halfButton, doubleButton]) button.disabled = !ready || !deck.bpm;
     resetRateButton.disabled = !ready || deck.rate === 1;
+    phraseHereButton.disabled = !ready || !deck.grid;
   }
 
   function renderTempo() {
@@ -75,6 +84,7 @@ export function createDeckView(deck, root, showMessage, actions) {
       bpmText.textContent = deck.isLoaded ? 'BPM ?' : '— BPM';
       setText(confidenceTag, '');
       setText(rateText, '');
+      setText(phraseText, '');
       return;
     }
     setText(bpmText, `${formatDecimal(deck.currentBpm)} BPM`);
@@ -83,6 +93,12 @@ export function createDeckView(deck, root, showMessage, actions) {
     confidenceTag.className = `deck-confidence is-${label}`;
     setText(rateText, `velocidade ${formatSigned((deck.rate - 1) * 100, 1, '%')}`);
     syncButton.classList.toggle('is-active', actions.isSynced());
+
+    if (deck.grid) {
+      const beats = beatsUntilPhrase(deck.grid, deck.position, actions.phraseBeats());
+      const unsure = deck.grid.phraseConfidence < 0.3 ? ' (?)' : '';
+      setText(phraseText, `frase em ${beats}${unsure}`);
+    }
   }
 
   return { render };

@@ -74,3 +74,39 @@ function range(from, to, step) {
   for (let v = from; v < to; v += step) values.push(v);
   return values;
 }
+
+// Música com estrutura de frases de 32 tempos, alternando:
+//   drop  (frases pares): bumbo em todo tempo, palma, chimbal; 2ª metade ganha chimbal picado
+//   break (frases ímpares): sem bumbo, acorde alto, chimbal; 2ª metade ganha caixa (build)
+// pickupBeats: tempos de "só bumbo" antes da 1ª frase (a frase começa depois deles).
+export function synthStructuredTrack(bpm, { pickupBeats = 0, phrases = 6 } = {}) {
+  const beat = 60 / bpm;
+  const totalBeats = pickupBeats + phrases * 32;
+  const data = new Float32Array(Math.ceil((totalBeats * beat + 1) * SAMPLE_RATE));
+  for (let b = 0; b < pickupBeats; b++) addHit(data, b * beat, kick);
+
+  for (let p = 0; p < phrases; p++) {
+    const isDrop = p % 2 === 0;
+    for (let b = 0; b < 32; b++) {
+      const t = (pickupBeats + p * 32 + b) * beat;
+      const secondHalf = b >= 16;
+      if (isDrop) {
+        addHit(data, t, kick);
+        if (b % 2 === 1) addHit(data, t, snare);
+        addHit(data, t + beat / 2, hat);
+        if (secondHalf) { addHit(data, t + beat / 4, hat); addHit(data, t + 3 * beat / 4, hat); }
+      } else {
+        addHit(data, t + beat / 2, hat);
+        if (secondHalf) addHit(data, t, snare);
+        addTone(data, t, beat, 0.3);
+      }
+    }
+  }
+  return fakeBuffer(data);
+}
+
+function addTone(data, time, length, amplitude) {
+  const start = Math.round(time * SAMPLE_RATE);
+  const end = Math.min(data.length, Math.round((time + length) * SAMPLE_RATE));
+  for (let i = start; i < end; i++) data[i] += amplitude * Math.sin(2 * Math.PI * 220 * i / SAMPLE_RATE);
+}

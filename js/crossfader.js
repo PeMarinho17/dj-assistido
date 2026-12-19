@@ -50,7 +50,8 @@ export class Crossfader {
   // Movimento automático. A curva é agendada direto no motor de áudio
   // (setValueCurveAtTime): fica precisa mesmo se a tela travar ou a aba
   // desacelerar a animação. A interface só "lê" a posição para desenhar.
-  rampTo(target, duration) {
+  // startTime: quando começar (relógio do áudio). Até lá, fica parado.
+  rampTo(target, duration, startTime = this.ctx.currentTime) {
     const from = this.position;
     const to = clamp01(target);
     const curveA = new Float32Array(CURVE_POINTS);
@@ -64,10 +65,11 @@ export class Crossfader {
     const now = this.ctx.currentTime;
     this.inputA.gain.cancelScheduledValues(now);
     this.inputB.gain.cancelScheduledValues(now);
-    this.inputA.gain.setValueCurveAtTime(curveA, now, duration);
-    this.inputB.gain.setValueCurveAtTime(curveB, now, duration);
+    const start = Math.max(now, startTime);
+    this.inputA.gain.setValueCurveAtTime(curveA, start, duration);
+    this.inputB.gain.setValueCurveAtTime(curveB, start, duration);
 
-    this.ramp = { from, to, startTime: now, duration };
+    this.ramp = { from, to, startTime: start, duration };
     this.value = to;
   }
 
@@ -77,7 +79,8 @@ export class Crossfader {
   }
 
   // Interrompe a rampa no meio e congela o crossfader onde ele está agora.
-  // (setPosition apaga a curva agendada no motor de áudio.)
+  // (setPosition apaga a curva agendada no motor de áudio, inclusive uma
+  // que ainda nem começou.)
   cancelRamp() {
     if (this.ramp) this.setPosition(this.position);
   }

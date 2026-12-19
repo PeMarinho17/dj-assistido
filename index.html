@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#101014">
   <title>DJ Assistido</title>
-  <meta name="claude:search" content="App de DJ no navegador com dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM e sync, waveform rolando estilo CDJ e visão geral da faixa. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Interface escura em paisagem com botões grandes para toque no iPad, parecida com um controlador de DJ.">
+  <meta name="claude:search" content="App de DJ no navegador com dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM, sync e entrada no começo da frase (beatgrid), waveform rolando estilo CDJ e visão geral da faixa. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Interface escura em paisagem com botões grandes para toque no iPad, parecida com um controlador de DJ.">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/main.js"></script>
 </head>
@@ -32,14 +32,16 @@
         <span class="deck-bpm">— BPM</span>
         <span class="deck-confidence"></span>
         <span class="deck-rate"></span>
+        <span class="deck-phrase"></span>
       </p>
       <canvas class="wave-zoom" aria-label="Waveform com zoom"></canvas>
       <canvas class="wave-overview" aria-label="Música inteira: toque para pular"></canvas>
       <div class="tempo-buttons">
         <button class="btn btn-small btn-sync" type="button" disabled>SYNC</button>
-        <button class="btn btn-small btn-half" type="button" disabled>BPM ÷2</button>
-        <button class="btn btn-small btn-double" type="button" disabled>BPM ×2</button>
-        <button class="btn btn-small btn-reset-rate" type="button" disabled>0%</button>
+        <button class="btn btn-small btn-half" type="button" disabled aria-label="BPM dividido por 2">÷2</button>
+        <button class="btn btn-small btn-double" type="button" disabled aria-label="BPM vezes 2">×2</button>
+        <button class="btn btn-small btn-reset-rate" type="button" disabled aria-label="Velocidade original">0%</button>
+        <button class="btn btn-small btn-phrase-here" type="button" disabled aria-label="Começo de frase aqui">1 AQUI</button>
       </div>
       <label class="btn btn-load">
         Carregar música
@@ -71,7 +73,8 @@
         <span class="crossfader-label">B</span>
       </div>
 
-      <button id="auto-transition" class="btn btn-auto" type="button">Transição automática (8 s)</button>
+      <button id="phrase-length" class="btn btn-phrase-length" type="button">Frase de 16 tempos</button>
+      <button id="auto-transition" class="btn btn-auto" type="button">Transição automática</button>
       <p id="message" class="message" role="status"></p>
     </section>
 
@@ -85,14 +88,16 @@
         <span class="deck-bpm">— BPM</span>
         <span class="deck-confidence"></span>
         <span class="deck-rate"></span>
+        <span class="deck-phrase"></span>
       </p>
       <canvas class="wave-zoom" aria-label="Waveform com zoom"></canvas>
       <canvas class="wave-overview" aria-label="Música inteira: toque para pular"></canvas>
       <div class="tempo-buttons">
         <button class="btn btn-small btn-sync" type="button" disabled>SYNC</button>
-        <button class="btn btn-small btn-half" type="button" disabled>BPM ÷2</button>
-        <button class="btn btn-small btn-double" type="button" disabled>BPM ×2</button>
-        <button class="btn btn-small btn-reset-rate" type="button" disabled>0%</button>
+        <button class="btn btn-small btn-half" type="button" disabled aria-label="BPM dividido por 2">÷2</button>
+        <button class="btn btn-small btn-double" type="button" disabled aria-label="BPM vezes 2">×2</button>
+        <button class="btn btn-small btn-reset-rate" type="button" disabled aria-label="Velocidade original">0%</button>
+        <button class="btn btn-small btn-phrase-here" type="button" disabled aria-label="Começo de frase aqui">1 AQUI</button>
       </div>
       <label class="btn btn-load">
         Carregar música

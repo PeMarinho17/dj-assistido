@@ -46,6 +46,8 @@ Abra http://localhost:8000
 | `js/bpm-detect.js` | Detecta BPM, confiança e primeira batida (análise offline) |
 | `js/tempo-sync.js` | Matemática do sync: velocidade, semitons, dobro/metade |
 | `js/sync-deck.js` | Ação de sincronizar um deck com o outro e explicar o que mudou |
+| `js/beatgrid.js` | Grade de batidas e detecção do começo das frases (16/32 tempos) |
+| `js/phrase-timing.js` | Calcula quando a música nova entra e de onde ela começa |
 | `tests/` | Testes no Node com músicas sintéticas (house, trap, mandelão) |
 
 ## Tela bloqueada no iPad

@@ -6,6 +6,7 @@
 // a cada play criamos um novo e guardamos a posição por conta própria.
 
 import { smoothSetParam } from './audio-params.js';
+import { createBeatgrid, withPhraseStartAt } from './beatgrid.js';
 import { detectTempo } from './bpm-detect.js';
 import { trackNameFromFile } from './format.js';
 import { computeWaveform } from './waveform-data.js';
@@ -24,6 +25,7 @@ export class Deck {
     this.isLoading = false;
     this.isAnalyzing = false;
     this.tempo = null;     // resultado do detector: { bpm, confidence, ... }
+    this.grid = null;      // beatgrid: batidas e frases (ver beatgrid.js)
     this.rate = 1;         // velocidade (1 = original; 1,03 = +3%)
     this.isPlaying = false;
     this.source = null;
@@ -44,7 +46,8 @@ export class Deck {
   get position() {
     if (!this.isPlaying) return this.offset;
     // Com rate 1,05, a cada 1 s de relógio andamos 1,05 s na música.
-    const elapsed = (this.ctx.currentTime - this.startedAt) * this.rate;
+    // max(0, …): se o play foi agendado para o futuro, ainda não andou.
+    const elapsed = Math.max(0, this.ctx.currentTime - this.startedAt) * this.rate;
     return Math.min(this.offset + elapsed, this.duration);
   }
 
@@ -61,7 +64,18 @@ export class Deck {
 
   // Correção manual do detector (ex.: leu 70 mas a música é 140).
   multiplyBpm(factor) {
-    if (this.tempo) this.tempo = { ...this.tempo, bpm: this.tempo.bpm * factor };
+    if (!this.tempo) return;
+    this.tempo = { ...this.tempo, bpm: this.tempo.bpm * factor };
+    this.#updateGrid(); // BPM novo = grade nova
+  }
+
+  // Correção manual: a batida mais perto da agulha vira o começo de uma frase.
+  setPhraseStartHere() {
+    if (this.grid) this.grid = withPhraseStartAt(this.grid, this.position);
+  }
+
+  #updateGrid() {
+    this.grid = createBeatgrid(this.tempo, this.waveform, this.duration);
   }
 
   // Volume do canal. O ouvido percebe volume de forma logarítmica, então
@@ -85,12 +99,14 @@ export class Deck {
       this.offset = 0;
       this.rate = 1;
       this.tempo = null;
+      this.grid = null;
 
       // Dá um respiro para a tela mostrar "Analisando BPM…" antes do cálculo.
       this.isAnalyzing = true;
       await new Promise((resolve) => setTimeout(resolve, 30));
       try {
         this.tempo = detectTempo(buffer);
+        this.#updateGrid();
       } catch (error) {
         console.warn('Falha ao detectar BPM', error); // a música toca mesmo assim
       }
@@ -100,17 +116,20 @@ export class Deck {
     }
   }
 
-  play() {
+  // when = instante no relógio do áudio (ctx.currentTime) para começar.
+  // 0 = agora. Agendar no futuro é o que deixa a entrada na frase precisa:
+  // o motor de áudio começa naquela amostra exata, sem depender da tela.
+  play(when = 0) {
     if (!this.buffer || this.isPlaying) return;
     const source = this.ctx.createBufferSource();
     source.buffer = this.buffer;
     source.playbackRate.value = this.rate;
     source.connect(this.output);
     source.onended = () => this.#handleEnded(source);
-    source.start(0, this.offset);
+    source.start(when, this.offset);
 
     this.source = source;
-    this.startedAt = this.ctx.currentTime;
+    this.startedAt = Math.max(when, this.ctx.currentTime);
     this.isPlaying = true;
   }
 

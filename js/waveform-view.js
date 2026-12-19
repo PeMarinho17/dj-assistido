@@ -2,15 +2,24 @@
 //   - zoom: rola com a música, agulha fixa no centro (como no CDJ)
 //   - visão geral: a música inteira; tocar/arrastar pula para aquele ponto
 //
+// Por cima da onda vem o beatgrid: linha fina = tempo, média = compasso
+// (4 tempos), amarela = começo de frase (16 ou 32 tempos).
+//
 // Detalhe de tela: o iPad tem "devicePixelRatio" 2 (cada px do CSS = 2x2 pixels
 // reais). Ajustamos o tamanho interno do canvas para isso, senão fica borrado.
+
+import { beatIndexAt, beatTime, isBarStart, isPhraseStart } from './beatgrid.js';
 
 const VISIBLE_SECONDS = 6;      // quanto da música o zoom mostra
 const SEEK_INTERVAL_MS = 80;    // ao arrastar, no máximo um pulo a cada 80 ms
 const PLAYHEAD_COLOR = '#ffffff';
 const PLAYED_SHADE = 'rgba(0, 0, 0, 0.5)';
+const PHRASE_COLOR = '#ffd54f';
+const BAR_COLOR = 'rgba(255, 255, 255, 0.55)';
+const BEAT_COLOR = 'rgba(255, 255, 255, 0.2)';
 
-export function createWaveformView(deck, zoomCanvas, overviewCanvas, color) {
+// getPhraseBeats: função que diz o tamanho de frase escolhido (16 ou 32).
+export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getPhraseBeats) {
   const zoomCtx = zoomCanvas.getContext('2d');
   const overviewCtx = overviewCanvas.getContext('2d');
   // A visão geral não muda durante a música: desenhamos uma vez numa imagem
@@ -47,11 +56,33 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color) {
 
       drawBars(zoomCtx, waveform.peaks, firstBin, lastBin, xOf, binWidth, middle, 0.45);
       drawBars(zoomCtx, waveform.rms, firstBin, lastBin, xOf, binWidth, middle, 1);
+      if (deck.grid) drawBeatLines(startTime, pixelsPerSecond, height);
     }
 
     // Agulha fixa no meio.
     zoomCtx.fillStyle = PLAYHEAD_COLOR;
     zoomCtx.fillRect(width / 2 - 1.5 * dpr(), 0, 3 * dpr(), height);
+  }
+
+  function drawBeatLines(startTime, pixelsPerSecond, height) {
+    const grid = deck.grid;
+    const phraseBeats = getPhraseBeats();
+    const first = Math.ceil(beatIndexAt(grid, startTime));
+    const last = Math.floor(beatIndexAt(grid, startTime + VISIBLE_SECONDS));
+    for (let index = first; index <= last; index++) {
+      const x = (beatTime(grid, index) - startTime) * pixelsPerSecond;
+      let lineWidth = 1;
+      if (isPhraseStart(grid, index, phraseBeats)) {
+        zoomCtx.fillStyle = PHRASE_COLOR;
+        lineWidth = 4;
+      } else if (isBarStart(grid, index)) {
+        zoomCtx.fillStyle = BAR_COLOR;
+        lineWidth = 2;
+      } else {
+        zoomCtx.fillStyle = BEAT_COLOR;
+      }
+      zoomCtx.fillRect(x - (lineWidth * dpr()) / 2, 0, lineWidth * dpr(), height);
+    }
   }
 
   function drawBars(ctx, values, firstBin, lastBin, xOf, binWidth, middle, alpha) {
@@ -78,6 +109,7 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color) {
       cacheKey = waveform;
     }
     overviewCtx.drawImage(overviewCache, 0, 0);
+    if (deck.grid) drawPhraseTicks(width, height);
 
     // Parte já tocada fica escura; agulha branca na posição atual.
     const x = (deck.position / deck.duration) * width;
@@ -85,6 +117,20 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color) {
     overviewCtx.fillRect(0, 0, x, height);
     overviewCtx.fillStyle = PLAYHEAD_COLOR;
     overviewCtx.fillRect(x - dpr(), 0, 2 * dpr(), height);
+  }
+
+  // Marquinhas amarelas em cima e embaixo de cada começo de frase.
+  function drawPhraseTicks(width, height) {
+    const grid = deck.grid;
+    const phraseBeats = getPhraseBeats();
+    const tickHeight = height * 0.25;
+    overviewCtx.fillStyle = PHRASE_COLOR;
+    let index = ((grid.phraseOffset % phraseBeats) + phraseBeats) % phraseBeats;
+    for (; beatTime(grid, index) < deck.duration; index += phraseBeats) {
+      const x = (beatTime(grid, index) / deck.duration) * width;
+      overviewCtx.fillRect(x - dpr() / 2, 0, dpr(), tickHeight);
+      overviewCtx.fillRect(x - dpr() / 2, height - tickHeight, dpr(), tickHeight);
+    }
   }
 
   return { render };

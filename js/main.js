@@ -9,7 +9,9 @@ import { setupAudioUnlock } from './audio-unlock.js';
 import { Crossfader } from './crossfader.js';
 import { Deck } from './deck.js';
 import { createDeckView } from './deck-view.js';
-import { AutoTransition, planTransition, TRANSITION_SECONDS } from './auto-transition.js';
+import { AutoTransition, planTransition } from './auto-transition.js';
+import { formatDecimal } from './format.js';
+import { planEntry } from './phrase-timing.js';
 import { syncDeck } from './sync-deck.js';
 import { areInSync } from './tempo-sync.js';
 
@@ -24,10 +26,14 @@ const autoTransition = new AutoTransition(ctx, crossfader);
 const messageEl = $('#message');
 const showMessage = (text) => { messageEl.textContent = text; };
 
+// Tamanho da frase usado na transição e nas linhas amarelas (16 ou 32 tempos).
+let phraseBeats = 16;
+
 // O SYNC de um deck sempre segue o OUTRO deck.
 const actionsFor = (deck, other) => ({
   sync: () => syncDeck(deck, other),
   isSynced: () => areInSync(deck.currentBpm, other.currentBpm),
+  phraseBeats: () => phraseBeats,
 });
 
 const views = [
@@ -59,6 +65,13 @@ slider.addEventListener('input', () => {
   crossfader.setPosition(slider.value / 1000);
 });
 
+// --- Tamanho da frase ---
+const phraseButton = $('#phrase-length');
+phraseButton.addEventListener('click', () => {
+  phraseBeats = phraseBeats === 16 ? 32 : 16;
+  phraseButton.textContent = `Frase de ${phraseBeats} tempos`;
+});
+
 // --- Transição automática ---
 const autoButton = $('#auto-transition');
 autoButton.addEventListener('click', () => {
@@ -73,10 +86,15 @@ autoButton.addEventListener('click', () => {
     showMessage(plan.error);
     return;
   }
-  // Antes de entrar, a música nova é sincronizada com a que está tocando.
+  // 1) Sincroniza o BPM da música nova com a que está tocando.
   const syncInfo = syncDeck(plan.to, plan.from);
-  showMessage(`Transição ${plan.from.label} → ${plan.to.label}. ${syncInfo}`);
-  autoTransition.start(plan);
+  // 2) Calcula quando entrar (próxima frase) e de onde (começo de frase dela).
+  const timing = planEntry(plan.from, plan.to, phraseBeats, ctx.currentTime);
+  const when = timing.onPhrase
+    ? `Entra no começo da próxima frase (${phraseBeats} tempos), dura ${formatDecimal(timing.duration)} s.`
+    : 'Sem beatgrid: entra agora, em 8 s.';
+  showMessage(`Transição ${plan.from.label} → ${plan.to.label}. ${when} ${syncInfo}`);
+  autoTransition.start(plan, timing);
 });
 
 // --- Atualiza a tela a cada quadro ---
@@ -91,10 +109,16 @@ function renderLoop() {
   if (running || wasRunning) slider.value = Math.round(crossfader.position * 1000);
   wasRunning = running;
 
-  autoButton.classList.toggle('is-running', running);
-  autoButton.textContent = running
-    ? `Cancelar transição (${Math.ceil(autoTransition.secondsLeft)} s)`
-    : `Transição automática (${TRANSITION_SECONDS} s)`;
+  const waiting = autoTransition.isWaiting;
+  autoButton.classList.toggle('is-running', running && !waiting);
+  autoButton.classList.toggle('is-waiting', waiting);
+  if (waiting) {
+    autoButton.textContent = `Entra na frase em ${formatDecimal(autoTransition.secondsToStart)} s — cancelar`;
+  } else if (running) {
+    autoButton.textContent = `Cancelar transição (${Math.ceil(autoTransition.secondsLeft)} s)`;
+  } else {
+    autoButton.textContent = 'Transição automática';
+  }
 
   requestAnimationFrame(renderLoop);
 }

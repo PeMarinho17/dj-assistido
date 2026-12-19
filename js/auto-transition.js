@@ -1,7 +1,8 @@
-// Transição automática: dá play no deck que entra e leva o crossfader
-// até ele em N segundos. No fim, para o deck que saiu.
-
-export const TRANSITION_SECONDS = 8;
+// Transição automática: agenda o play do deck que entra e o movimento do
+// crossfader para um instante exato (o começo da próxima frase, calculado em
+// phrase-timing.js). No fim, para o deck que saiu.
+//
+// Duas fases:  esperando a frase  →  transição em andamento  →  fim
 
 // Decide de qual deck para qual. Retorna { from, to, target } ou { error }.
 export function planTransition(deckA, deckB, crossfaderPosition) {
@@ -26,35 +27,47 @@ export class AutoTransition {
     this.ctx = ctx;
     this.crossfader = crossfader;
     this.timer = null;
+    this.startTime = 0;
     this.endTime = 0;
+    this.scheduledDeck = null; // deck cujo play NÓS agendamos (para desfazer)
   }
 
   get isRunning() { return this.timer !== null; }
+  get isWaiting() { return this.isRunning && this.ctx.currentTime < this.startTime; }
+  get secondsToStart() { return Math.max(0, this.startTime - this.ctx.currentTime); }
+  get secondsLeft() { return Math.max(0, this.endTime - this.ctx.currentTime); }
 
-  get secondsLeft() {
-    return Math.max(0, this.endTime - this.ctx.currentTime);
-  }
-
-  start({ from, to, target }, duration = TRANSITION_SECONDS) {
+  // timing = { startTime, duration, toOffset } (ver phrase-timing.js)
+  start({ from, to, target }, { startTime, duration, toOffset }) {
     if (this.isRunning) return;
-    to.play();
-    this.crossfader.rampTo(target, duration);
-    this.endTime = this.ctx.currentTime + duration;
 
-    // O som já está agendado no motor de áudio; o timer só faz a limpeza final.
+    this.scheduledDeck = null;
+    if (!to.isPlaying) {
+      to.seek(toOffset);      // começo de frase da música nova
+      to.play(startTime);     // agendado no relógio do áudio
+      this.scheduledDeck = to;
+    }
+    this.crossfader.rampTo(target, duration, startTime);
+    this.startTime = startTime;
+    this.endTime = startTime + duration;
+
+    // O som já está todo agendado no motor de áudio; o timer só faz a limpeza.
     this.timer = setTimeout(() => {
       this.timer = null;
       this.crossfader.finishRamp();
       from.stop();
-    }, duration * 1000);
+    }, (this.endTime - this.ctx.currentTime) * 1000);
   }
 
-  // O DJ assume o controle: o crossfader para onde está e os dois decks
-  // continuam tocando. Nada é desfeito "escondido".
+  // O DJ assume o controle. Se ainda estava esperando a frase, a música nova
+  // nem chegou a tocar: desfazemos o play agendado. Se já começou, os dois
+  // decks continuam tocando e o crossfader para onde está.
   cancel() {
     if (!this.isRunning) return;
+    const wasWaiting = this.isWaiting;
     clearTimeout(this.timer);
     this.timer = null;
     this.crossfader.cancelRamp();
+    if (wasWaiting && this.scheduledDeck) this.scheduledDeck.stop();
   }
 }
