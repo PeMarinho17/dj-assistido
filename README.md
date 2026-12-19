@@ -59,6 +59,9 @@ Abra http://localhost:8000
 | `js/analysis-cache.js` | Guarda as análises no aparelho (IndexedDB) |
 | `js/library.js` | Lista de músicas e fila de análise (uma por vez) |
 | `js/library-view.js` | Tela da biblioteca (busca, ordenar, carregar no A/B) |
+| `js/auto-dj-plan.js` | Contas do Auto DJ: qual música vem depois e quando/como ela entra (casando o drop) |
+| `js/auto-dj.js` | Auto DJ: carrega, sincroniza e agenda as transições sozinho (Pular, Segurar, Escolher) |
+| `js/auto-dj-view.js` | Tela simples do Auto DJ (tocando agora, plano, próximas, botões grandes) |
 | `tests/` | Testes no Node com músicas sintéticas (house, trap, mandelão) |
 
 ## Tela bloqueada no iPad

@@ -19,6 +19,8 @@ import { areInSync, semitones } from './tempo-sync.js';
 import { Library } from './library.js';
 import { createLibraryView } from './library-view.js';
 import { shiftCamelot } from './compatibility.js';
+import { AutoDj } from './auto-dj.js';
+import { createAutoDjView } from './auto-dj-view.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -89,28 +91,36 @@ function referenceDeck() {
   return playing[0] || null;
 }
 
+// Resumo da música de referência, usado para achar as que combinam.
+function referenceInfo() {
+  const deck = referenceDeck();
+  if (!deck || !deck.currentBpm) return null;
+  return {
+    deck: deck.label,
+    name: deck.name,
+    bpm: deck.currentBpm,
+    camelot: deckCamelot(deck),
+    energy: entryOf(deck)?.summary?.energy,
+  };
+}
+
+// Carrega um item da biblioteca num deck (usado pela biblioteca e pelo Auto DJ).
+async function loadIntoDeck(entry, label) {
+  deckEntryIds[label] = entry.id;
+  await decksByLabel[label].load(entry.file);
+}
+
 const libraryView = createLibraryView(library, $('#library'), {
-  reference() {
-    const deck = referenceDeck();
-    if (!deck || !deck.currentBpm) return null;
-    return {
-      deck: deck.label,
-      name: deck.name,
-      bpm: deck.currentBpm,
-      camelot: deckCamelot(deck),
-      energy: entryOf(deck)?.summary?.energy,
-    };
-  },
+  reference: referenceInfo,
   deckOf: (id) => (deckEntryIds.A === id ? 'A' : deckEntryIds.B === id ? 'B' : null),
   deckSignature: () => `${deckEntryIds.A}|${deckEntryIds.B}`,
   canLoad: (label) => !decksByLabel[label].isPlaying && !decksByLabel[label].isLoading,
   async load(entry, label) {
     const deck = decksByLabel[label];
     if (deck.isPlaying) return;
-    deckEntryIds[label] = entry.id;
     libraryView.close();
     try {
-      await deck.load(entry.file);
+      await loadIntoDeck(entry, label);
       showMessage(`"${entry.name}" no deck ${label}.`);
     } catch {
       showMessage(`Não consegui abrir "${entry.name}". Tente MP3, M4A/AAC ou WAV.`);
@@ -119,6 +129,31 @@ const libraryView = createLibraryView(library, $('#library'), {
 });
 const libraryButton = $('#open-library');
 libraryButton.addEventListener('click', () => libraryView.open());
+
+// --- Auto DJ ---
+const autoDj = new AutoDj({
+  ctx,
+  decks: [deckA, deckB],
+  crossfader,
+  autoTransition,
+  library,
+  loadIntoDeck,
+  entryIdOf: (label) => deckEntryIds[label],
+  reference: referenceInfo,
+  onMessage: showMessage,
+});
+const autoDjView = createAutoDjView(autoDj, $('#autodj'), {
+  keyText: deckKeyText,
+  entryOf,
+  entryIdOf: (label) => deckEntryIds[label],
+});
+const autoDjButton = $('#open-autodj');
+autoDjButton.addEventListener('click', () => autoDjView.open());
+const autoDjInput = $('.autodj-add-input');
+autoDjInput.addEventListener('change', () => {
+  library.addFiles([...autoDjInput.files]);
+  autoDjInput.value = '';
+});
 
 // --- Desbloqueio do áudio (iOS) ---
 const overlay = $('#start-overlay');
@@ -181,16 +216,22 @@ autoButton.addEventListener('click', () => {
 let wasRunning = false;
 
 function renderLoop() {
+  autoDj.tick();
   for (const view of views) view.render();
+  autoDjView.update();
+  const autoLabel = autoDj.enabled ? 'Auto DJ ligado' : 'Auto DJ';
+  if (autoDjButton.textContent !== autoLabel) autoDjButton.textContent = autoLabel;
+  autoDjButton.classList.toggle('is-on', autoDj.enabled);
   libraryView.update();
   const pending = library.pendingCount;
   const libraryLabel = pending ? `Biblioteca (analisando ${pending})` : 'Biblioteca';
   if (libraryButton.textContent !== libraryLabel) libraryButton.textContent = libraryLabel;
 
   const running = autoTransition.isRunning;
-  slider.disabled = running;
+  // Com o Auto DJ ligado, ele é quem mexe no crossfader.
+  slider.disabled = running || autoDj.enabled;
   // Durante a transição (e no quadro em que ela termina) o slider segue o crossfader.
-  if (running || wasRunning) slider.value = Math.round(crossfader.position * 1000);
+  if (running || wasRunning || autoDj.enabled) slider.value = Math.round(crossfader.position * 1000);
   // Durante a transição, EQ e filtro ficam travados (a automação está no controle).
   for (const channel of channels) channel.setAutomated(running);
   // Quando ela termina (ou é cancelada), os sliders vão para o estado final.
@@ -214,4 +255,4 @@ requestAnimationFrame(renderLoop);
 
 // Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
 // Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
-window.dj = { ctx, deckA, deckB, crossfader, autoTransition, library };
+window.dj = { ctx, deckA, deckB, crossfader, autoTransition, library, autoDj };

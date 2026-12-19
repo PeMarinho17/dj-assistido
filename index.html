@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#101014">
   <title>DJ Assistido</title>
-  <meta name="claude:search" content="App de DJ no navegador com dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM, sync e entrada no começo da frase (beatgrid), troca de graves e filtro automáticos, mixer com EQ de 3 bandas e sliders multitoque (vários dedos ao mesmo tempo), biblioteca que analisa várias músicas (BPM, tom Camelot, energia, drop) e ordena pelas que combinam com a que está tocando, waveform rolando estilo CDJ e visão geral da faixa. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Interface escura em paisagem com botões grandes para toque no iPad, parecida com um controlador de DJ.">
+  <meta name="claude:search" content="App de DJ no navegador com dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM, sync e entrada no começo da frase (beatgrid), troca de graves e filtro automáticos, mixer com EQ de 3 bandas e sliders multitoque (vários dedos ao mesmo tempo), biblioteca que analisa várias músicas (BPM, tom Camelot, energia, drop) e ordena pelas que combinam com a que está tocando, Auto DJ que toca a lista sozinho casando o drop da próxima música com o fim da mistura (com botões Pular, Segurar e escolher a próxima), waveform rolando estilo CDJ e visão geral da faixa. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Interface escura em paisagem com botões grandes para toque no iPad, parecida com um controlador de DJ.">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/main.js"></script>
 </head>
@@ -69,7 +69,10 @@
         <span class="crossfader-label">B</span>
       </div>
 
-      <button id="open-library" class="btn btn-library" type="button">Biblioteca</button>
+      <div class="mixer-nav">
+        <button id="open-autodj" class="btn btn-autodj" type="button">Auto DJ</button>
+        <button id="open-library" class="btn btn-library" type="button">Biblioteca</button>
+      </div>
       <button id="phrase-length" class="btn btn-phrase-length" type="button">Frase de 16 tempos</button>
       <button id="auto-transition" class="btn btn-auto" type="button">Transição automática</button>
       <p id="message" class="message" role="status"></p>
@@ -107,6 +110,42 @@
       </div>
     </section>
   </main>
+
+  <!-- Auto DJ: tela simples que toca a biblioteca sozinha. Montada pelo auto-dj-view.js -->
+  <section id="autodj" class="autodj" hidden aria-label="Auto DJ">
+    <header class="autodj-header">
+      <h2 class="library-heading">Auto DJ</h2>
+      <span class="autodj-state"></span>
+      <button class="btn autodj-close" type="button">Ver decks</button>
+    </header>
+    <div class="autodj-body">
+      <div class="autodj-main">
+        <p class="autodj-label">Tocando agora</p>
+        <h3 class="autodj-title">—</h3>
+        <p class="autodj-meta"></p>
+        <div class="autodj-progress"><span class="autodj-progress-bar"></span><span class="autodj-mark" hidden></span></div>
+        <p class="autodj-time"></p>
+        <p class="autodj-label">Plano</p>
+        <p class="autodj-plan" role="status"></p>
+      </div>
+      <div class="autodj-side">
+        <p class="autodj-label">Depois desta (toque para escolher)</p>
+        <ol class="autodj-options"></ol>
+        <div class="autodj-empty">
+          <p>Adicione pelo menos 2 músicas. O app analisa e escolhe a ordem.</p>
+          <label class="btn btn-add">
+            ＋ Adicionar músicas
+            <input class="file-input autodj-add-input" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.mp4,.wav,.aif,.aiff,.flac,.caf,.ogg,.oga,.opus,.webm">
+          </label>
+        </div>
+      </div>
+    </div>
+    <div class="autodj-controls">
+      <button class="btn btn-autodj-toggle" type="button">▶ Iniciar Auto DJ</button>
+      <button class="btn btn-autodj-skip" type="button">⏭ Pular</button>
+      <button class="btn btn-autodj-hold" type="button">✋ Segurar</button>
+    </div>
+  </section>
 
   <!-- Biblioteca: painel por cima de tudo (o som continua). Montado pelo library-view.js -->
   <section id="library" class="library" hidden aria-label="Biblioteca">

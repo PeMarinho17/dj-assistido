@@ -1,0 +1,268 @@
+// Auto DJ: toca a biblioteca sozinho, escolhendo e misturando as músicas.
+//
+// Ciclo (o main.js chama tick() a cada quadro):
+//   1. Tem uma música tocando ("atual") num deck.
+//   2. No outro deck, carrega a próxima (a que mais combina, ou a que você escolheu)
+//      e sincroniza a velocidade.
+//   3. Uns segundos antes do ponto de saída, agenda a transição (auto-transition.js
+//      já faz crossfader, troca de graves e filtro no tempo certo).
+//   4. A transição termina → a nova vira a atual → volta ao passo 2.
+//
+// Você pode: Pular (troca na próxima frase), Segurar (não troca até soltar),
+// Escolher a próxima, ou parar o Auto DJ (a música continua, o controle volta a você).
+
+import { chooseNext, planMix } from './auto-dj-plan.js';
+
+const SCHEDULE_AHEAD_SECONDS = 12;  // agenda a transição só perto da hora (dá para mudar de ideia)
+
+export class AutoDj {
+  // env: { ctx, decks: [A, B], crossfader, autoTransition, library,
+  //        loadIntoDeck(entry, label), entryIdOf(label), reference(), onMessage(text) }
+  constructor(env) {
+    this.env = env;
+    this.enabled = false;
+    this.held = false;
+    this.current = null;         // deck que o público está ouvindo
+    this.played = new Set();     // ids já tocados (não repetir)
+    this.pinnedId = null;        // próxima escolhida por você
+    this.skipRequested = false;
+    this.busy = false;           // carregando algo
+    this.ourTransition = null;   // { from, to, plan, name } quando a transição é nossa
+    this.preview = null;         // plano previsto (para mostrar na tela)
+    this.endedPending = false;   // a música acabou e a próxima ainda não entrou
+
+    for (const deck of env.decks) {
+      deck.onEnded = () => this.#handleEnded(deck);
+    }
+  }
+
+  get nextDeck() {
+    if (!this.current) return null;
+    return this.env.decks.find((d) => d !== this.current);
+  }
+
+  get transition() { return this.ourTransition; }
+
+  readyCount() {
+    return this.env.library.entries.filter((e) => e.status === 'ready').length;
+  }
+
+  // Músicas sugeridas para depois da atual (melhor primeiro).
+  candidates() {
+    const exclude = new Set(this.played);
+    const currentId = this.current && this.env.entryIdOf(this.current.label);
+    if (currentId) exclude.add(currentId);
+    return chooseNext(this.env.library.entries, this.env.reference(), exclude);
+  }
+
+  // A escolhida por você, se já foi analisada; senão a que mais combina.
+  // Se todas já tocaram, recomeça a lista (menos a atual).
+  #pickNext() {
+    const pinned = this.pinnedId && this.env.library.find(this.pinnedId);
+    if (pinned?.status === 'ready') return pinned;
+    let list = this.candidates();
+    if (list.length === 0 && this.played.size > 0) {
+      const currentId = this.current && this.env.entryIdOf(this.current.label);
+      this.played = new Set(currentId ? [currentId] : []);
+      list = this.candidates();
+    }
+    return list[0]?.entry || null;
+  }
+
+  async start() {
+    if (this.enabled) return;
+    if (this.readyCount() < 2) {
+      this.env.onMessage('Auto DJ: adicione pelo menos 2 músicas na biblioteca (e espere a análise).');
+      return;
+    }
+    this.enabled = true;
+    this.held = false;
+    this.skipRequested = false;
+    const playing = this.env.decks.find((d) => d.isPlaying);
+    if (playing) {
+      // Já tem música tocando: o Auto DJ continua a partir dela.
+      this.current = playing;
+      this.#markPlayed(playing);
+      this.env.onMessage(`Auto DJ ligado: segue a partir de "${playing.name}".`);
+      return;
+    }
+    await this.#startFirst();
+  }
+
+  stop() {
+    if (!this.enabled) return;
+    this.enabled = false;
+    this.held = false;
+    this.skipRequested = false;
+    this.endedPending = false;
+    const t = this.env.autoTransition;
+    // Se a transição ainda nem começou, desfaz. Se já está no meio, deixa terminar.
+    if (this.ourTransition && t.isWaiting) t.cancel();
+    if (!t.isRunning) this.ourTransition = null;
+    this.env.onMessage('Auto DJ desligado: a música continua, o controle é seu.');
+  }
+
+  skip() {
+    if (!this.enabled) return;
+    const t = this.env.autoTransition;
+    if (t.isRunning && !t.isWaiting) return; // já está misturando
+    if (this.ourTransition && t.isWaiting) t.cancel();
+    this.ourTransition = null;
+    this.held = false;
+    this.skipRequested = true;
+  }
+
+  toggleHold() {
+    if (!this.enabled) return;
+    const t = this.env.autoTransition;
+    if (t.isRunning && !t.isWaiting) return; // no meio da mistura não dá para segurar
+    this.held = !this.held;
+    if (this.held && this.ourTransition && t.isWaiting) {
+      t.cancel();
+      this.ourTransition = null;
+    }
+  }
+
+  choose(id) {
+    this.pinnedId = id;
+    const t = this.env.autoTransition;
+    if (this.ourTransition && t.isWaiting) {
+      t.cancel();
+      this.ourTransition = null;
+    }
+  }
+
+  tick() {
+    if (!this.enabled || this.busy) return;
+    const { autoTransition: t, ctx } = this.env;
+
+    // Transição nossa terminou (ou foi cancelada no meio pelo botão manual)?
+    if (this.ourTransition && !t.isRunning) {
+      const { to } = this.ourTransition;
+      this.ourTransition = null;
+      if (to.isPlaying) {
+        this.current = to;
+        this.#markPlayed(to);
+      }
+    }
+
+    if (this.endedPending) {
+      this.#playNextNow();
+      if (this.endedPending) return;   // ainda carregando a próxima
+    }
+
+    if (!this.current || !this.current.isPlaying) {
+      const other = this.env.decks.find((d) => d.isPlaying);
+      if (other) {
+        this.current = other;
+      } else if (!t.isRunning) {
+        // Ninguém tocando e não foi o fim natural da música: alguém deu pause.
+        this.stop();
+        return;
+      }
+    }
+    if (t.isRunning) { this.preview = null; return; }
+
+    const next = this.nextDeck;
+    if (next.isPlaying || next.isLoading) return;
+
+    // A próxima certa está carregada?
+    const nextId = this.env.entryIdOf(next.label);
+    const currentId = this.env.entryIdOf(this.current.label);
+    const pinnedReady = this.pinnedId && this.env.library.find(this.pinnedId)?.status === 'ready';
+    const wrong = !next.isLoaded || !nextId || nextId === currentId || this.played.has(nextId)
+      || (pinnedReady && this.pinnedId !== nextId);
+    if (wrong) {
+      this.#loadNext(next);
+      return;
+    }
+    if (this.pinnedId === nextId) this.pinnedId = null;
+
+    const summaries = this.#summaries(next);
+    const plan = planMix(this.current, next, summaries.from, summaries.to, ctx.currentTime, {
+      immediate: this.skipRequested,
+    });
+    this.preview = { ...plan, name: next.name };
+    if (this.held) return;
+    if (!this.skipRequested && plan.startTime - ctx.currentTime > SCHEDULE_AHEAD_SECONDS) return;
+
+    next.setRate(plan.toRate);
+    const target = next === this.env.decks[1] ? 1 : 0;
+    t.start({ from: this.current, to: next, target }, plan);
+    this.ourTransition = { from: this.current, to: next, plan, name: next.name };
+    this.skipRequested = false;
+  }
+
+  // --- internos ---
+
+  async #startFirst() {
+    const entry = this.#pickNext();
+    if (!entry) { this.enabled = false; return; }
+    const deck = this.env.decks[0];
+    this.busy = true;
+    try {
+      await this.env.loadIntoDeck(entry, deck.label);
+    } finally {
+      this.busy = false;
+    }
+    if (!this.enabled || !deck.isLoaded) return;
+    this.pinnedId = null;
+    this.env.crossfader.setPosition(0);
+    deck.play();
+    this.current = deck;
+    this.#markPlayed(deck);
+    this.env.onMessage(`Auto DJ ligado: começando com "${deck.name}" (a de menor energia, para aquecer).`);
+  }
+
+  async #loadNext(deck) {
+    const entry = this.#pickNext();
+    if (!entry) return;
+    this.busy = true;
+    try {
+      await this.env.loadIntoDeck(entry, deck.label);
+    } catch {
+      this.played.add(entry.id); // não abriu: pula essa
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  // Música acabou sem transição (estava "Segurar", ou não deu tempo):
+  // entra a próxima na hora, do drop, para a pista não ficar em silêncio.
+  #handleEnded(deck) {
+    if (!this.enabled || deck !== this.current || this.env.autoTransition.isRunning) return;
+    this.held = false;
+    this.endedPending = true;
+    this.#playNextNow();
+  }
+
+  #playNextNow() {
+    const next = this.nextDeck;
+    const nextId = this.env.entryIdOf(next.label);
+    if (!next.isLoaded || next.isLoading || this.busy || this.played.has(nextId)) {
+      if (!this.busy && !next.isLoading) this.#loadNext(next);
+      return;
+    }
+    this.endedPending = false;
+    const summaries = this.#summaries(next);
+    next.setRate(1);
+    next.seek(summaries.to?.dropTime ?? 0);
+    this.env.crossfader.setPosition(next === this.env.decks[1] ? 1 : 0);
+    next.play();
+    this.current = next;
+    this.#markPlayed(next);
+  }
+
+  #summaries(next) {
+    const { library, entryIdOf } = this.env;
+    return {
+      from: library.find(entryIdOf(this.current.label))?.summary,
+      to: library.find(entryIdOf(next.label))?.summary,
+    };
+  }
+
+  #markPlayed(deck) {
+    const id = this.env.entryIdOf(deck.label);
+    if (id) this.played.add(id);
+  }
+}

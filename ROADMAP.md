@@ -11,21 +11,22 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ EQ de 3 bandas, filtro, troca de graves automática
 - ✅ Sliders multitoque (vários dedos ao mesmo tempo)
 - ✅ Biblioteca: várias músicas, BPM, tom (Camelot), energia, drop, "combina com a que está tocando"
+- ✅ Auto DJ: escolhe a ordem, casa o drop com o fim da mistura, corte rápido para BPM muito diferente, Pular/Segurar/Escolher
 
-## Etapa 5 — Biblioteca ✅ (falta testar com músicas reais)
+## Etapa 5 — Biblioteca ✅
 - Adicionar várias músicas de uma vez (no iPad não dá para escolher pasta, só vários arquivos)
 - Analisar uma por vez e guardar só o resumo: BPM, tom (Camelot), energia, intro/drop/outro
 - Guardar a análise no aparelho (IndexedDB) para não analisar de novo
 - Busca, ordenar por BPM, tom e energia, selo "combina com a que está tocando"
 
-## Etapa 6 — Auto DJ 🔜
+## Etapa 6 — Auto DJ ✅ (falta testar com músicas reais; echo out fica para a etapa 9)
 - Tela simples: lista + botões grandes "Pular" e "Segurar"
 - Mostra o plano ("daqui a 32 tempos entra X no drop, troca de grave")
 - Estilos de transição: Suave, Clube (bass swap), Echo out, Filtro, Corte
 - Pontos de entrada e saída automáticos (mix-in/mix-out) por frase
 - Escolhe a próxima por BPM, tom e energia; usa echo out quando o salto de BPM é grande
 
-## Etapa 7 — Pré-escuta no fone 📋 ⚠️
+## Etapa 7 — Pré-escuta no fone 🔜 ⚠️
 - Cabo divisor: master no lado esquerdo e fone no lado direito (ChannelMerger)
 
 ## Etapa 8 — Ferramentas de DJ 📋
