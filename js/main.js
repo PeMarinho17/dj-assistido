@@ -15,7 +15,10 @@ import { AutoTransition, planTransition } from './auto-transition.js';
 import { formatDecimal } from './format.js';
 import { planEntry } from './phrase-timing.js';
 import { syncDeck } from './sync-deck.js';
-import { areInSync } from './tempo-sync.js';
+import { areInSync, semitones } from './tempo-sync.js';
+import { Library } from './library.js';
+import { createLibraryView } from './library-view.js';
+import { shiftCamelot } from './compatibility.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -31,17 +34,91 @@ const showMessage = (text) => { messageEl.textContent = text; };
 // Tamanho da frase usado na transição e nas linhas amarelas (16 ou 32 tempos).
 let phraseBeats = 16;
 
+// --- Biblioteca ---
+// Qual item da biblioteca está em cada deck (para mostrar o tom e comparar).
+const deckEntryIds = { A: null, B: null };
+const library = new Library(ctx, () => libraryView?.markDirty());
+const entryOf = (deck) => library.find(deckEntryIds[deck.label]);
+
+// Tom que o deck está tocando AGORA: acelerar/frear muda o tom (sem keylock).
+function deckCamelot(deck) {
+  const key = entryOf(deck)?.summary?.key;
+  if (!key || key.confidenceLabel === 'baixa') return null;
+  return shiftCamelot(key.camelot, semitones(deck.rate));
+}
+
+// Texto do tom no deck: "8A", "8A?" (dúvida) ou "8A → 3A" (mudou com a velocidade).
+function deckKeyText(deck) {
+  const key = entryOf(deck)?.summary?.key;
+  if (!key) return '';
+  if (key.confidenceLabel === 'baixa') return `tom ${key.camelot}?`;
+  const now = deckCamelot(deck);
+  return now === key.camelot ? `tom ${key.camelot}` : `tom ${key.camelot} → ${now}`;
+}
+
 // O SYNC de um deck sempre segue o OUTRO deck.
 const actionsFor = (deck, other) => ({
   sync: () => syncDeck(deck, other),
   isSynced: () => areInSync(deck.currentBpm, other.currentBpm),
   phraseBeats: () => phraseBeats,
+  keyText: () => deckKeyText(deck),
 });
 
 const views = [
   createDeckView(deckA, $('#deck-a'), showMessage, actionsFor(deckA, deckB)),
   createDeckView(deckB, $('#deck-b'), showMessage, actionsFor(deckB, deckA)),
 ];
+
+// Arquivo carregado pelo botão do próprio deck também entra na biblioteca
+// (assim o app descobre o tom e a energia dele).
+for (const deck of [deckA, deckB]) {
+  const input = $(`#deck-${deck.label.toLowerCase()} .file-input`);
+  input.addEventListener('change', () => {
+    const file = input.files[0];
+    if (file) deckEntryIds[deck.label] = library.addFiles([file])[0].id;
+  });
+}
+
+const decksByLabel = { A: deckA, B: deckB };
+
+// Música de referência = a que o público está ouvindo: o deck tocando
+// (se os dois tocam, o que o crossfader favorece).
+function referenceDeck() {
+  const playing = [deckA, deckB].filter((d) => d.isPlaying);
+  if (playing.length === 2) return crossfader.position <= 0.5 ? deckA : deckB;
+  return playing[0] || null;
+}
+
+const libraryView = createLibraryView(library, $('#library'), {
+  reference() {
+    const deck = referenceDeck();
+    if (!deck || !deck.currentBpm) return null;
+    return {
+      deck: deck.label,
+      name: deck.name,
+      bpm: deck.currentBpm,
+      camelot: deckCamelot(deck),
+      energy: entryOf(deck)?.summary?.energy,
+    };
+  },
+  deckOf: (id) => (deckEntryIds.A === id ? 'A' : deckEntryIds.B === id ? 'B' : null),
+  deckSignature: () => `${deckEntryIds.A}|${deckEntryIds.B}`,
+  canLoad: (label) => !decksByLabel[label].isPlaying && !decksByLabel[label].isLoading,
+  async load(entry, label) {
+    const deck = decksByLabel[label];
+    if (deck.isPlaying) return;
+    deckEntryIds[label] = entry.id;
+    libraryView.close();
+    try {
+      await deck.load(entry.file);
+      showMessage(`"${entry.name}" no deck ${label}.`);
+    } catch {
+      showMessage(`Não consegui abrir "${entry.name}". Tente MP3, M4A/AAC ou WAV.`);
+    }
+  },
+});
+const libraryButton = $('#open-library');
+libraryButton.addEventListener('click', () => libraryView.open());
 
 // --- Desbloqueio do áudio (iOS) ---
 const overlay = $('#start-overlay');
@@ -105,6 +182,10 @@ let wasRunning = false;
 
 function renderLoop() {
   for (const view of views) view.render();
+  libraryView.update();
+  const pending = library.pendingCount;
+  const libraryLabel = pending ? `Biblioteca (analisando ${pending})` : 'Biblioteca';
+  if (libraryButton.textContent !== libraryLabel) libraryButton.textContent = libraryLabel;
 
   const running = autoTransition.isRunning;
   slider.disabled = running;
@@ -133,4 +214,4 @@ requestAnimationFrame(renderLoop);
 
 // Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
 // Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
-window.dj = { ctx, deckA, deckB, crossfader, autoTransition };
+window.dj = { ctx, deckA, deckB, crossfader, autoTransition, library };

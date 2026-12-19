@@ -1,0 +1,224 @@
+// Tela da biblioteca: painel por cima do app (os decks seguem tocando).
+// Lista as músicas com BPM, tom (Camelot), energia e o quanto combinam com a
+// que está tocando. Botões A / B carregam a música no deck.
+//
+// "actions" vem do main.js:
+//   reference()           → { deck, name, bpm, camelot, energy } da música de referência, ou null
+//   canLoad(label)        → false se o deck está tocando (não corta a música da festa)
+//   load(entry, label)    → carrega no deck
+//   deckOf(id)            → 'A' / 'B' se a música está num deck, senão null
+//   deckSignature()       → muda quando trocam as músicas dos decks (para redesenhar)
+
+import { compatibility } from './compatibility.js';
+import { formatDecimal, formatTime } from './format.js';
+
+const SORTS = {
+  match: { label: 'Combina', compare: (a, b) => (b.match?.score ?? -1) - (a.match?.score ?? -1) },
+  bpm: { label: 'BPM', compare: (a, b) => (a.entry.summary?.bpm ?? 999) - (b.entry.summary?.bpm ?? 999) },
+  key: { label: 'Tom', compare: (a, b) => keyOrder(a.entry) - keyOrder(b.entry) },
+  energy: { label: 'Energia', compare: (a, b) => (b.entry.summary?.energy ?? 0) - (a.entry.summary?.energy ?? 0) },
+  name: { label: 'Nome', compare: (a, b) => a.entry.name.localeCompare(b.entry.name, 'pt-BR') },
+};
+
+export function createLibraryView(library, root, actions) {
+  const status = root.querySelector('.library-status');
+  const reference = root.querySelector('.library-reference');
+  const list = root.querySelector('.library-list');
+  const empty = root.querySelector('.library-empty');
+  const search = root.querySelector('.library-search');
+  const sortBar = root.querySelector('.library-sort');
+  const addInput = root.querySelector('.library-add-input');
+
+  let sort = 'match';
+  let dirty = true;
+  let lastState = '';
+
+  for (const [key, { label }] of Object.entries(SORTS)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-chip';
+    button.dataset.sort = key;
+    button.textContent = label;
+    sortBar.append(button);
+  }
+  sortBar.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-sort]');
+    if (!button) return;
+    sort = button.dataset.sort;
+    dirty = true;
+  });
+  search.addEventListener('input', () => { dirty = true; });
+
+  addInput.addEventListener('change', () => {
+    library.addFiles([...addInput.files]);
+    addInput.value = '';
+  });
+
+  list.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-load]');
+    if (!button || button.disabled) return;
+    const entry = library.find(button.closest('[data-id]').dataset.id);
+    if (entry) actions.load(entry, button.dataset.load);
+  });
+
+  root.querySelector('.library-close').addEventListener('click', close);
+
+  function open() { root.hidden = false; dirty = true; update(); }
+  function close() { root.hidden = true; }
+  function markDirty() { dirty = true; }
+
+  // Chamado a cada quadro: só redesenha se algo mudou.
+  function update() {
+    if (root.hidden) return;
+    const ref = actions.reference();
+    const state = [
+      ref ? `${ref.deck}|${ref.name}|${ref.bpm.toFixed(2)}|${ref.camelot}` : '-',
+      actions.canLoad('A'), actions.canLoad('B'),
+      actions.deckSignature(),
+    ].join('|');
+    if (!dirty && state === lastState) return;
+    dirty = false;
+    lastState = state;
+    render(ref);
+  }
+
+  function render(ref) {
+    const pending = library.pendingCount;
+    const current = library.current;
+    const ready = library.entries.filter((e) => e.status === 'ready').length;
+    status.textContent = pending
+      ? `Analisando ${ready + 1} de ${library.entries.length}${current ? `: ${current.name}` : ''}…`
+      : `${library.entries.length} música${library.entries.length === 1 ? '' : 's'}`;
+
+    reference.textContent = ref
+      ? `Comparando com o Deck ${ref.deck}: ${ref.name} — ${formatDecimal(ref.bpm)} BPM · ${ref.camelot || 'tom ?'}`
+      : 'Toque uma música num deck para ver quais combinam com ela.';
+
+    const activeSort = sort === 'match' && !ref ? 'name' : sort;
+    for (const button of sortBar.children) {
+      button.classList.toggle('is-active', button.dataset.sort === sort);
+    }
+
+    const query = normalize(search.value);
+    const rows = library.entries
+      .filter((entry) => !query || normalize(entry.name).includes(query))
+      .map((entry) => {
+        const inDeck = actions.deckOf(entry.id);
+        // A música que já está num deck não é comparada com ela mesma.
+        const match = ref && entry.summary && !inDeck ? compatibility(ref, entry.summary) : null;
+        return { entry, match, inDeck };
+      })
+      .sort(SORTS[activeSort].compare);
+
+    empty.hidden = library.entries.length > 0;
+    list.replaceChildren(...rows.map((row) => renderRow(row, ref)));
+  }
+
+  function renderRow({ entry, match, inDeck }, ref) {
+    const li = document.createElement('li');
+    li.className = 'track-row';
+    li.dataset.id = entry.id;
+    const s = entry.summary;
+
+    li.append(
+      inDeck
+        ? cell('track-match', `no ${inDeck}`, 'is-loaded')
+        : cell('track-match', match ? match.label : '', match ? `is-${match.label}` : ''),
+      nameCell(entry),
+      cell('track-bpm', s?.bpm ? formatDecimal(s.bpm) : statusText(entry)),
+      keyCell(s),
+      energyCell(s),
+      loadButton('A', ref),
+      loadButton('B', ref),
+    );
+    if (match) li.title = `${match.keyLabel}, velocidade ${formatDecimal((match.rate - 1) * 100)}%`;
+    return li;
+  }
+
+  function loadButton(label, ref) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-small btn-load-deck';
+    button.dataset.load = label;
+    const allowed = actions.canLoad(label);
+    button.disabled = !allowed;
+    button.textContent = allowed ? label : '▶';
+    button.setAttribute('aria-label', allowed ? `Carregar no deck ${label}` : `Deck ${label} tocando`);
+    // Destaca o deck "livre" quando o outro está tocando: é ali que entra a próxima.
+    button.classList.toggle('is-next', Boolean(ref) && ref.deck !== label && allowed);
+    return button;
+  }
+
+  return { open, close, update, markDirty, get isOpen() { return !root.hidden; } };
+}
+
+function nameCell(entry) {
+  const div = document.createElement('div');
+  div.className = 'track-name';
+  const title = document.createElement('span');
+  title.className = 'track-title';
+  title.textContent = entry.name;
+  const details = document.createElement('span');
+  details.className = 'track-details';
+  const s = entry.summary;
+  if (s) {
+    const parts = [formatTime(s.duration)];
+    if (s.dropTime != null) parts.push(`drop ${formatTime(s.dropTime)}`);
+    if (s.mixOutTime != null) parts.push(`saída ${formatTime(s.mixOutTime)}`);
+    details.textContent = parts.join(' · ');
+  } else {
+    details.textContent = statusText(entry);
+  }
+  div.append(title, details);
+  return div;
+}
+
+function keyCell(summary) {
+  const span = cell('track-key', '—');
+  const key = summary?.key;
+  if (!key) return span;
+  const unsure = key.confidenceLabel === 'baixa';
+  span.textContent = unsure ? `${key.camelot}?` : key.camelot;
+  span.title = `${key.name} — confiança ${key.confidenceLabel}`;
+  const number = parseInt(key.camelot, 10);
+  // Cor da roda de Camelot: cada número tem a sua (vizinhos têm cores parecidas).
+  span.style.setProperty('--key-hue', String(((number - 1) * 30 + 120) % 360));
+  span.classList.add('has-key', key.camelot.endsWith('B') ? 'is-major' : 'is-minor');
+  span.classList.toggle('is-unsure', unsure);
+  return span;
+}
+
+function energyCell(summary) {
+  const div = cell('track-energy', '');
+  if (!summary) return div;
+  const bar = document.createElement('span');
+  bar.className = 'energy-bar';
+  bar.style.width = `${summary.energy * 10}%`;
+  div.append(bar);
+  div.title = `Energia ${summary.energy} de 10`;
+  return div;
+}
+
+function cell(className, text, extra = '') {
+  const span = document.createElement('span');
+  span.className = `${className} ${extra}`.trim();
+  span.textContent = text;
+  return span;
+}
+
+function statusText(entry) {
+  if (entry.status === 'analyzing') return 'analisando…';
+  if (entry.status === 'waiting') return 'na fila';
+  if (entry.status === 'error') return 'não abriu';
+  return '';
+}
+
+function keyOrder(entry) {
+  const camelot = entry.summary?.key?.camelot;
+  if (!camelot) return 99;
+  return parseInt(camelot, 10) * 2 + (camelot.endsWith('B') ? 1 : 0);
+}
+
+function normalize(text) {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}

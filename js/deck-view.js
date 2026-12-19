@@ -29,6 +29,7 @@ export function createDeckView(deck, root, showMessage, actions) {
   const resetRateButton = root.querySelector('.btn-reset-rate');
   const phraseHereButton = root.querySelector('.btn-phrase-here');
   const phraseText = root.querySelector('.deck-phrase');
+  const keyText = root.querySelector('.deck-key');
 
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files[0];
@@ -68,6 +69,7 @@ export function createDeckView(deck, root, showMessage, actions) {
     time.textContent = `${formatTime(deck.position)} / ${formatTime(deck.duration)}`;
     waveform.render();
     renderTempo();
+    setText(keyText, actions.keyText());
 
     const ready = deck.isLoaded && !deck.isLoading;
     playButton.disabled = !ready;

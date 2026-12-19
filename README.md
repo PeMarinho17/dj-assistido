@@ -52,6 +52,13 @@ Abra http://localhost:8000
 | `js/transition-fx.js` | Efeitos automáticos da transição: troca de graves e filtro |
 | `js/mixer-view.js` | Monta os controles de cada canal no mixer (tocar no nome = neutro) |
 | `js/touch-slider.js` | Deixa arrastar vários sliders ao mesmo tempo (um dedo em cada) |
+| `js/key-detect.js` | Descobre o tom da música (código Camelot: 8A, 9B…) |
+| `js/track-features.js` | Energia (1–10) e pontos de drop, entrada e saída |
+| `js/compatibility.js` | Nota de "combina" entre duas músicas (BPM, tom depois do sync, energia) |
+| `js/track-analyzer.js` | Analisa um arquivo e guarda só um resumo pequeno |
+| `js/analysis-cache.js` | Guarda as análises no aparelho (IndexedDB) |
+| `js/library.js` | Lista de músicas e fila de análise (uma por vez) |
+| `js/library-view.js` | Tela da biblioteca (busca, ordenar, carregar no A/B) |
 | `tests/` | Testes no Node com músicas sintéticas (house, trap, mandelão) |
 
 ## Tela bloqueada no iPad
