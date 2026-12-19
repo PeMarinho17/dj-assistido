@@ -315,3 +315,20 @@ html, body {
 .cue-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .cue-field { display: flex; flex-direction: column; gap: 4px; }
 .cue-field-label { color: var(--muted); font-size: 0.85rem; font-weight: 700; }
+
+/* Pads de performance (hot cues, loops, beat jump) */
+.pads { display: flex; flex-direction: column; gap: 6px; }
+.pads.is-locked { opacity: 0.45; }
+.pad-tabs { display: grid; grid-template-columns: repeat(3, 1fr) 0.6fr 0.6fr; gap: 6px; }
+.pad-tab { min-height: 40px; font-size: 0.95rem; padding: 0 4px; background: #26262f; color: var(--muted); }
+.pad-tab.is-on { background: #44445a; color: var(--text); }
+.pad-quantize.is-on { background: #1f4d2a; color: #8fe39f; }
+.pad-delete.is-on { background: #c62828; color: #fff; }
+.pad-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pad {
+  min-height: 52px; padding: 0 4px; font-size: 0.95rem;
+  background: #2a2a36; border: 2px solid transparent;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pad.is-on { background: color-mix(in srgb, var(--pad-color, #43a047) 55%, #1a1a22); border-color: var(--pad-color, #43a047); color: #fff; }
+.pad.is-deleting { outline: 3px dashed #ff5252; }

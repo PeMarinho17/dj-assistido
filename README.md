@@ -64,6 +64,9 @@ Abra http://localhost:8000
 | `js/transition-planner.js` | Planeja a transição: qual técnica, quando, de onde a nova entra (casando o drop) |
 | `js/transition-performer.js` | Executa a técnica no motor de áudio (curvas de crossfader, EQ, filtro, eco, roll, freio) |
 | `js/send-fx.js` | Eco e reverb que continuam soando depois do corte ("rabo" do echo out) |
+| `js/deck-tools.js` | Contas dos pads: hot cues com quantize, loops, beat jump, cues automáticos |
+| `js/pad-actions.js` | O que cada pad faz no deck (salvar/pular cue, loop, pulo) |
+| `js/pads-view.js` | Pads na tela: abas CUES / LOOP / PULO, Q (quantize) e ✕ (apagar) |
 | `js/cue-bus.js` | Pré-escuta no fone: divide o som (esquerda = festa, direita = fone) ou usa placa de 4 saídas |
 | `js/cue-view.js` | Botões 🎧 CUE dos canais e controles do fone (modo, mistura, volume) |
 | `js/auto-dj.js` | Auto DJ: carrega, sincroniza e agenda as transições sozinho (Pular, Segurar, Escolher) |
@@ -127,3 +130,12 @@ que a festa ouve e o direito leva a pré-escuta (os dois em mono). Com um **cabo
 de DJ** (um P2 estéreo que vira dois P2 separados: esquerda e direita) o lado esquerdo
 vai para a caixa e o direito para o fone. Para testar, um fone comum já serve.
 Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4 fone).
+
+## Pads do deck
+
+- **CUES**: 8 hot cues. Pad vazio salva o ponto; pad cheio pula para ele. ✕ e depois o pad apaga.
+  Os pads 1-4 se preenchem sozinhos com Início, Entrada, Drop e Saída quando a biblioteca analisa a música.
+- **LOOP**: loops de ¼ a 32 tempos, sem buraco (o motor de áudio faz a volta). O mesmo pad de novo sai do loop.
+- **PULO**: beat jump de 1, 4, 16 ou 32 tempos. Dentro de um loop, o loop anda junto.
+- **Q** (quantize): cues e loops grudam na batida, e o pulo para um cue mantém o ritmo.
+- Com o Auto DJ ligado ou durante uma transição, os pads ficam travados.

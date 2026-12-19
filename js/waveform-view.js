@@ -9,6 +9,7 @@
 // reais). Ajustamos o tamanho interno do canvas para isso, senão fica borrado.
 
 import { beatIndexAt, beatTime, isBarStart, isPhraseStart } from './beatgrid.js';
+import { CUE_COLORS } from './deck-tools.js';
 
 const VISIBLE_SECONDS = 6;      // quanto da música o zoom mostra
 const SEEK_INTERVAL_MS = 80;    // ao arrastar, no máximo um pulo a cada 80 ms
@@ -17,6 +18,8 @@ const PLAYED_SHADE = 'rgba(0, 0, 0, 0.5)';
 const PHRASE_COLOR = '#ffd54f';
 const BAR_COLOR = 'rgba(255, 255, 255, 0.55)';
 const BEAT_COLOR = 'rgba(255, 255, 255, 0.2)';
+const LOOP_FILL = 'rgba(67, 160, 71, 0.28)';
+const LOOP_EDGE = '#66bb6a';
 
 // getPhraseBeats: função que diz o tamanho de frase escolhido (16 ou 32).
 export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getPhraseBeats) {
@@ -57,6 +60,7 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
       drawBars(zoomCtx, waveform.peaks, firstBin, lastBin, xOf, binWidth, middle, 0.45);
       drawBars(zoomCtx, waveform.rms, firstBin, lastBin, xOf, binWidth, middle, 1);
       if (deck.grid) drawBeatLines(startTime, pixelsPerSecond, height);
+      drawMarks(zoomCtx, (time) => (time - startTime) * pixelsPerSecond, width, height, true);
     }
 
     // Agulha fixa no meio.
@@ -110,6 +114,7 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
     }
     overviewCtx.drawImage(overviewCache, 0, 0);
     if (deck.grid) drawPhraseTicks(width, height);
+    drawMarks(overviewCtx, (time) => (time / deck.duration) * width, width, height, false);
 
     // Parte já tocada fica escura; agulha branca na posição atual.
     const x = (deck.position / deck.duration) * width;
@@ -117,6 +122,34 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
     overviewCtx.fillRect(0, 0, x, height);
     overviewCtx.fillStyle = PLAYHEAD_COLOR;
     overviewCtx.fillRect(x - dpr(), 0, 2 * dpr(), height);
+  }
+
+  // Loop ativo (faixa verde) e hot cues (linha colorida com o número).
+  function drawMarks(ctx, xOf, width, height, withNumbers) {
+    if (deck.loop) {
+      const x0 = xOf(deck.loop.start);
+      const x1 = xOf(deck.loop.end);
+      ctx.fillStyle = LOOP_FILL;
+      ctx.fillRect(x0, 0, x1 - x0, height);
+      ctx.fillStyle = LOOP_EDGE;
+      ctx.fillRect(x0 - dpr(), 0, 2 * dpr(), height);
+      ctx.fillRect(x1 - dpr(), 0, 2 * dpr(), height);
+    }
+    const size = 14 * dpr();
+    ctx.font = `bold ${11 * dpr()}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    deck.hotCues.forEach((cue, index) => {
+      if (!cue) return;
+      const x = xOf(cue.time);
+      if (x < -size || x > width + size) return;
+      ctx.fillStyle = CUE_COLORS[index];
+      ctx.fillRect(x - dpr(), 0, 2 * dpr(), height);
+      if (!withNumbers) return;
+      ctx.fillRect(x - dpr(), 0, size, size);
+      ctx.fillStyle = '#000';
+      ctx.fillText(String(index + 1), x - dpr() + size / 2, size / 2 + dpr());
+    });
   }
 
   // Marquinhas amarelas em cima e embaixo de cada começo de frase.

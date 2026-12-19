@@ -10,6 +10,8 @@ import { Crossfader } from './crossfader.js';
 import { makeMultiTouch } from './touch-slider.js';
 import { Deck } from './deck.js';
 import { createDeckView } from './deck-view.js';
+import { createPadsView } from './pads-view.js';
+import { autoCues } from './deck-tools.js';
 import { createChannelView } from './mixer-view.js';
 import { AutoTransition, planTransition } from './auto-transition.js';
 import { formatDecimal } from './format.js';
@@ -185,6 +187,29 @@ const channels = [
   createChannelView(deckB, $('#channel-b')),
 ];
 
+// --- Pads (hot cues, loops, beat jump) ---
+// Travados enquanto o Auto DJ ou uma transição controla os decks: um pulo no
+// meio estragaria as contas da transição.
+function padsLockReason() {
+  if (autoDj.enabled) return 'Com o Auto DJ ligado, ele controla os decks: desligue o Auto DJ para usar os pads.';
+  if (autoTransition.isRunning || performer.isRunning) return 'Espere a transição terminar para usar os pads.';
+  return '';
+}
+const padViews = [deckA, deckB].map((deck) => createPadsView(
+  deck, $(`#deck-${deck.label.toLowerCase()} .pads`), showMessage, { locked: padsLockReason },
+));
+
+// Hot cues automáticos (1 a 4) quando a biblioteca termina de analisar a música.
+// Só preenche pads vazios: os cues que você salvou ficam.
+function fillAutoCues(deck) {
+  const summary = entryOf(deck)?.summary;
+  if (!summary || !deck.waveform || deck.autoCuesFor === deck.waveform) return;
+  deck.autoCuesFor = deck.waveform; // uma vez por música carregada
+  autoCues(deck.grid, summary).forEach((cue, index) => {
+    if (cue && !deck.hotCues[index]) deck.hotCues[index] = cue;
+  });
+}
+
 // --- Pré-escuta no fone (CUE) ---
 const cueBus = new CueBus(ctx, master, [deckA, deckB]);
 createCueView(cueBus, [deckA, deckB], $('.mixer'), showMessage);
@@ -234,6 +259,12 @@ let wasRunning = false;
 function renderLoop() {
   autoDj.tick();
   for (const view of views) view.render();
+  for (const deck of [deckA, deckB]) {
+    fillAutoCues(deck);
+    // Auto DJ/transição contam com a música andando reto: sai do loop.
+    if (deck.loop && padsLockReason()) deck.setLoop(null);
+  }
+  for (const view of padViews) view.render();
   autoDjView.update();
   const autoLabel = autoDj.enabled ? 'Auto DJ ligado' : 'Auto DJ';
   if (autoDjButton.textContent !== autoLabel) autoDjButton.textContent = autoLabel;

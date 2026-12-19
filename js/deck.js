@@ -11,6 +11,7 @@ import { detectTempo } from './bpm-detect.js';
 import { ChannelStrip } from './channel-strip.js';
 import { trackNameFromFile } from './format.js';
 import { computeWaveform } from './waveform-data.js';
+import { HOT_CUE_COUNT, wrapInLoop } from './deck-tools.js';
 
 export class Deck {
   constructor(ctx, destination, label) {
@@ -36,6 +37,11 @@ export class Deck {
     this.startedAt = 0;    // ctx.currentTime do último play
     this.onEnded = null;   // callback quando a música acaba sozinha
     this.volume = 1;       // posição do fader de volume do canal (0 a 1)
+
+    // Pads (ver deck-tools.js e pad-actions.js)
+    this.hotCues = emptyCues(); // 8 pontos salvos: { time, label, auto }
+    this.loop = null;           // loop ativo: { start, end, beats }
+    this.quantize = true;       // grudar na grade de batidas
   }
 
   get isLoaded() { return this.buffer !== null; }
@@ -51,7 +57,10 @@ export class Deck {
     // Com rate 1,05, a cada 1 s de relógio andamos 1,05 s na música.
     // max(0, …): se o play foi agendado para o futuro, ainda não andou.
     const elapsed = Math.max(0, this.ctx.currentTime - this.startedAt) * this.rate;
-    return Math.min(this.offset + elapsed, this.duration);
+    const raw = this.offset + elapsed;
+    // Num loop, a agulha dá a volta: passou do fim, volta para o começo.
+    if (this.loop && this.offset < this.loop.end) return wrapInLoop(this.loop, raw);
+    return Math.min(raw, this.duration);
   }
 
   // Muda a velocidade. Se estiver tocando, "fecha a conta" da posição antes,
@@ -103,6 +112,8 @@ export class Deck {
       this.rate = 1;
       this.tempo = null;
       this.grid = null;
+      this.loop = null;
+      this.hotCues = emptyCues();
 
       // Dá um respiro para a tela mostrar "Analisando BPM…" antes do cálculo.
       this.isAnalyzing = true;
@@ -129,6 +140,7 @@ export class Deck {
     source.playbackRate.value = this.rate;
     source.connect(this.strip.input);
     source.onended = () => this.#handleEnded(source);
+    if (this.loop) applyLoop(source, this.loop);
     source.start(when, this.offset);
 
     this.source = source;
@@ -149,12 +161,35 @@ export class Deck {
     const wasPlaying = this.isPlaying;
     if (wasPlaying) this.#stopSource();
     this.offset = Math.min(this.duration, Math.max(0, seconds));
+    // Pulou para fora do loop: o loop acaba.
+    if (this.loop && (this.offset < this.loop.start || this.offset >= this.loop.end)) this.loop = null;
     if (wasPlaying) this.play();
   }
 
   stop() {
     this.#stopSource();
     this.offset = 0;
+    this.loop = null;
+  }
+
+  // Liga, muda ou desliga (null) o loop. O motor de áudio faz o loop sozinho
+  // (source.loop), então a volta é perfeita, sem buraco.
+  setLoop(loop) {
+    if (this.isPlaying) {
+      this.offset = this.position; // "fecha a conta" antes de mudar
+      this.startedAt = this.ctx.currentTime;
+    }
+    this.loop = loop;
+    if (!loop) {
+      if (this.source) this.source.loop = false; // segue tocando reto dali
+      return;
+    }
+    if (this.offset >= loop.end) {
+      // O loop encolheu e a agulha ficou depois do fim: volta para dentro.
+      this.seek(wrapInLoop(loop, this.offset));
+      return;
+    }
+    if (this.source) applyLoop(this.source, loop);
   }
 
   #stopSource() {
@@ -175,6 +210,16 @@ export class Deck {
     this.offset = 0;
     if (this.onEnded) this.onEnded(this);
   }
+}
+
+function emptyCues() {
+  return new Array(HOT_CUE_COUNT).fill(null);
+}
+
+function applyLoop(source, loop) {
+  source.loopStart = loop.start;
+  source.loopEnd = loop.end;
+  source.loop = true;
 }
 
 // Usa a forma com callbacks porque funciona em Safari antigo e novo.
