@@ -1,12 +1,19 @@
-// Liga um Deck aos elementos da tela (botões, nome, tempo, barra de progresso).
+// Liga um Deck aos elementos da tela (botões, nome, tempo, waveforms).
 // A lógica de áudio fica no Deck; aqui só tem interface.
 
 import { formatTime } from './format.js';
+import { createWaveformView } from './waveform-view.js';
 
 export function createDeckView(deck, root, showMessage) {
   const title = root.querySelector('.deck-title');
   const time = root.querySelector('.deck-time');
-  const progressBar = root.querySelector('.deck-progress-bar');
+  const color = getComputedStyle(root).getPropertyValue('--deck-color').trim();
+  const waveform = createWaveformView(
+    deck,
+    root.querySelector('.wave-zoom'),
+    root.querySelector('.wave-overview'),
+    color,
+  );
   const fileInput = root.querySelector('.file-input');
   const playButton = root.querySelector('.btn-play');
   const stopButton = root.querySelector('.btn-stop');
@@ -37,8 +44,7 @@ export function createDeckView(deck, root, showMessage) {
     else title.textContent = deck.name || 'Nenhuma música';
 
     time.textContent = `${formatTime(deck.position)} / ${formatTime(deck.duration)}`;
-    const progress = deck.duration ? deck.position / deck.duration : 0;
-    progressBar.style.transform = `scaleX(${progress})`;
+    waveform.render();
 
     const ready = deck.isLoaded && !deck.isLoading;
     playButton.disabled = !ready;

@@ -7,6 +7,7 @@
 
 import { smoothSetParam } from './audio-params.js';
 import { trackNameFromFile } from './format.js';
+import { computeWaveform } from './waveform-data.js';
 
 export class Deck {
   constructor(ctx, destination, label) {
@@ -17,6 +18,7 @@ export class Deck {
     this.output.connect(destination);
 
     this.buffer = null;
+    this.waveform = null;  // dados para desenhar (ver waveform-data.js)
     this.name = '';
     this.isLoading = false;
     this.isPlaying = false;
@@ -50,7 +52,9 @@ export class Deck {
     this.isLoading = true;
     try {
       const data = await file.arrayBuffer();
-      this.buffer = await decode(this.ctx, data);
+      const buffer = await decode(this.ctx, data);
+      this.waveform = computeWaveform(buffer);
+      this.buffer = buffer;
       this.name = trackNameFromFile(file.name);
       this.offset = 0;
     } finally {
@@ -75,6 +79,16 @@ export class Deck {
     if (!this.isPlaying) return;
     this.offset = this.position;
     this.#stopSource();
+  }
+
+  // Pula para um ponto da música (em segundos). Se estiver tocando, continua
+  // tocando de lá: paramos a fonte atual e criamos outra no novo ponto.
+  seek(seconds) {
+    if (!this.buffer) return;
+    const wasPlaying = this.isPlaying;
+    if (wasPlaying) this.#stopSource();
+    this.offset = Math.min(this.duration, Math.max(0, seconds));
+    if (wasPlaying) this.play();
   }
 
   stop() {

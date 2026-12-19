@@ -45,8 +45,9 @@ html, body {
   min-width: 0;
 }
 
-#deck-a { border-top: 6px solid var(--deck-a); }
-#deck-b { border-top: 6px solid var(--deck-b); }
+/* --deck-color: a cor de cada deck, usada também pela waveform (deck-view.js). */
+#deck-a { --deck-color: var(--deck-a); border-top: 6px solid var(--deck-color); }
+#deck-b { --deck-color: var(--deck-b); border-top: 6px solid var(--deck-color); }
 .mixer { justify-content: center; }
 
 .deck-header { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -64,16 +65,15 @@ html, body {
 
 .deck-time { margin: 0; font-size: 2rem; font-variant-numeric: tabular-nums; }
 
-.deck-progress { height: 10px; background: #2c2c38; border-radius: 5px; overflow: hidden; }
-.deck-progress-bar {
-  height: 100%;
+/* Waveforms: o zoom ocupa o espaço livre do deck; a visão geral é uma faixa fina. */
+.wave-zoom, .wave-overview {
+  display: block;
   width: 100%;
-  transform-origin: left;
-  transform: scaleX(0);
-  background: var(--muted);
+  background: #121218;
+  border-radius: 10px;
 }
-#deck-a .deck-progress-bar { background: var(--deck-a); }
-#deck-b .deck-progress-bar { background: var(--deck-b); }
+.wave-zoom { flex: 1; min-height: 120px; }
+.wave-overview { height: 64px; flex: none; touch-action: none; cursor: pointer; }
 
 .deck-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: auto; }
 

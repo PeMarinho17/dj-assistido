@@ -37,6 +37,8 @@ Abra http://localhost:8000
 | `js/wake-lock.js` | Tenta manter a tela acesa |
 | `js/deck.js` | Um deck: carrega, toca, pausa, para |
 | `js/deck-view.js` | Liga um deck aos botões da tela |
+| `js/waveform-data.js` | Resume o áudio em picos/volume para desenhar |
+| `js/waveform-view.js` | Desenha a waveform com zoom e a visão geral (tocar = pular) |
 | `js/crossfader.js` | Crossfader com curva equal-power |
 | `js/auto-transition.js` | Transição automática de 8 s |
 | `js/audio-params.js` | Muda ganhos com uma rampa curta, sem estalos |
