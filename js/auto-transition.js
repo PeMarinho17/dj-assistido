@@ -3,6 +3,12 @@
 // phrase-timing.js). No fim, para o deck que saiu.
 //
 // Duas fases:  esperando a frase  →  transição em andamento  →  fim
+//
+// Junto com o crossfader, agenda a troca de graves e o filtro (transition-fx.js).
+
+import {
+  cancelTransitionFx, finishTransitionFx, planTransitionFx, scheduleTransitionFx, undoTransitionFx,
+} from './transition-fx.js';
 
 // Decide de qual deck para qual. Retorna { from, to, target } ou { error }.
 export function planTransition(deckA, deckB, crossfaderPosition) {
@@ -30,6 +36,8 @@ export class AutoTransition {
     this.startTime = 0;
     this.endTime = 0;
     this.scheduledDeck = null; // deck cujo play NÓS agendamos (para desfazer)
+    this.decks = null;         // { from, to } da transição em andamento
+    this.fxPlan = null;
   }
 
   get isRunning() { return this.timer !== null; }
@@ -48,6 +56,9 @@ export class AutoTransition {
       this.scheduledDeck = to;
     }
     this.crossfader.rampTo(target, duration, startTime);
+    this.fxPlan = planTransitionFx(startTime, duration, from.strip.state.low, to.strip.state.low);
+    scheduleTransitionFx(from.strip, to.strip, this.fxPlan);
+    this.decks = { from, to };
     this.startTime = startTime;
     this.endTime = startTime + duration;
 
@@ -56,6 +67,7 @@ export class AutoTransition {
       this.timer = null;
       this.crossfader.finishRamp();
       from.stop();
+      finishTransitionFx(from.strip, to.strip);
     }, (this.endTime - this.ctx.currentTime) * 1000);
   }
 
@@ -68,6 +80,13 @@ export class AutoTransition {
     clearTimeout(this.timer);
     this.timer = null;
     this.crossfader.cancelRamp();
-    if (wasWaiting && this.scheduledDeck) this.scheduledDeck.stop();
+    const { from, to } = this.decks;
+    if (wasWaiting) {
+      // A música nova nem começou: desfaz tudo, como se nada tivesse acontecido.
+      undoTransitionFx(from.strip, to.strip, this.fxPlan);
+      if (this.scheduledDeck) this.scheduledDeck.stop();
+    } else {
+      cancelTransitionFx(from.strip, to.strip, this.fxPlan, this.ctx.currentTime);
+    }
   }
 }

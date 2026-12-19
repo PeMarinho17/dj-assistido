@@ -9,6 +9,7 @@ import { setupAudioUnlock } from './audio-unlock.js';
 import { Crossfader } from './crossfader.js';
 import { Deck } from './deck.js';
 import { createDeckView } from './deck-view.js';
+import { createChannelView } from './mixer-view.js';
 import { AutoTransition, planTransition } from './auto-transition.js';
 import { formatDecimal } from './format.js';
 import { planEntry } from './phrase-timing.js';
@@ -53,11 +54,11 @@ const unlockAudio = setupAudioUnlock(ctx, (state) => {
 });
 $('#start-button').addEventListener('click', unlockAudio);
 
-// --- Volume por canal ---
-for (const [deck, id] of [[deckA, '#volume-a'], [deckB, '#volume-b']]) {
-  const fader = $(id);
-  fader.addEventListener('input', () => deck.setVolume(fader.value / 100));
-}
+// --- Canais do mixer (EQ, filtro, volume) ---
+const channels = [
+  createChannelView(deckA, $('#channel-a')),
+  createChannelView(deckB, $('#channel-b')),
+];
 
 // --- Crossfader manual ---
 const slider = $('#crossfader');
@@ -107,6 +108,10 @@ function renderLoop() {
   slider.disabled = running;
   // Durante a transição (e no quadro em que ela termina) o slider segue o crossfader.
   if (running || wasRunning) slider.value = Math.round(crossfader.position * 1000);
+  // Durante a transição, EQ e filtro ficam travados (a automação está no controle).
+  for (const channel of channels) channel.setAutomated(running);
+  // Quando ela termina (ou é cancelada), os sliders vão para o estado final.
+  if (wasRunning && !running) for (const channel of channels) channel.syncFromState();
   wasRunning = running;
 
   const waiting = autoTransition.isWaiting;

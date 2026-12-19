@@ -48,6 +48,9 @@ Abra http://localhost:8000
 | `js/sync-deck.js` | Ação de sincronizar um deck com o outro e explicar o que mudou |
 | `js/beatgrid.js` | Grade de batidas e detecção do começo das frases (16/32 tempos) |
 | `js/phrase-timing.js` | Calcula quando a música nova entra e de onde ela começa |
+| `js/channel-strip.js` | Canal do mixer: EQ de 3 bandas (grave, médio, agudo) e filtro |
+| `js/transition-fx.js` | Efeitos automáticos da transição: troca de graves e filtro |
+| `js/mixer-view.js` | Monta os controles de cada canal no mixer (tocar no nome = neutro) |
 | `tests/` | Testes no Node com músicas sintéticas (house, trap, mandelão) |
 
 ## Tela bloqueada no iPad

@@ -8,6 +8,7 @@
 import { smoothSetParam } from './audio-params.js';
 import { createBeatgrid, withPhraseStartAt } from './beatgrid.js';
 import { detectTempo } from './bpm-detect.js';
+import { ChannelStrip } from './channel-strip.js';
 import { trackNameFromFile } from './format.js';
 import { computeWaveform } from './waveform-data.js';
 
@@ -15,8 +16,10 @@ export class Deck {
   constructor(ctx, destination, label) {
     this.ctx = ctx;
     this.label = label;
-    // Saída do deck. Nas próximas etapas os filtros/efeitos entram aqui.
-    this.output = ctx.createGain();
+    // música → canal (EQ + filtro) → volume → destino (crossfader)
+    this.strip = new ChannelStrip(ctx);
+    this.output = ctx.createGain(); // volume do canal
+    this.strip.output.connect(this.output);
     this.output.connect(destination);
 
     this.buffer = null;
@@ -124,7 +127,7 @@ export class Deck {
     const source = this.ctx.createBufferSource();
     source.buffer = this.buffer;
     source.playbackRate.value = this.rate;
-    source.connect(this.output);
+    source.connect(this.strip.input);
     source.onended = () => this.#handleEnded(source);
     source.start(when, this.offset);
 

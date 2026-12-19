@@ -152,12 +152,22 @@ html, body {
 }
 .fader:disabled { opacity: 0.8; }
 
-/* Volumes por canal */
-.volumes { display: flex; flex-direction: column; gap: 4px; }
-.volume { display: flex; align-items: center; gap: 12px; }
-.volume-label { width: 5.5em; font-weight: 700; }
-.volume:first-child .volume-label { color: var(--deck-a); }
-.volume:last-child .volume-label { color: var(--deck-b); }
+/* Canais do mixer: A | B lado a lado, cada um com Agudo, Médio, Grave, Filtro, Volume */
+.channels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.channel { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 12px; background: #24242f; }
+.channel.is-automated { outline: 2px solid #ffd54f; }
+.channel-title { margin: 0; font-weight: 800; font-size: 1.2rem; text-align: center; }
+#channel-a .channel-title { color: var(--deck-a); }
+#channel-b .channel-title { color: var(--deck-b); }
+.knob { display: flex; flex-direction: column; }
+.knob-label {
+  align-self: flex-start;
+  background: none; border: none; padding: 2px 0; color: var(--muted);
+  font: inherit; font-size: 0.85rem; font-weight: 700; touch-action: manipulation;
+}
+.fader.fader-sm { height: 40px; }
+.fader.fader-sm::-webkit-slider-thumb { width: 30px; height: 36px; margin-top: -11px; border-radius: 8px; }
+.fader.fader-sm::-moz-range-thumb { width: 30px; height: 36px; border-radius: 8px; }
 
 .btn-auto.is-running { background: #c62828; }
 
