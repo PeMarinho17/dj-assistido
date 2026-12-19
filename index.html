@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#101014">
   <title>DJ Assistido</title>
-  <meta name="claude:search" content="App de DJ no navegador com dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM, sync e entrada no começo da frase (beatgrid), troca de graves e filtro automáticos, mixer com EQ de 3 bandas e sliders multitoque (vários dedos ao mesmo tempo), biblioteca que analisa várias músicas (BPM, tom Camelot, energia, drop) e ordena pelas que combinam com a que está tocando, Auto DJ que toca a lista sozinho e escolhe entre 8 técnicas de transição (mistura longa com EQ, troca de grave, filtro cruzado, eco, loop roll, freio de vinil, reverb, corte no 1) conforme BPM, tom e energia, explicando o porquê, com botões Pular, Segurar e escolher a próxima, waveform rolando estilo CDJ e visão geral da faixa. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Interface escura em paisagem com botões grandes para toque no iPad, parecida com um controlador de DJ.">
+  <meta name="claude:search" content="App de DJ no navegador com dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM, sync e entrada no começo da frase (beatgrid), troca de graves e filtro automáticos, mixer com EQ de 3 bandas e sliders multitoque (vários dedos ao mesmo tempo), pré-escuta no fone com botão CUE por canal (som dividido: esquerda = festa, direita = fone, ou placa de som de 4 saídas), mistura cue/master e volume do fone, biblioteca que analisa várias músicas (BPM, tom Camelot, energia, drop) e ordena pelas que combinam com a que está tocando, Auto DJ que toca a lista sozinho e escolhe entre 8 técnicas de transição (mistura longa com EQ, troca de grave, filtro cruzado, eco, loop roll, freio de vinil, reverb, corte no 1) conforme BPM, tom e energia, explicando o porquê, com botões Pular, Segurar e escolher a próxima, waveform rolando estilo CDJ e visão geral da faixa. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Interface escura em paisagem com botões grandes para toque no iPad, parecida com um controlador de DJ.">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/main.js"></script>
 </head>
@@ -69,11 +69,28 @@
         <span class="crossfader-label">B</span>
       </div>
 
+      <!-- Pré-escuta no fone (ver cue-bus.js) -->
+      <div class="cue-panel">
+        <div class="mixer-row">
+          <button id="cue-mode" class="btn btn-cue-mode" type="button">🎧 Fone: desligado</button>
+          <button id="phrase-length" class="btn btn-phrase-length" type="button">Frase de 16 tempos</button>
+        </div>
+        <div class="cue-settings" hidden>
+          <label class="cue-field">
+            <span class="cue-field-label">Fone: <b>cue</b> ↔ <b>festa</b></span>
+            <input id="cue-mix" class="fader fader-sm" type="range" min="0" max="100" step="1" value="0" aria-label="Mistura do fone: pré-escuta ou festa">
+          </label>
+          <label class="cue-field">
+            <span class="cue-field-label">Volume do fone</span>
+            <input id="cue-volume" class="fader fader-sm" type="range" min="0" max="100" step="1" value="100" aria-label="Volume do fone">
+          </label>
+        </div>
+      </div>
+
       <div class="mixer-nav">
         <button id="open-autodj" class="btn btn-autodj" type="button">Auto DJ</button>
         <button id="open-library" class="btn btn-library" type="button">Biblioteca</button>
       </div>
-      <button id="phrase-length" class="btn btn-phrase-length" type="button">Frase de 16 tempos</button>
       <button id="auto-transition" class="btn btn-auto" type="button">Transição automática</button>
       <p id="message" class="message" role="status"></p>
     </section>

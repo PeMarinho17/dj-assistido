@@ -27,8 +27,10 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - Pontos de entrada e saída automáticos (mix-in/mix-out) por frase
 - Escolhe a próxima por BPM, tom e energia; usa echo out quando o salto de BPM é grande
 
-## Etapa 7 — Pré-escuta no fone 🔜 ⚠️
-- Cabo divisor: master no lado esquerdo e fone no lado direito (ChannelMerger)
+## Etapa 7 — Pré-escuta no fone ✅ (falta testar com cabo divisor de verdade)
+- ✅ Cabo divisor: master no lado esquerdo e fone no lado direito (ChannelMerger)
+- ✅ Botão 🎧 CUE por canal (antes do volume e do crossfader), mistura cue/festa, volume do fone
+- ✅ Placa de som de 4 saídas no PC (1-2 festa, 3-4 fone), quando o navegador deixa
 
 ## Etapa 8 — Ferramentas de DJ 📋
 - Hot cues (8 pads), cues automáticos nas frases

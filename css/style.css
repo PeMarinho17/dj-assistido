@@ -157,6 +157,8 @@ html, body {
 .channel { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 12px; background: #24242f; }
 .channel.is-automated { outline: 2px solid #ffd54f; }
 .channel-title { margin: 0; font-weight: 800; font-size: 1.2rem; text-align: center; }
+.btn-cue { min-height: 40px; padding: 0 8px; font-size: 0.95rem; background: #33333f; margin-bottom: 4px; }
+.btn-cue.is-on { background: #ff9800; color: #1a1000; }
 #channel-a .channel-title { color: var(--deck-a); }
 #channel-b .channel-title { color: var(--deck-b); }
 .knob { display: flex; flex-direction: column; }
@@ -303,3 +305,13 @@ html, body {
 .track-match.is-next { background: #ffd54f; color: #111; }
 .autodj-styles { display: flex; flex-wrap: wrap; gap: 8px; }
 .autodj-styles .btn-chip { min-height: 48px; font-size: 0.95rem; }
+
+/* Pré-escuta no fone */
+.cue-panel { display: flex; flex-direction: column; gap: 6px; }
+.mixer-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mixer-row .btn { min-height: 56px; font-size: 1rem; padding: 0 8px; }
+.btn-cue-mode { background: #33333f; }
+.btn-cue-mode.is-on { background: #8a5a00; }
+.cue-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cue-field { display: flex; flex-direction: column; gap: 4px; }
+.cue-field-label { color: var(--muted); font-size: 0.85rem; font-weight: 700; }

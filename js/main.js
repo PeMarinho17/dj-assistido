@@ -1,8 +1,8 @@
 // Ponto de entrada: monta o grafo de áudio e liga a interface.
 //
 // Grafo:  Deck A ─┐
-//                 ├─ Crossfader (ganho A / ganho B) ─ Master ─ Saída
-//         Deck B ─┘
+//                 ├─ Crossfader (ganho A / ganho B) ─ Master ─ CueBus ─ Saída
+//         Deck B ─┘                                         (fone: ver cue-bus.js)
 
 import { createAudioEngine } from './audio-engine.js';
 import { setupAudioUnlock } from './audio-unlock.js';
@@ -23,6 +23,8 @@ import { AutoDj } from './auto-dj.js';
 import { createAutoDjView } from './auto-dj-view.js';
 import { SendFx } from './send-fx.js';
 import { TransitionPerformer } from './transition-performer.js';
+import { CueBus } from './cue-bus.js';
+import { createCueView } from './cue-view.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -183,6 +185,10 @@ const channels = [
   createChannelView(deckB, $('#channel-b')),
 ];
 
+// --- Pré-escuta no fone (CUE) ---
+const cueBus = new CueBus(ctx, master, [deckA, deckB]);
+createCueView(cueBus, [deckA, deckB], $('.mixer'), showMessage);
+
 // --- Crossfader manual ---
 const slider = $('#crossfader');
 makeMultiTouch(slider);
@@ -265,4 +271,4 @@ requestAnimationFrame(renderLoop);
 
 // Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
 // Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
-window.dj = { ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer };
+window.dj = { ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus };

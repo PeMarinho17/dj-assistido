@@ -64,6 +64,8 @@ Abra http://localhost:8000
 | `js/transition-planner.js` | Planeja a transição: qual técnica, quando, de onde a nova entra (casando o drop) |
 | `js/transition-performer.js` | Executa a técnica no motor de áudio (curvas de crossfader, EQ, filtro, eco, roll, freio) |
 | `js/send-fx.js` | Eco e reverb que continuam soando depois do corte ("rabo" do echo out) |
+| `js/cue-bus.js` | Pré-escuta no fone: divide o som (esquerda = festa, direita = fone) ou usa placa de 4 saídas |
+| `js/cue-view.js` | Botões 🎧 CUE dos canais e controles do fone (modo, mistura, volume) |
 | `js/auto-dj.js` | Auto DJ: carrega, sincroniza e agenda as transições sozinho (Pular, Segurar, Escolher) |
 | `js/auto-dj-view.js` | Tela simples do Auto DJ (tocando agora, plano, próximas, botões grandes) |
 | `tests/` | Testes no Node com músicas sintéticas (house, trap, mandelão) |
@@ -117,3 +119,11 @@ Ele evita repetir a mesma técnica seguida. Referências: [Native Instruments](h
 [Mixgraph](https://www.mixgraph.io/learn/dj-transition-techniques),
 [DigitalDJPool (EQ)](https://digitaldjpool.com/blog/dj-eq-mixing-for-beginners/).
 
+
+## Pré-escuta no fone (CUE)
+
+O iPad tem uma saída estéreo só. No modo **Fone: dividido**, o lado esquerdo leva o
+que a festa ouve e o direito leva a pré-escuta (os dois em mono). Com um **cabo divisor
+de DJ** (um P2 estéreo que vira dois P2 separados: esquerda e direita) o lado esquerdo
+vai para a caixa e o direito para o fone. Para testar, um fone comum já serve.
+Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4 fone).
