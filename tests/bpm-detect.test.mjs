@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { detectTempo } from '../js/bpm-detect.js';
-import { synthTrack, noiseTrack } from './synth.mjs';
+import { synthTrack, noiseTrack, synthSongTrack } from './synth.mjs';
 
 const CASES = [
   ['house', 124], ['house', 128], ['trap', 140], ['trap', 150],
@@ -38,4 +38,13 @@ test('primeira batida: house começando em 0 s', () => {
   const offset = result.firstBeat % beat;
   const distance = Math.min(offset, beat - offset);
   assert.ok(distance < 0.02, `primeira batida fora: ${result.firstBeat}`);
+});
+
+// Bug achado na etapa 5: com breaks longos o candidato da autocorrelação
+// vinha ~2% errado (128 → 125,46) e o refino de ±1% não alcançava.
+test('músicas com breaks: BPM certo de 118 a 150', () => {
+  for (let bpm = 118; bpm <= 150; bpm += 2) {
+    const detected = detectTempo(synthSongTrack(bpm)).bpm;
+    assert.ok(Math.abs(detected - bpm) < 0.1, `${bpm} virou ${detected.toFixed(2)}`);
+  }
 });

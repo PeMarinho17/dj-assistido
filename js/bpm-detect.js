@@ -174,10 +174,12 @@ function chooseCandidate(envelope, fps, roughBpms) {
   let bestScore = -Infinity;
   for (const candidate of candidates) {
     // Busca um pouco ao redor, porque o BPM da autocorrelação ainda é aproximado.
-    const { strength } = searchBpm(envelope, fps, candidate * 0.98, candidate * 1.02, 0.1);
+    const found = searchBpm(envelope, fps, candidate * 0.98, candidate * 1.02, 0.1);
     const octavesAway = Math.log2(candidate / PREFERRED_BPM) / PREFERENCE_WIDTH;
-    const score = strength * Math.exp(-0.5 * octavesAway * octavesAway);
-    if (score > bestScore) { bestScore = score; best = candidate; }
+    const score = found.strength * Math.exp(-0.5 * octavesAway * octavesAway);
+    // Devolve o BPM que a busca achou (não o da autocorrelação, que pode
+    // estar até 2% errado: o refino seguinte só olha ±1%).
+    if (score > bestScore) { bestScore = score; best = found.bpm; }
   }
   return best;
 }

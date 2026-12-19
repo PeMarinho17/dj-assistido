@@ -110,3 +110,63 @@ function addTone(data, time, length, amplitude) {
   const end = Math.min(data.length, Math.round((time + length) * SAMPLE_RATE));
   for (let i = start; i < end; i++) data[i] += amplitude * Math.sin(2 * Math.PI * 220 * i / SAMPLE_RATE);
 }
+
+// Música com acordes num tom conhecido (para testar o detector de tom).
+// Progressão de 4 acordes (1 por compasso) + bateria de house por cima.
+// Maior: I–IV–V–I. Menor (harmônica): i–iv–V–i (o V tem a sensível).
+export function synthKeyTrack(tonic, minor, bpm = 124, seconds = 40) {
+  const drums = synthTrack('house', bpm, seconds).getChannelData(0);
+  const data = new Float32Array(drums.length);
+  const third = minor ? 3 : 4;
+  const chords = [
+    [0, third, 7],          // I / i
+    [5, 5 + third, 12],     // IV / iv
+    [7, 11, 14],            // V (sempre maior)
+    [0, third, 7],
+  ];
+  const barSeconds = (4 * 60) / bpm;
+  for (let i = 0; i < data.length; i++) {
+    const t = i / SAMPLE_RATE;
+    const bar = Math.floor(t / barSeconds) % chords.length;
+    let s = 0;
+    for (const interval of chords[bar]) {
+      const hz = 130.81 * 2 ** ((tonic + interval) / 12); // a partir de Dó 3
+      // Dente de serra suave (fundamental + 3 harmônicos), como um synth pad.
+      for (let h = 1; h <= 4; h++) s += Math.sin(2 * Math.PI * hz * h * t) / h;
+    }
+    const bassHz = 65.41 * 2 ** ((tonic + chords[bar][0]) / 12);
+    s += 1.5 * Math.sin(2 * Math.PI * bassHz * t);
+    data[i] = drums[i] + 0.06 * s;
+  }
+  return fakeBuffer(data);
+}
+
+// Música "completa" com partes de 32 tempos cada:
+//   intro/outro: bumbo + chimbal   ·   break: acorde + chimbal, sem bumbo
+//   drop: bumbo + linha de baixo + palma + chimbal (o grave mais forte)
+export const SONG = ['intro', 'break', 'drop', 'drop', 'break', 'drop', 'outro'];
+export function synthSongTrack(bpm, { sections = SONG, pickupBeats = 0 } = {}) {
+  const beat = 60 / bpm;
+  const totalBeats = pickupBeats + sections.length * 32;
+  const data = new Float32Array(Math.ceil((totalBeats * beat + 1) * SAMPLE_RATE));
+  for (let b = 0; b < pickupBeats; b++) addHit(data, b * beat, hat);
+  sections.forEach((section, s) => {
+    for (let b = 0; b < 32; b++) {
+      const t = (pickupBeats + s * 32 + b) * beat;
+      addHit(data, t + beat / 2, hat);
+      if (section === 'break') { addTone(data, t, beat, 0.25); continue; }
+      addHit(data, t, kick);
+      if (section === 'drop') {
+        if (b % 2 === 1) addHit(data, t, snare);
+        addBass(data, t, beat);
+      }
+    }
+  });
+  return fakeBuffer(data);
+}
+
+function addBass(data, time, length) {
+  const start = Math.round(time * SAMPLE_RATE);
+  const end = Math.min(data.length, Math.round((time + length) * SAMPLE_RATE));
+  for (let i = start; i < end; i++) data[i] += 0.3 * Math.sin(2 * Math.PI * 55 * i / SAMPLE_RATE);
+}
