@@ -11,7 +11,8 @@
 // Você pode: Pular (troca na próxima frase), Segurar (não troca até soltar),
 // Escolher a próxima, ou parar o Auto DJ (a música continua, o controle volta a você).
 
-import { chooseNext } from './auto-dj-plan.js';
+import { chooseNext, entryDrop } from './auto-dj-plan.js';
+import { alignPlan, alignText } from './beat-align.js';
 import { compatibility } from './compatibility.js';
 import { planStyled } from './transition-planner.js';
 
@@ -205,8 +206,12 @@ export class AutoDj {
     if (!this.skipRequested && plan.startTime - ctx.currentTime > SCHEDULE_AHEAD_SECONDS) return;
 
     const target = next === this.env.decks[1] ? 1 : 0;
-    t.start(plan, this.current, next, target);
-    this.ourTransition = { from: this.current, to: next, plan, name: next.name };
+    // Na hora H: "ouve" as duas e acerta a entrada (bumbo com bumbo).
+    const aligned = alignPlan(plan, this.current, next);
+    const note = alignText(aligned.align);
+    if (note) this.env.onMessage(note);
+    t.start(aligned, this.current, next, target);
+    this.ourTransition = { from: this.current, to: next, plan: aligned, name: next.name };
     this.history = [plan.style, ...this.history].slice(0, 4);
     this.skipRequested = false;
   }
@@ -264,7 +269,7 @@ export class AutoDj {
     this.endedPending = false;
     const summaries = this.#summaries(next);
     next.setRate(1);
-    next.seek(summaries.to?.dropTime ?? 0);
+    next.seek(entryDrop(summaries.to) ?? 0);
     this.env.crossfader.setPosition(next === this.env.decks[1] ? 1 : 0);
     next.play();
     this.current = next;

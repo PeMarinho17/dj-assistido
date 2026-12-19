@@ -9,7 +9,7 @@ import { analyzeFeatures } from './track-features.js';
 import { computeWaveform } from './waveform-data.js';
 
 // Mudou o jeito de analisar? Suba o número: o cache antigo é ignorado.
-export const ANALYSIS_VERSION = 1;
+export const ANALYSIS_VERSION = 2; // 2: grade no bumbo + saída/drop revisados
 
 export async function analyzeFile(file, ctx) {
   const data = await file.arrayBuffer();

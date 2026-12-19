@@ -15,8 +15,11 @@
 //     música inteira e vemos qual cai mais em cima dos ataques. Isso dá precisão
 //     de centésimos e também descobre onde cai a primeira batida.
 //  5. Confiança: quanto os ataques "preferem" a grade em vez de cair por acaso.
+//  6. Grade no bumbo, não no chimbal do contratempo (ver beat-phase.js).
 //
 // Não usa nada da tela, por isso dá para testar no Node (ver tests/).
+
+import { kickAlignedFirstBeat } from './beat-phase.js';
 
 const HOP = 256;                 // amostras por janela (~5,8 ms a 44,1 kHz)
 const MIN_BPM = 60;
@@ -48,7 +51,7 @@ export function detectTempo(buffer) {
     bpm: fine.bpm,
     confidence: fine.clarity,                 // 0 a 1
     confidenceLabel: labelFor(fine.clarity),  // 'alta' | 'média' | 'baixa'
-    firstBeat: fine.phase / fps,              // segundos (usado na etapa 3)
+    firstBeat: kickAlignedFirstBeat(buffer, 60 / fine.bpm, fine.phase / fps), // segundos
   };
 }
 

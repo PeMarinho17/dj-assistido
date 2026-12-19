@@ -177,14 +177,14 @@ function binNotes(rate) {
   return bins;
 }
 
-function hann(n) {
+export function hann(n) {
   const w = new Float64Array(n);
   for (let i = 0; i < n; i++) w[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1));
   return w;
 }
 
 // FFT radix-2 no próprio array (n tem que ser potência de 2).
-function fft(re, im) {
+export function fft(re, im) {
   const n = re.length;
   for (let i = 1, j = 0; i < n; i++) {
     let bit = n >> 1;

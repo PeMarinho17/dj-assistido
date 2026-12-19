@@ -8,7 +8,7 @@
 //            filtro…) vem antes. A nova entra no corte, direto no drop (ou na
 //            intro, quando a energia desce), na velocidade original dela.
 
-import { snapToPhrase } from './auto-dj-plan.js';
+import { entryDrop, snapToPhrase } from './auto-dj-plan.js';
 import { firstPhraseStart, nextPhraseStart } from './beatgrid.js';
 import { STYLES, rankStyles } from './transition-styles.js';
 import { syncRate } from './tempo-sync.js';
@@ -24,9 +24,10 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
 
   const rate = from.currentBpm && to.bpm ? syncRate(from.currentBpm, to.bpm) : 1;
   const period = from.grid.period;
-  const drop = to.grid && toSummary?.dropTime != null ? snapToPhrase(to.grid, toSummary.dropTime) : null;
+  const dropTime = entryDrop(toSummary);
+  const drop = to.grid && dropTime != null ? snapToPhrase(to.grid, dropTime) : null;
   const energyDelta = (toSummary?.energy ?? 5) - (fromSummary?.energy ?? 5);
-  const mixOut = fromSummary?.mixOutTime;
+  const mixOut = outroStart(from, fromSummary);
 
   const ranking = rankStyles({
     gap: Math.abs(rate - 1),
@@ -53,9 +54,10 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
     const musicLeft = (from.duration - outPoint) / period;
     const lengths = MIX_LENGTHS[choice.id].filter((L) => L !== 64 || Math.abs(energyDelta) <= 1);
     const lands = (L) => drop != null && drop - L * to.grid.period >= 0;
-    lengthBeats = lengths.find((L) => musicLeft >= L && lands(L))
-      ?? lengths.find((L) => musicLeft >= L)
-      ?? 16;
+    // Mistura longa só se a nova tem INTRO desse tamanho (antes do drop).
+    // Sem intro conhecida, 32–64 tempos juntas = duas vozes cantando por cima
+    // uma da outra. Aí a passagem é curta.
+    lengthBeats = lengths.find((L) => musicLeft >= L && lands(L)) ?? 16;
     dropLanding = lands(lengthBeats);
     toOffset = dropLanding ? drop - lengthBeats * to.grid.period : firstPhraseStart(to.grid, 16);
     toStartBeat = 0;
@@ -114,6 +116,17 @@ function planFade(from, to, summary, now, immediate) {
     toOffset: to.grid ? firstPhraseStart(to.grid, 16) : 0, toRate: 1, rate: 1,
     dropLanding: false, onPhrase: false, describe: STYLES.fade.describe(),
   };
+}
+
+// Onde começa o final da que sai. Final achado cedo demais (medley, parte
+// calma no meio da música) não vale: aí usa os últimos 32 tempos.
+const MIN_OUT_SHARE = 0.6;
+const OUTRO_BEATS = 32;
+function outroStart(from, summary) {
+  if (!summary) return null;
+  const mixOut = summary.mixOutTime;
+  if (mixOut != null && mixOut >= MIN_OUT_SHARE * from.duration) return mixOut;
+  return Math.max(0, from.duration - OUTRO_BEATS * from.grid.period);
 }
 
 // Ponto de saída em segundos da música que sai. "anchor" = quantos tempos de

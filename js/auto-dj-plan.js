@@ -8,6 +8,19 @@ import { beatIndexAt, beatTime } from './beatgrid.js';
 import { compatibility } from './compatibility.js';
 
 const PHRASE = 16;
+// Entrar direto no drop só faz sentido se ele está no começo da música.
+// Ex.: "Revoada do Tubarão 3" (11 min) tem o 1º drop detectado aos 8 min:
+// entrar ali pularia quase a música toda.
+const DROP_MAX_SHARE = 0.35;
+const DROP_MAX_SECONDS = 90;
+
+// O drop da música, se der para entrar nele; senão null.
+export function entryDrop(summary) {
+  const drop = summary?.dropTime;
+  if (drop == null) return null;
+  const duration = summary.duration ?? Infinity;
+  return drop <= DROP_MAX_SECONDS && drop <= DROP_MAX_SHARE * duration ? drop : null;
+}
 
 // Lista de candidatas (só as já analisadas), da que mais combina para a que menos.
 // Sem referência (nada tocando): começa pela de menor energia, para aquecer a pista.

@@ -18,6 +18,7 @@ import { AutoTransition, planTransition } from './auto-transition.js';
 import { formatDecimal } from './format.js';
 import { planEntry } from './phrase-timing.js';
 import { syncDeck } from './sync-deck.js';
+import { alignEntry, alignText } from './beat-align.js';
 import { areInSync, semitones } from './tempo-sync.js';
 import { Library } from './library.js';
 import { createLibraryView } from './library-view.js';
@@ -414,11 +415,15 @@ autoButton.addEventListener('click', () => {
   // 1) Sincroniza o BPM da música nova com a que está tocando.
   const syncInfo = syncDeck(plan.to, plan.from);
   // 2) Calcula quando entrar (próxima frase) e de onde (começo de frase dela).
-  const timing = planEntry(plan.from, plan.to, phraseBeats, ctx.currentTime);
+  let timing = planEntry(plan.from, plan.to, phraseBeats, ctx.currentTime);
+  // Mesmo tempo? "Ouve" as duas e acerta a entrada (bumbo com bumbo).
+  if (areInSync(plan.from.currentBpm, plan.to.currentBpm)) {
+    timing = alignEntry(plan.from, plan.to, timing, ctx.currentTime);
+  }
   const when = timing.onPhrase
     ? `Entra no começo da próxima frase (${phraseBeats} tempos), dura ${formatDecimal(timing.duration)} s.`
     : 'Sem beatgrid: entra agora, em 8 s.';
-  showMessage(`Transição ${plan.from.label} → ${plan.to.label}. ${when} ${syncInfo}`);
+  showMessage(`Transição ${plan.from.label} → ${plan.to.label}. ${when} ${syncInfo} ${alignText(timing.align)}`.trim());
   autoTransition.start(plan, timing);
 });
 
