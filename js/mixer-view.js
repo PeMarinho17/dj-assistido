@@ -3,6 +3,7 @@
 // Tocar no nome de um controle volta ele ao neutro.
 
 import { eqDbFromSlider, sliderFromEqDb } from './channel-strip.js';
+import { makeMultiTouch } from './touch-slider.js';
 
 const CONTROLS = [
   { key: 'high', label: 'Agudo' },
@@ -31,6 +32,7 @@ export function createChannelView(deck, root) {
     slider.step = '1';
     slider.value = String(neutralValue(key));
 
+    makeMultiTouch(slider);
     slider.addEventListener('input', () => applyControl(deck, key, Number(slider.value)));
     reset.addEventListener('click', () => {
       if (slider.disabled) return;

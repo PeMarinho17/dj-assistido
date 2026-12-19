@@ -7,6 +7,7 @@
 import { createAudioEngine } from './audio-engine.js';
 import { setupAudioUnlock } from './audio-unlock.js';
 import { Crossfader } from './crossfader.js';
+import { makeMultiTouch } from './touch-slider.js';
 import { Deck } from './deck.js';
 import { createDeckView } from './deck-view.js';
 import { createChannelView } from './mixer-view.js';
@@ -62,6 +63,7 @@ const channels = [
 
 // --- Crossfader manual ---
 const slider = $('#crossfader');
+makeMultiTouch(slider);
 slider.addEventListener('input', () => {
   crossfader.setPosition(slider.value / 1000);
 });

@@ -51,6 +51,7 @@ Abra http://localhost:8000
 | `js/channel-strip.js` | Canal do mixer: EQ de 3 bandas (grave, médio, agudo) e filtro |
 | `js/transition-fx.js` | Efeitos automáticos da transição: troca de graves e filtro |
 | `js/mixer-view.js` | Monta os controles de cada canal no mixer (tocar no nome = neutro) |
+| `js/touch-slider.js` | Deixa arrastar vários sliders ao mesmo tempo (um dedo em cada) |
 | `tests/` | Testes no Node com músicas sintéticas (house, trap, mandelão) |
 
 ## Tela bloqueada no iPad
