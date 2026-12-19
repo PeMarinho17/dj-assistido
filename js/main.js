@@ -40,6 +40,7 @@ import { SetRecorder } from './set-recorder.js';
 import { PlayHistory } from './play-history.js';
 import { createExtrasView } from './extras-view.js';
 import { STYLES } from './transition-styles.js';
+import { createNowPlayingView } from './now-playing-view.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -420,6 +421,23 @@ autoButton.addEventListener('click', () => {
   autoTransition.start(plan, timing);
 });
 
+// --- Tela Visual: só a capa e o nome, sem controles ---
+// Mostra o deck que o público está ouvindo (o mesmo do histórico).
+let lastVisualDeck = null;
+function visualNow() {
+  const loaded = [deckA, deckB].filter((d) => d.isLoaded && !d.isLoading);
+  const deck = referenceDeck() || (loaded.includes(lastVisualDeck) ? lastVisualDeck : loaded[0]) || null;
+  lastVisualDeck = deck;
+  const other = deck === deckA ? deckB : deckA;
+  // "A seguir": a próxima do Auto DJ, ou o outro deck se ainda não começou.
+  const candidate = autoDj.enabled ? autoDj.nextDeck : other;
+  const next = deck && candidate && candidate !== deck && candidate.isLoaded && !candidate.isLoading
+    && !candidate.isPlaying && candidate.position < 5 ? candidate : null;
+  return { deck, next };
+}
+const nowPlaying = createNowPlayingView({ root: $('#visual'), getNow: visualNow, keyText: deckKeyText });
+for (const button of document.querySelectorAll('.open-visual')) button.addEventListener('click', nowPlaying.open);
+
 // --- Atualiza a tela a cada quadro ---
 let wasRunning = false;
 
@@ -445,6 +463,7 @@ function renderLoop() {
     if (Math.abs(trim - deck.trimDb) > 0.01) deck.setTrimDb(trim);
   }
   autoDjView.update();
+  nowPlaying.render();
   const autoLabel = autoDj.enabled ? 'Auto DJ ligado' : 'Auto DJ';
   if (autoDjButton.textContent !== autoLabel) autoDjButton.textContent = autoLabel;
   autoDjButton.classList.toggle('is-on', autoDj.enabled);

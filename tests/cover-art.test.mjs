@@ -83,3 +83,10 @@ test('sem capa ou formato desconhecido: null', async () => {
   assert.equal(await extractCover(blob(ascii('RIFF....WAVEfmt '))), null);
   assert.equal(await extractCover(blob([])), null);
 });
+
+test('Visual: separa artista e nome pelo " - "', async () => {
+  const { splitArtist } = await import('../js/now-playing-view.js');
+  assert.deepEqual(splitArtist('MC Teste, DJ X - Mandelão (Slowed)'), { artist: 'MC Teste, DJ X', title: 'Mandelão (Slowed)' });
+  assert.deepEqual(splitArtist('Só o nome'), { artist: '', title: 'Só o nome' });
+  assert.deepEqual(splitArtist('A – B - C'), { artist: 'A', title: 'B - C' });
+});

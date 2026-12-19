@@ -29,6 +29,7 @@ I = {
  'phrase': f'<path {S} d="M4 6v12m5.3-9v6m5.4-9v12M20 9v6"/>',
  'search': f'<circle {S} cx="11" cy="11" r="6.5"/><path {S} d="m16 16 4.5 4.5"/>',
  'vinyl': f'<circle {S} cx="12" cy="12" r="9"/><circle {F} cx="12" cy="12" r="2.5"/><path {S} d="M12 6.5A5.5 5.5 0 0 0 6.5 12"/>',
+ 'visual': f'<rect {S} x="3" y="4.5" width="18" height="15" rx="3"/><circle {F} cx="9" cy="10" r="1.8"/><path {S} d="m4 18 5.5-5 3.5 3 3-2.5 4.5 4"/>',
  'warning': f'<path {S} d="M12 4 2.8 19.5h18.4zM12 10v4.5"/><circle {F} cx="12" cy="17" r="1.2"/>',
 }
 out = ['/* Ícones (gerados): use data-icon="nome" num .btn. A cor vem do texto (currentColor). */']

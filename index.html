@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0b0a0e">
   <title>DJ Assistido</title>
-  <meta name="claude:search" content="App de DJ no navegador com Modo Fácil (o Auto DJ discoteca sozinho, botões grandes e dicas que mudam conforme o momento) e Modo Pro (dois decks completos, com dicas ao tocar em cada controle), trocando de modo sem parar o som; dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM, sync e entrada no começo da frase (beatgrid), troca de graves e filtro automáticos, mixer com EQ de 3 bandas e sliders multitoque (vários dedos ao mesmo tempo), pads de performance em cada deck (8 hot cues com cues automáticos de início, entrada, drop e saída; loops de ¼ a 32 tempos com slip; beat jump; quantize), pitch fino de ±8/16/50% com nudge e keylock (muda a velocidade sem mudar o tom), jog arrastando a waveform, waveform colorida por frequência (grave vermelho, médio verde, agudo azul) e partes da música marcadas (intro, drop, break, outro), página de efeitos sincronizados com a batida (eco, reverb, flanger, trans) por deck, botão SOS de emergência que põe a música num loop, medidores de volume (VU) do master e dos canais, limitador no master e auto-ganho que deixa as músicas no mesmo volume, pré-escuta no fone com botão CUE por canal (som dividido: esquerda = festa, direita = fone, ou placa de som de 4 saídas), mistura cue/master e volume do fone, biblioteca que analisa várias músicas (BPM, tom Camelot, energia, drop) e ordena pelas que combinam com a que está tocando, Auto DJ que toca a lista sozinho e escolhe entre 8 técnicas de transição (mistura longa com EQ, troca de grave, filtro cruzado, eco, loop roll, freio de vinil, reverb, corte no 1) conforme BPM, tom e energia, explicando o porquê, com botões Pular, Segurar e escolher a próxima, waveform rolando estilo CDJ e visão geral da faixa. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Grava o set em arquivo, guarda o histórico (tracklist) do que tocou e pode ser instalado na Tela de Início. Visual escuro de controladora de DJ em paisagem, com pratos azul (A) e coral (B), capa (arte) de cada música nos decks, na biblioteca e no Auto DJ, ícones desenhados, botões grandes para toque no iPad e tela inicial ilustrada.">
+  <meta name="claude:search" content="App de DJ no navegador com Modo Fácil (o Auto DJ discoteca sozinho, botões grandes e dicas que mudam conforme o momento) e Modo Pro (dois decks completos, com dicas ao tocar em cada controle), trocando de modo sem parar o som; dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM, sync e entrada no começo da frase (beatgrid), troca de graves e filtro automáticos, mixer com EQ de 3 bandas e sliders multitoque (vários dedos ao mesmo tempo), pads de performance em cada deck (8 hot cues com cues automáticos de início, entrada, drop e saída; loops de ¼ a 32 tempos com slip; beat jump; quantize), pitch fino de ±8/16/50% com nudge e keylock (muda a velocidade sem mudar o tom), jog arrastando a waveform, waveform colorida por frequência (grave vermelho, médio verde, agudo azul) e partes da música marcadas (intro, drop, break, outro), página de efeitos sincronizados com a batida (eco, reverb, flanger, trans) por deck, botão SOS de emergência que põe a música num loop, medidores de volume (VU) do master e dos canais, limitador no master e auto-ganho que deixa as músicas no mesmo volume, pré-escuta no fone com botão CUE por canal (som dividido: esquerda = festa, direita = fone, ou placa de som de 4 saídas), mistura cue/master e volume do fone, biblioteca que analisa várias músicas (BPM, tom Camelot, energia, drop) e ordena pelas que combinam com a que está tocando, Auto DJ que toca a lista sozinho e escolhe entre 8 técnicas de transição (mistura longa com EQ, troca de grave, filtro cruzado, eco, loop roll, freio de vinil, reverb, corte no 1) conforme BPM, tom e energia, explicando o porquê, com botões Pular, Segurar e escolher a próxima, waveform rolando estilo CDJ e visão geral da faixa. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Tem uma tela Visual só para olhar enquanto toca (capa grande pulsando na batida, cores da capa no fundo, nome e artista, sem controles). Grava o set em arquivo, guarda o histórico (tracklist) do que tocou e pode ser instalado na Tela de Início. Visual escuro de controladora de DJ em paisagem, com pratos azul (A) e coral (B), capa (arte) de cada música nos decks, na biblioteca e no Auto DJ, ícones desenhados, botões grandes para toque no iPad e tela inicial ilustrada.">
   <!-- PWA: ícone e "app" na Tela de Início (ver manifest.json e sw.js) -->
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -80,7 +80,7 @@
       </button>
     </div>
     <p class="overlay-hint">Dá para trocar de modo depois, sem parar o som. O navegador só libera o som depois de um toque.</p>
-    <p class="app-version">Versão 19/12 · 3</p>
+    <p class="app-version">Versão 19/12 · 4</p>
   </div>
 
   <p class="rotate-hint">Gire o aparelho para a horizontal</p>
@@ -190,6 +190,7 @@
       <div class="mixer-nav">
         <button id="open-autodj" class="btn btn-autodj" type="button" data-icon="infinity">Auto DJ</button>
         <button id="open-library" class="btn btn-library" type="button" data-icon="music">Biblioteca</button>
+        <button class="btn open-visual" type="button" data-icon="visual" aria-label="Tela Visual: só a capa e o nome, sem controles">Visual</button>
         <button id="to-easy" class="btn btn-to-easy" type="button" data-icon="sparkle">Fácil</button>
       </div>
       <p id="tip" class="tip" data-icon="bulb" hidden></p>
@@ -248,6 +249,7 @@
       <span class="autodj-state"></span>
       <button class="btn btn-rec" type="button" data-icon="rec" aria-label="Gravar o set">REC</button>
       <button class="btn open-history btn-icon" type="button" data-icon="history" aria-label="Histórico do que tocou"></button>
+      <button class="btn open-visual" type="button" data-icon="visual" aria-label="Tela Visual: só a capa e o nome, sem controles">Visual</button>
       <button class="btn autodj-sos" type="button" data-icon="sos" aria-label="Emergência: loop na música que está tocando">SOS</button>
       <button class="btn autodj-to-pro" type="button" data-icon="sliders">Modo Pro</button>
       <button class="btn autodj-close" type="button" data-icon="sliders">Ver decks</button>
@@ -292,6 +294,27 @@
       <button class="btn btn-autodj-skip" type="button" data-icon="skip">Pular</button>
       <button class="btn btn-autodj-hold" type="button" data-icon="hold">Segurar</button>
     </div>
+  </section>
+
+  <!-- Tela Visual: só para olhar enquanto toca (ver now-playing-view.js). Tocar volta. -->
+  <section id="visual" class="visual" hidden aria-label="Tela Visual">
+    <div class="visual-bg"></div>
+    <div class="visual-body">
+      <div class="visual-art"><span class="visual-cover is-blank" data-icon="music"></span></div>
+      <div class="visual-info">
+        <p class="visual-label"><span class="visual-live"></span>Tocando agora</p>
+        <h2 class="visual-title">—</h2>
+        <p class="visual-artist"></p>
+        <div class="visual-progress"><span class="visual-progress-bar"></span></div>
+        <p class="visual-times"><span class="visual-pos"></span><span class="visual-left"></span></p>
+        <p class="visual-tags"></p>
+        <div class="visual-next" hidden>
+          <span class="visual-next-cover is-blank" data-icon="music"></span>
+          <div class="visual-next-text"><p class="visual-next-label">A seguir</p><p class="visual-next-name"></p></div>
+        </div>
+      </div>
+    </div>
+    <p class="visual-hint">Toque na tela para voltar</p>
   </section>
 
   <!-- Biblioteca: painel por cima de tudo (o som continua). Montado pelo library-view.js -->
