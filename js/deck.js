@@ -192,6 +192,7 @@ export class Deck {
       this.loudnessDb = measureLoudnessDb(this.waveform); // para o auto-ganho
       this.buffer = buffer;
       this.name = trackNameFromFile(file.name);
+      this.file = file; // para a capa (cover-art.js)
       this.offset = 0;
       this.rate = 1;
       this.tempo = null;

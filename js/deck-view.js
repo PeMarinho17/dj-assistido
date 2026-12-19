@@ -5,6 +5,7 @@
 import { beatsUntilPhrase } from './beatgrid.js';
 import { formatDecimal, formatSigned, formatTime } from './format.js';
 import { createWaveformView } from './waveform-view.js';
+import { peekCover } from './cover-art.js';
 import { SECTION_COLORS, SECTION_NAMES, sectionAt } from './track-sections.js';
 
 export function createDeckView(deck, root, showMessage, actions) {
@@ -33,6 +34,8 @@ export function createDeckView(deck, root, showMessage, actions) {
   const phraseText = root.querySelector('.deck-phrase');
   const keyText = root.querySelector('.deck-key');
   const sectionTag = root.querySelector('.deck-section');
+  const coverImg = root.querySelector('.deck-cover');
+  let shownCover = null;
 
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files[0];
@@ -64,6 +67,17 @@ export function createDeckView(deck, root, showMessage, actions) {
 
   // Chamado a cada quadro pelo main.js: a tela sempre reflete o estado do deck,
   // mesmo quando quem mudou foi a transição automática.
+  // Capa no cabeçalho + um brilho bem suave com as cores dela no fundo do deck.
+  function renderCover() {
+    const cover = deck.isLoaded && !deck.isLoading ? peekCover(deck.file) ?? null : null;
+    if (cover === shownCover) return;
+    shownCover = cover;
+    coverImg.hidden = !cover;
+    if (cover) coverImg.src = cover.thumb;
+    root.style.setProperty('--cover-glow', cover?.glow ? `url("${cover.glow}")` : 'none');
+    root.classList.toggle('has-cover', Boolean(cover));
+  }
+
   function render() {
     if (deck.isAnalyzing) title.textContent = 'Analisando BPM…';
     else if (deck.isLoading) title.textContent = 'Carregando…';
@@ -71,6 +85,7 @@ export function createDeckView(deck, root, showMessage, actions) {
 
     time.textContent = `${formatTime(deck.position)} / ${formatTime(deck.duration)}`;
     waveform.render();
+    renderCover();
     renderTempo();
     setText(keyText, actions.keyText());
     renderSection();

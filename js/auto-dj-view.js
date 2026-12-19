@@ -4,6 +4,7 @@
 //
 // "helpers" vem do main.js: keyText(deck), entryOf(deck)
 
+import { coverImage, peekCover } from './cover-art.js';
 import { formatDecimal, formatSigned, formatTime } from './format.js';
 import { STYLE_IDS, STYLES } from './transition-styles.js';
 
@@ -14,6 +15,8 @@ export function createAutoDjView(autoDj, root, helpers) {
   const stateTag = $('.autodj-state');
   const title = $('.autodj-title');
   const meta = $('.autodj-meta');
+  let nowCover = $('.autodj-cover');
+  let nowCoverShown = null;
   const bar = $('.autodj-progress-bar');
   const mark = $('.autodj-mark');
   const time = $('.autodj-time');
@@ -100,6 +103,12 @@ export function createAutoDjView(autoDj, root, helpers) {
 
   function renderNow() {
     const deck = autoDj.current && autoDj.current.isLoaded ? autoDj.current : null;
+    const cover = deck ? peekCover(deck.file) ?? null : null;
+    if (cover !== nowCoverShown) {
+      nowCoverShown = cover;
+      nowCover.replaceWith(coverImage(cover, 'autodj-cover'));
+      nowCover = $('.autodj-cover');
+    }
     if (!deck) {
       setText(title, '—');
       setText(meta, '');
@@ -155,7 +164,7 @@ export function createAutoDjView(autoDj, root, helpers) {
     const next = autoDj.nextDeck;
     const loadedId = next && next.isLoaded ? helpers.entryIdOf(next.label) : null;
     const chosenId = autoDj.pinnedId || loadedId;
-    const signature = list.map((o) => `${o.entry.id}:${o.match?.label}`).join('|') + `#${chosenId}`;
+    const signature = list.map((o) => `${o.entry.id}:${o.match?.label}:${o.entry.cover ? 1 : 0}`).join('|') + `#${chosenId}`;
     if (signature === lastOptions) return;
     lastOptions = signature;
 
@@ -176,7 +185,7 @@ export function createAutoDjView(autoDj, root, helpers) {
       const tag = document.createElement('span');
       tag.className = chosen ? 'track-match is-next' : `track-match ${match ? `is-${match.label}` : ''}`;
       tag.textContent = chosen ? 'a seguir' : (match?.label ?? '');
-      li.append(tag, name, info);
+      li.append(coverImage(entry.cover, 'autodj-option-cover'), name, info, tag);
       return li;
     }));
   }

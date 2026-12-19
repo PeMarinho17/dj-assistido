@@ -693,3 +693,42 @@ button, input { font-family: inherit; }
   .message { min-height: 0; }
 }
 .autodj-main > *, .autodj-side > * { flex-shrink: 0; }
+
+/* ---------- Capas das músicas (arte que vem no arquivo) ---------- */
+.deck { isolation: isolate; }
+/* Brilho com as cores da capa no topo do deck (imagem minúscula esticada = desfoque sem filtro). */
+.deck::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: var(--cover-glow, none) center / cover no-repeat;
+  opacity: 0; transition: opacity 0.5s;
+  -webkit-mask: linear-gradient(#000, transparent 75%); mask: linear-gradient(#000, transparent 75%);
+}
+.deck.has-cover::after { opacity: 0.3; }
+.deck-cover {
+  flex: none; width: 46px; height: 46px; border-radius: 12px; object-fit: cover;
+  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* Quadrado com ícone para música sem capa */
+.is-blank { display: grid; place-items: center; background: linear-gradient(180deg, #26252d, #1c1b22); color: var(--dim); }
+.is-blank[data-icon]::before {
+  content: ""; width: 44%; height: 44%; background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
+}
+
+/* Biblioteca */
+.track-info { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.track-cover { flex: none; width: 50px; height: 50px; border-radius: 10px; object-fit: cover; }
+
+/* Auto DJ: capa grande do que está tocando, pequena nas próximas */
+.autodj-now { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.autodj-now-text { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.autodj-cover {
+  flex: none; width: 116px; height: 116px; border-radius: 18px; object-fit: cover;
+  box-shadow: 0 18px 36px -14px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.autodj-option { grid-template-columns: 52px minmax(0, 1fr) auto; }
+.autodj-option-cover { grid-column: 1; grid-row: 1 / 3; width: 52px; height: 52px; border-radius: 10px; object-fit: cover; }
+.autodj-option-name { grid-column: 2; grid-row: 1; }
+.autodj-option-info { grid-column: 2; grid-row: 2; }
+.autodj-option .track-match { grid-column: 3; grid-row: 1 / 3; }

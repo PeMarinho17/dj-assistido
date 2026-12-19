@@ -10,6 +10,7 @@
 //   deckSignature()       → muda quando trocam as músicas dos decks (para redesenhar)
 
 import { compatibility } from './compatibility.js';
+import { coverImage } from './cover-art.js';
 import { formatDecimal, formatTime } from './format.js';
 
 const SORTS = {
@@ -154,8 +155,11 @@ export function createLibraryView(library, root, actions) {
 }
 
 function nameCell(entry) {
+  const info = document.createElement('div');
+  info.className = 'track-info';
   const div = document.createElement('div');
   div.className = 'track-name';
+  info.append(coverImage(entry.cover, 'track-cover'), div);
   const title = document.createElement('span');
   title.className = 'track-title';
   title.textContent = entry.name;
@@ -171,7 +175,7 @@ function nameCell(entry) {
     details.textContent = statusText(entry);
   }
   div.append(title, details);
-  return div;
+  return info;
 }
 
 function keyCell(summary) {

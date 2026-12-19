@@ -6,6 +6,7 @@
 //   summary: resultado do track-analyzer (BPM, tom, energia, drop…)
 
 import { fileKey, loadAnalysis, saveAnalysis } from './analysis-cache.js';
+import { coverFor } from './cover-art.js';
 import { trackNameFromFile } from './format.js';
 import { ANALYSIS_VERSION, analyzeFile } from './track-analyzer.js';
 
@@ -34,6 +35,8 @@ export class Library {
       if (!entry) {
         entry = { id, file, name: trackNameFromFile(file.name), status: 'waiting', summary: null };
         this.entries.push(entry);
+        // Capa: lida à parte (é rápida) e a tela atualiza quando chega.
+        coverFor(file).then((cover) => { entry.cover = cover; if (cover) this.onChange(); });
       }
       added.push(entry);
     }
