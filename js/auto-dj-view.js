@@ -34,7 +34,8 @@ export function createAutoDjView(autoDj, root, helpers) {
     button.type = 'button';
     button.className = 'btn btn-chip';
     button.dataset.style = id;
-    button.textContent = id === 'auto' ? '✨ Automático' : STYLES[id].label;
+    button.textContent = id === 'auto' ? 'Automático' : STYLES[id].label;
+    if (id === 'auto') button.dataset.icon = 'sparkle';
     styleBar.append(button);
   }
   styleBar.addEventListener('click', (e) => {
@@ -63,15 +64,17 @@ export function createAutoDjView(autoDj, root, helpers) {
 
     setText(stateTag, autoDj.enabled ? (autoDj.held ? 'Segurando' : 'Ligado') : 'Desligado');
     stateTag.className = `autodj-state ${autoDj.enabled ? 'is-on' : ''} ${autoDj.held ? 'is-held' : ''}`;
-    setText(toggleButton, autoDj.enabled ? '■ Parar Auto DJ' : '▶ Iniciar Auto DJ');
+    setText(toggleButton, autoDj.enabled ? 'Parar Auto DJ' : 'Iniciar Auto DJ');
+    toggleButton.dataset.icon = autoDj.enabled ? 'stop' : 'play';
     toggleButton.classList.toggle('is-on', autoDj.enabled);
     skipButton.disabled = !autoDj.enabled || mixing;
     holdButton.disabled = !autoDj.enabled || mixing;
-    setText(holdButton, autoDj.held ? '👐 Soltar' : '✋ Segurar');
+    setText(holdButton, autoDj.held ? 'Soltar' : 'Segurar');
+    holdButton.dataset.icon = autoDj.held ? 'release' : 'hold';
     holdButton.classList.toggle('is-held', autoDj.held);
     empty.hidden = autoDj.readyCount() >= 2 || autoDj.enabled;
     addMore.hidden = !empty.hidden;
-    setText(tip, `💡 ${nextStepTip(t, mixing)}`);
+    setText(tip, nextStepTip(t, mixing));
 
     for (const button of styleBar.children) {
       button.classList.toggle('is-active', button.dataset.style === autoDj.styleChoice);
@@ -86,13 +89,13 @@ export function createAutoDjView(autoDj, root, helpers) {
     const pending = autoDj.env.library.pendingCount;
     if (!autoDj.enabled && autoDj.readyCount() < 2) {
       if (pending) return `Analisando ${pending} música(s): BPM, tom e energia. Leva alguns segundos cada.`;
-      return '1º passo: toque em "＋ Adicionar músicas" e escolha várias de uma vez.';
+      return '1º passo: toque em "Adicionar músicas" e escolha várias de uma vez.';
     }
-    if (!autoDj.enabled) return 'Tudo pronto! Toque em "▶ Iniciar Auto DJ": ele escolhe a ordem e faz as transições sozinho.';
-    if (autoDj.held) return 'Segurando esta música. Quando quiser a próxima, toque em "👐 Soltar".';
+    if (!autoDj.enabled) return 'Tudo pronto! Toque em "Iniciar Auto DJ": ele escolhe a ordem e faz as transições sozinho.';
+    if (autoDj.held) return 'Segurando esta música. Quando quiser a próxima, toque em "Soltar".';
     if (mixing) return 'Transição acontecendo agora: escute como uma música entra na outra. Não precisa fazer nada.';
     if (t.isWaiting) return 'A próxima já está agendada. Escute o risco amarelo chegando na barra.';
-    return 'Curtiu? "✋ Segurar" deixa tocar até o fim. Quer trocar já? "⏭ Pular". Ou toque numa música da lista para ela ser a próxima.';
+    return 'Curtiu? "Segurar" deixa tocar até o fim. Quer trocar já? "Pular". Ou toque numa música da lista para ela ser a próxima.';
   }
 
   function renderNow() {
@@ -144,7 +147,7 @@ export function createAutoDjView(autoDj, root, helpers) {
   function doubts() {
     const decks = [autoDj.current, autoDj.nextDeck].filter(Boolean);
     const unsure = decks.some((d) => d.tempo?.confidenceLabel === 'baixa' || (d.grid && d.grid.phraseConfidence < 0.3));
-    return unsure ? ' ⚠ BPM ou frase com pouca certeza: confira de ouvido.' : '';
+    return unsure ? ' Atenção: BPM ou frase com pouca certeza: confira de ouvido.' : '';
   }
 
   function renderOptions() {

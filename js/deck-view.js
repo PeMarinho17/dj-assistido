@@ -78,7 +78,8 @@ export function createDeckView(deck, root, showMessage, actions) {
     const ready = deck.isLoaded && !deck.isLoading;
     playButton.disabled = !ready;
     stopButton.disabled = !ready;
-    playButton.textContent = deck.isPlaying ? '❚❚ Pause' : '▶ Play';
+    setText(playButton, deck.isPlaying ? 'Pause' : 'Play');
+    playButton.dataset.icon = deck.isPlaying ? 'pause' : 'play';
     playButton.classList.toggle('is-playing', deck.isPlaying);
     for (const button of [syncButton, halfButton, doubleButton]) button.disabled = !ready || !deck.bpm;
     resetRateButton.disabled = !ready || deck.rate === 1;

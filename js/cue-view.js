@@ -3,9 +3,9 @@
 import { makeMultiTouch } from './touch-slider.js';
 
 const MODE_TEXT = {
-  normal: '🎧 Fone: desligado',
-  split: '🎧 Fone: dividido',
-  quad: '🎧 Fone: 4 saídas',
+  normal: 'Fone: desligado',
+  split: 'Fone: dividido',
+  quad: 'Fone: 4 saídas',
 };
 
 const MODE_HELP = {
@@ -21,13 +21,14 @@ export function createCueView(cueBus, decks, root, showMessage) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'btn btn-cue';
-    button.textContent = '🎧 CUE';
+    button.textContent = 'CUE';
+    button.dataset.icon = 'headphones';
     button.setAttribute('aria-label', `Pré-escuta do deck ${deck.label}`);
     button.setAttribute('aria-pressed', 'false');
     button.addEventListener('click', () => {
       const on = cueBus.toggleCue(deck);
       if (on && cueBus.mode === 'normal') {
-        showMessage('CUE ligado, mas o fone está desligado: toque em "🎧 Fone" para dividir o som.');
+        showMessage('CUE ligado, mas o fone está desligado: toque em "Fone" para dividir o som.');
       }
       render();
     });

@@ -20,7 +20,7 @@ export const TIPS = [
   ['.btn-load', 'Carregar: escolhe uma música do aparelho para este deck.'],
   ['.btn-play', 'Play/Pause do deck.'],
   ['.btn-stop', 'Stop: para e volta para o começo da música.'],
-  ['.btn-cue', 'CUE: manda este deck para o seu fone (ligue o 🎧 Fone dividido). Dá para ouvir antes do público.'],
+  ['.btn-cue', 'CUE: manda este deck para o seu fone (ligue o Fone dividido). Dá para ouvir antes do público.'],
   ['.channel-meter', 'Medidor do canal: verde ok, amarelo alto, vermelho no limite.'],
   ['.knob', 'EQ e filtro: Grave, Médio e Agudo tiram (esquerda) ou reforçam (direita). Filtro: esquerda abafa, direita afina. Toque no nome para voltar ao meio.'],
   ['#crossfader', 'Crossfader: esquerda = só A, direita = só B, meio = os dois.'],
@@ -49,7 +49,7 @@ export function setupTips(root, tipElement, isOn) {
   root.addEventListener('pointerup', (event) => {
     if (!isOn()) return;
     const tip = tipFor(event.target);
-    if (tip) tipElement.textContent = `💡 ${tip}`;
+    if (tip) tipElement.textContent = tip;
   }, { capture: true, passive: true });
 }
 

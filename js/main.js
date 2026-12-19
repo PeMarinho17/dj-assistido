@@ -203,14 +203,14 @@ const tipsButton = $('#tips-toggle');
 setupTips($('.app'), tipLine, () => modes.tips);
 tipsButton.addEventListener('click', () => {
   modes.setTips(!modes.tips);
-  tipLine.textContent = modes.tips ? '💡 Dicas ligadas: toque em qualquer controle para saber o que ele faz.' : '';
+  tipLine.textContent = modes.tips ? 'Dicas ligadas: toque em qualquer controle para saber o que ele faz.' : '';
   renderTipsButton();
 });
 function renderTipsButton() {
   tipsButton.classList.toggle('is-on', modes.tips);
   tipLine.hidden = !modes.tips || !tipLine.textContent;
 }
-if (modes.tips) tipLine.textContent = '💡 Dicas ligadas: toque em qualquer controle para saber o que ele faz.';
+if (modes.tips) tipLine.textContent = 'Dicas ligadas: toque em qualquer controle para saber o que ele faz.';
 renderTipsButton();
 
 // --- Desbloqueio do áudio (iOS) ---
@@ -348,7 +348,7 @@ function panic() {
   }
   deck.setLoop(loopRange(deck.grid, deck.position, 8));
   if (modes.mode === 'easy') {
-    showMessage('SOS: a música ficou num loop de 8 tempos e o Auto DJ parou. Quando quiser, toque em "▶ Iniciar Auto DJ": o loop sai e ele continua.');
+    showMessage('SOS: a música ficou num loop de 8 tempos e o Auto DJ parou. Quando quiser, toque em "Iniciar Auto DJ": o loop sai e ele continua.');
   } else {
     showMessage(`SOS: deck ${deck.label} em loop de 8 tempos. Resolva com calma; para sair, aba LOOP do deck ${deck.label}, toque no 8.`);
   }

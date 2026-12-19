@@ -142,7 +142,8 @@ export function createLibraryView(library, root, actions) {
     button.dataset.load = label;
     const allowed = actions.canLoad(label);
     button.disabled = !allowed;
-    button.textContent = allowed ? label : '▶';
+    button.textContent = allowed ? label : '';
+    if (allowed) delete button.dataset.icon; else button.dataset.icon = 'play';
     button.setAttribute('aria-label', allowed ? `Carregar no deck ${label}` : `Deck ${label} tocando`);
     // Destaca o deck "livre" quando o outro está tocando: é ali que entra a próxima.
     button.classList.toggle('is-next', Boolean(ref) && ref.deck !== label && allowed);

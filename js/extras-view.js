@@ -31,7 +31,7 @@ export function createExtrasView({ recorder, history, historyRoot, showMessage }
         saving = true; // ignora toques enquanto o arquivo é montado
         const result = await recorder.stop();
         saving = false;
-        showMessage(`Set gravado (${formatTime(result.seconds)}). Toque em "💾 Salvar set" para guardar o arquivo.`);
+        showMessage(`Set gravado (${formatTime(result.seconds)}). Toque em "Salvar set" para guardar o arquivo.`);
         return;
       }
       if (recorder.result) {
@@ -39,7 +39,7 @@ export function createExtrasView({ recorder, history, historyRoot, showMessage }
         return;
       }
       recorder.start();
-      showMessage('⏺ Gravando o set (o que a festa ouve). Toque de novo para parar.');
+      showMessage('Gravando o set (o que a festa ouve). Toque de novo para parar.');
     });
   }
 
@@ -86,10 +86,12 @@ export function createExtrasView({ recorder, history, historyRoot, showMessage }
 
   function render() {
     for (const button of recButtons) {
-      let text = '⏺ REC';
-      if (recorder.isRecording) text = `⏹ ${formatTime(recorder.elapsed)}`;
-      else if (recorder.result) text = '💾 Salvar set';
+      let text = 'REC';
+      let icon = 'rec';
+      if (recorder.isRecording) { text = formatTime(recorder.elapsed); icon = 'stop'; }
+      else if (recorder.result) { text = button.classList.contains('btn-rec-small') ? 'Salvar' : 'Salvar set'; icon = 'download'; }
       if (button.textContent !== text) button.textContent = text;
+      button.dataset.icon = icon;
       button.classList.toggle('is-recording', recorder.isRecording);
       button.classList.toggle('is-pending', !recorder.isRecording && Boolean(recorder.result));
     }

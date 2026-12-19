@@ -54,6 +54,10 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ⚠️ Keylock próprio (AudioWorklet leve, sem biblioteca) — experimental; se tremer demais, trocar por WSOLA
 - ✅ Histórico do que tocou + tracklist em .txt
 
+## Etapa 12 — Visual ✅
+- ✅ Tema novo (controladora à noite), ícones desenhados, tela inicial ilustrada
+- ✅ Mixer reorganizado (transição em destaque; fone/frase e navegação embaixo) e versão compacta para telas baixas
+
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido
 - ❌ Controladora MIDI: o Safari do iPad não tem Web MIDI

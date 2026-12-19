@@ -74,6 +74,8 @@ Abra http://localhost:8000
 | `js/meters.js` | Limitador do master (segura em −1 dB) e medidores de volume (VU) |
 | `js/loudness.js` | Auto-ganho: mede o volume do "corpo" da música e iguala todas |
 | `js/modes.js` | Modo Fácil × Modo Pro (troca só a tela; o som continua) e a escolha salva no aparelho |
+| `css/icons.css` | Ícones desenhados (SVG). Num botão, basta `data-icon="play"`; a cor vem do texto |
+| `tools/make-icons.py` | Gera o `css/icons.css` (para mudar ou criar um ícone, edite e rode `python3 tools/make-icons.py css/icons.css`) |
 | `js/tips.js` | Dicas 💡: tocar num controle mostra o que ele faz |
 | `js/keylock-worklet.js` | Keylock (🔒 TOM): muda a velocidade sem mudar o tom (roda num AudioWorklet) |
 | `js/set-recorder.js` | Grava o som do master (⏺ REC) e salva o arquivo |
@@ -184,3 +186,11 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
   É experimental: em mudanças grandes o som pode "tremer" um pouco. Vem desligado.
 - **Tela de Início**: o app tem ícone e manifest. Funciona de verdade (tela cheia + offline) só quando
   o app tem endereço próprio (ex.: GitHub Pages); no link do claude.ai vira só um atalho.
+
+## Visual
+
+- Tema "controladora à noite": fundo grafite, deck A **azul**, deck B **coral**, faders com tampa clara.
+- Cores com significado no app todo: **verde** = tocar/adicionar, **azul→coral** = transição,
+  **vermelho** = parar/emergência/gravando, **amarelo** = atenção/dicas.
+- Fontes: Archivo (números e títulos) e Inter (texto), do Google Fonts; sem internet, usa a fonte do sistema.
+- Ícones desenhados no lugar de emojis (ficam iguais no iPad e no PC).
