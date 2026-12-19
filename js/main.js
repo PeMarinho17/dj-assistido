@@ -34,6 +34,8 @@ import { LevelMeter, createLimiter, createMeterBar, limiterReduction } from './m
 import { autoTrimDb } from './loudness.js';
 import { loopRange } from './deck-tools.js';
 import { beatIndexAt, beatTime } from './beatgrid.js';
+import { createModes } from './modes.js';
+import { setupTips } from './tips.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -44,7 +46,12 @@ const deckB = new Deck(ctx, crossfader.inputB, 'B');
 const autoTransition = new AutoTransition(ctx, crossfader);
 
 const messageEl = $('#message');
-const showMessage = (text) => { messageEl.textContent = text; };
+const autoDjMessageEl = $('.autodj-message');
+// A mesma mensagem aparece no mixer (Pro) e na tela do Auto DJ (Fácil).
+const showMessage = (text) => {
+  messageEl.textContent = text;
+  autoDjMessageEl.textContent = text;
+};
 
 // Tamanho da frase usado na transição e nas linhas amarelas (16 ou 32 tempos).
 let phraseBeats = 16;
@@ -168,26 +175,64 @@ const autoDjView = createAutoDjView(autoDj, $('#autodj'), {
   keyText: deckKeyText,
   entryOf,
   entryIdOf: (label) => deckEntryIds[label],
+  panic: () => panic(),
+  setMode: (mode) => modes.setMode(mode),
 });
 const autoDjButton = $('#open-autodj');
 autoDjButton.addEventListener('click', () => autoDjView.open());
-const autoDjInput = $('.autodj-add-input');
-autoDjInput.addEventListener('change', () => {
-  library.addFiles([...autoDjInput.files]);
-  autoDjInput.value = '';
+for (const input of document.querySelectorAll('.autodj-add-input')) {
+  input.addEventListener('change', () => {
+    library.addFiles([...input.files]);
+    input.value = '';
+  });
+}
+
+// --- Modo Fácil / Modo Pro (etapa 10) ---
+const modes = createModes({ autoDjRoot: $('#autodj'), autoDjView });
+if (modes.mode) modes.setMode(modes.mode);
+$('#to-easy').addEventListener('click', () => modes.setMode('easy'));
+
+// Dicas (💡): tocar num controle mostra o que ele faz.
+const tipLine = $('#tip');
+const tipsButton = $('#tips-toggle');
+setupTips($('.app'), tipLine, () => modes.tips);
+tipsButton.addEventListener('click', () => {
+  modes.setTips(!modes.tips);
+  tipLine.textContent = modes.tips ? '💡 Dicas ligadas: toque em qualquer controle para saber o que ele faz.' : '';
+  renderTipsButton();
 });
+function renderTipsButton() {
+  tipsButton.classList.toggle('is-on', modes.tips);
+  tipLine.hidden = !modes.tips || !tipLine.textContent;
+}
+if (modes.tips) tipLine.textContent = '💡 Dicas ligadas: toque em qualquer controle para saber o que ele faz.';
+renderTipsButton();
 
 // --- Desbloqueio do áudio (iOS) ---
 const overlay = $('#start-overlay');
 const audioStatus = $('#audio-status');
+let audioRunning = false;
+// A tela inicial some quando o som está liberado E o modo já foi escolhido.
+function renderOverlay() {
+  overlay.classList.toggle('is-hidden', audioRunning && Boolean(modes.mode));
+  for (const button of overlay.querySelectorAll('[data-mode]')) {
+    button.classList.toggle('is-current', button.dataset.mode === modes.mode);
+  }
+}
 const unlockAudio = setupAudioUnlock(ctx, (state) => {
-  const running = state === 'running';
-  audioStatus.textContent = running ? 'Som: ativo' : 'Som: pausado — toque na tela';
-  audioStatus.classList.toggle('is-running', running);
+  audioRunning = state === 'running';
+  audioStatus.textContent = audioRunning ? 'Som: ativo' : 'Som: pausado — toque na tela';
+  audioStatus.classList.toggle('is-running', audioRunning);
   // Se o sistema pausar o áudio (ex.: tela bloqueada), a tela de toque volta.
-  overlay.classList.toggle('is-hidden', running);
+  renderOverlay();
 });
-$('#start-button').addEventListener('click', unlockAudio);
+for (const button of overlay.querySelectorAll('[data-mode]')) {
+  button.addEventListener('click', () => {
+    unlockAudio();
+    modes.setMode(button.dataset.mode);
+    renderOverlay();
+  });
+}
 
 // --- Canais do mixer (EQ, filtro, volume) ---
 const channels = [
@@ -228,9 +273,10 @@ const limiter = createLimiter(ctx);
 master.disconnect();
 master.connect(limiter);
 const masterSplit = ctx.createChannelSplitter(2); // ligado depois do CueBus (ver abaixo)
+const masterMeters = [new LevelMeter(ctx, masterSplit, 0), new LevelMeter(ctx, masterSplit, 1)];
 const meterBars = [
-  createMeterBar(new LevelMeter(ctx, masterSplit, 0), $('#meter-left')),
-  createMeterBar(new LevelMeter(ctx, masterSplit, 1), $('#meter-right')),
+  createMeterBar(masterMeters[0], $('#meter-left')),
+  createMeterBar(masterMeters[1], $('#meter-right')),
   ...[deckA, deckB].map((deck) => createMeterBar(
     new LevelMeter(ctx, deck.preFader),
     $(`#channel-${deck.label.toLowerCase()} .channel-meter`),
@@ -270,7 +316,8 @@ for (const tab of mixerTabs) {
 // Deu ruim (a próxima música não carregou, a transição saiu errada…)?
 // Para tudo que é automático, desliga os efeitos e põe a música que o público
 // está ouvindo num loop de 8 tempos. A festa não para e você ganha tempo.
-$('#panic').addEventListener('click', () => {
+$('#panic').addEventListener('click', () => panic());
+function panic() {
   if (autoDj.enabled) autoDj.stop();
   if (performer.isRunning) performer.cancel();
   if (autoTransition.isRunning) autoTransition.cancel();
@@ -285,8 +332,12 @@ $('#panic').addEventListener('click', () => {
     return;
   }
   deck.setLoop(loopRange(deck.grid, deck.position, 8));
-  showMessage(`SOS: deck ${deck.label} em loop de 8 tempos. Resolva com calma; para sair, aba LOOP do deck ${deck.label}, toque no 8.`);
-});
+  if (modes.mode === 'easy') {
+    showMessage('SOS: a música ficou num loop de 8 tempos e o Auto DJ parou. Quando quiser, toque em "▶ Iniciar Auto DJ": o loop sai e ele continua.');
+  } else {
+    showMessage(`SOS: deck ${deck.label} em loop de 8 tempos. Resolva com calma; para sair, aba LOOP do deck ${deck.label}, toque no 8.`);
+  }
+}
 
 // --- Pré-escuta no fone (CUE) ---
 const cueBus = new CueBus(ctx, limiter, [deckA, deckB]);
@@ -347,7 +398,10 @@ function renderLoop() {
   for (const view of padViews) view.render();
   fxView.render();
   for (const render of meterBars) render();
-  limitLight.classList.toggle('is-on', limiterReduction(limiter) > 0.5);
+  // O Chrome às vezes informa uma redução "velha" com silêncio: só acende se
+  // o som estiver de fato alto (perto do teto) E o limitador agindo.
+  const loud = Math.max(...masterMeters.map((meter) => meter.shownDb)) > -3;
+  limitLight.classList.toggle('is-on', loud && limiterReduction(limiter) > 0.5);
   for (const deck of [deckA, deckB]) {
     const trim = settings.autoGain ? autoTrimDb(deck.loudnessDb) : 0;
     if (Math.abs(trim - deck.trimDb) > 0.01) deck.setTrimDb(trim);

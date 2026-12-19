@@ -1,0 +1,59 @@
+// Dicas na tela (Modo Pro): com o 💡 ligado, tocar num controle mostra uma
+// frase curta explicando o que ele faz. O controle funciona normalmente.
+// A lista vai do mais específico para o mais geral: vale a primeira que bate.
+
+export const TIPS = [
+  ['.btn-sync', 'SYNC: iguala o BPM deste deck ao do outro, para as batidas andarem juntas.'],
+  ['.btn-half, .btn-double', '÷2 / ×2: às vezes o app lê metade ou o dobro do BPM (70 em vez de 140). Corrija aqui.'],
+  ['.btn-reset-rate', '0%: volta a música para a velocidade original.'],
+  ['.btn-phrase-here', '1 AQUI: a batida mais perto da agulha vira o começo de uma frase (linhas amarelas). Use se as frases estiverem fora do lugar.'],
+  ['.wave-zoom', 'Waveform: arraste para empurrar a batida (tocando) ou achar um ponto (pausado). Vermelho = grave, verde = médio, azul = agudo.'],
+  ['.wave-overview', 'Música inteira: toque para pular. A faixa de baixo mostra INTRO, DROP, BREAK e OUTRO.'],
+  ['.pad-quantize', 'Q (quantize): cues e loops grudam na batida, e pular para um cue não tira a música do ritmo.'],
+  ['.pad-delete', '✕: toque aqui e depois num cue colorido para apagá-lo.'],
+  ['.pad-slip', 'SLIP: ao sair do loop, a música volta para onde estaria, como se tivesse continuado tocando por baixo.'],
+  ['.pad-tab', 'Pads: CUES salva pontos da música, LOOP repete um pedaço, PULO anda tempos para frente/trás.'],
+  ['.pad', 'Pad: em CUES, vazio salva o ponto e colorido pula para ele. Em LOOP, repete N tempos (de novo = sai). Em PULO, anda N tempos.'],
+  ['.btn-nudge', 'Nudge: segure para frear ou acelerar um pouquinho e alinhar a batida na mão.'],
+  ['.pitch-range', 'Faixa do pitch: ±8% é o padrão; ±16% e ±50% para BPMs bem diferentes.'],
+  ['.pitch-fader', 'Pitch: muda a velocidade (e o BPM). Arraste devagar para ajuste fino.'],
+  ['.btn-load', 'Carregar: escolhe uma música do aparelho para este deck.'],
+  ['.btn-play', 'Play/Pause do deck.'],
+  ['.btn-stop', 'Stop: para e volta para o começo da música.'],
+  ['.btn-cue', 'CUE: manda este deck para o seu fone (ligue o 🎧 Fone dividido). Dá para ouvir antes do público.'],
+  ['.channel-meter', 'Medidor do canal: verde ok, amarelo alto, vermelho no limite.'],
+  ['.knob', 'EQ e filtro: Grave, Médio e Agudo tiram (esquerda) ou reforçam (direita). Filtro: esquerda abafa, direita afina. Toque no nome para voltar ao meio.'],
+  ['#crossfader', 'Crossfader: esquerda = só A, direita = só B, meio = os dois.'],
+  ['#cue-mode', 'Fone: "dividido" põe a festa no lado esquerdo e a pré-escuta no direito (cabo divisor ou fone comum).'],
+  ['.cue-settings', 'Fone: mistura entre pré-escuta e festa, e o volume só do fone.'],
+  ['#phrase-length', 'Frase: tamanho dos blocos da música (16 ou 32 tempos). As transições entram no começo de uma frase.'],
+  ['#open-autodj', 'Auto DJ: o app escolhe a ordem e faz as transições sozinho.'],
+  ['#open-library', 'Biblioteca: suas músicas analisadas (BPM, tom, energia) e quais combinam com a que está tocando.'],
+  ['#to-easy', 'Modo Fácil: tela simples, o Auto DJ cuida de tudo. O som não para.'],
+  ['#auto-transition', 'Transição automática: mistura do deck que está tocando para o outro, no começo da próxima frase.'],
+  ['#panic', 'SOS: emergência. Para o automático, desliga os efeitos e põe a música num loop de 8 tempos.'],
+  ['.mixer-tab', 'Abas: MIXER (EQ e volume dos canais) e EFEITOS (eco, reverb, flanger, trans e auto-ganho).'],
+  ['.master-meter', 'Medidor do master. LIMIT acende quando o limitador está segurando o volume para não distorcer.'],
+  ['.fx-deck', 'Escolha em qual deck o efeito age.'],
+  ['.fx-on', 'ON: liga/desliga o efeito no deck escolhido. Eco e reverb somem aos poucos ao desligar.'],
+  ['.fx-division', 'Tamanho do efeito em tempos da música: ¼ é rápido, 4 é lento.'],
+  ['.fx-choice', 'ECO repete o som; REVERB é uma sala grande; FLANGER é o "avião"; TRANS picota no ritmo.'],
+  ['.fx-amount', 'Quantidade: quanto do efeito aparece.'],
+  ['.fx-autogain', 'Auto-ganho: deixa todas as músicas no mesmo volume.'],
+];
+
+// Liga as dicas: escuta toques no app (sem atrapalhar) e mostra a frase.
+export function setupTips(root, tipElement, isOn) {
+  root.addEventListener('pointerdown', (event) => {
+    if (!isOn()) return;
+    const tip = tipFor(event.target);
+    if (tip) tipElement.textContent = `💡 ${tip}`;
+  }, { capture: true, passive: true });
+}
+
+export function tipFor(element) {
+  for (const [selector, text] of TIPS) {
+    if (element.closest?.(selector)) return text;
+  }
+  return null;
+}

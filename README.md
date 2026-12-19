@@ -73,6 +73,8 @@ Abra http://localhost:8000
 | `js/fx-view.js` | Página EFEITOS do mixer (deck, efeito, tamanho, quantidade, ON, auto-ganho) |
 | `js/meters.js` | Limitador do master (segura em −1 dB) e medidores de volume (VU) |
 | `js/loudness.js` | Auto-ganho: mede o volume do "corpo" da música e iguala todas |
+| `js/modes.js` | Modo Fácil × Modo Pro (troca só a tela; o som continua) e a escolha salva no aparelho |
+| `js/tips.js` | Dicas 💡: tocar num controle mostra o que ele faz |
 | `js/cue-bus.js` | Pré-escuta no fone: divide o som (esquerda = festa, direita = fone) ou usa placa de 4 saídas |
 | `js/cue-view.js` | Botões 🎧 CUE dos canais e controles do fone (modo, mistura, volume) |
 | `js/auto-dj.js` | Auto DJ: carrega, sincroniza e agenda as transições sozinho (Pular, Segurar, Escolher) |
@@ -159,3 +161,10 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
 - **Medidores**: master (esquerda/direita) e um por canal. Verde, amarelo e vermelho.
   A luz **LIMIT** acende quando o limitador está segurando o volume.
 - **Auto-ganho**: cada música recebe um ganho (−9 a +6 dB) para todas tocarem no mesmo volume.
+
+## Modos (etapa 10)
+
+- **Modo Fácil**: a tela do Auto DJ vira a principal. Botões grandes, SOS, "＋ Mais músicas" e uma
+  dica que muda conforme o momento (adicionar músicas → iniciar → pular/segurar).
+- **Modo Pro**: a tela completa. O botão **💡** liga as dicas: tocar num controle explica o que ele faz.
+- A tela inicial pergunta o modo; o app lembra. Trocar de modo não para o som.

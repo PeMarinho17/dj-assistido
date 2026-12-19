@@ -44,9 +44,9 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Botão SOS: loop de emergência de 8 tempos, desliga Auto DJ e efeitos
 - ✅ VU meters e limitador no master; ganho automático (deixa as faixas no mesmo volume)
 
-## Etapa 10 — Modos 📋
-- Modo Fácil (Auto DJ + poucos botões) e Modo Pro (tudo), trocando sem parar o som
-- Dicas na tela para iniciantes
+## Etapa 10 — Modos ✅
+- ✅ Modo Fácil (Auto DJ + poucos botões) e Modo Pro (tudo), trocando sem parar o som
+- ✅ Dicas na tela para iniciantes (próximo passo no Fácil, 💡 por controle no Pro)
 
 ## Etapa 11 — Extras 📋
 - Gravar o set (MediaRecorder) e baixar o arquivo

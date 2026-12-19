@@ -24,6 +24,8 @@ export function createAutoDjView(autoDj, root, helpers) {
   const skipButton = $('.btn-autodj-skip');
   const holdButton = $('.btn-autodj-hold');
   const styleBar = $('.autodj-styles');
+  const tip = $('.autodj-tip');
+  const addMore = $('.autodj-add-more');
   let lastOptions = '';
 
   // Técnica: Automático (o Auto DJ escolhe pelo contexto) ou uma fixa.
@@ -44,12 +46,15 @@ export function createAutoDjView(autoDj, root, helpers) {
   skipButton.addEventListener('click', () => autoDj.skip());
   holdButton.addEventListener('click', () => autoDj.toggleHold());
   $('.autodj-close').addEventListener('click', () => { root.hidden = true; });
+  $('.autodj-sos').addEventListener('click', () => helpers.panic());
+  $('.autodj-to-pro').addEventListener('click', () => helpers.setMode('pro'));
   options.addEventListener('click', (e) => {
     const row = e.target.closest('[data-id]');
     if (row) { autoDj.choose(row.dataset.id); lastOptions = ''; }
   });
 
   function open() { root.hidden = false; lastOptions = ''; }
+  function close() { root.hidden = true; }
 
   function update() {
     if (root.hidden) return;
@@ -65,6 +70,8 @@ export function createAutoDjView(autoDj, root, helpers) {
     setText(holdButton, autoDj.held ? '👐 Soltar' : '✋ Segurar');
     holdButton.classList.toggle('is-held', autoDj.held);
     empty.hidden = autoDj.readyCount() >= 2 || autoDj.enabled;
+    addMore.hidden = !empty.hidden;
+    setText(tip, `💡 ${nextStepTip(t, mixing)}`);
 
     for (const button of styleBar.children) {
       button.classList.toggle('is-active', button.dataset.style === autoDj.styleChoice);
@@ -72,6 +79,20 @@ export function createAutoDjView(autoDj, root, helpers) {
     renderNow();
     setText(planText, planDescription(t, mixing));
     renderOptions();
+  }
+
+  // Dica do próximo passo (pensada para quem nunca discotecou).
+  function nextStepTip(t, mixing) {
+    const pending = autoDj.env.library.pendingCount;
+    if (!autoDj.enabled && autoDj.readyCount() < 2) {
+      if (pending) return `Analisando ${pending} música(s): BPM, tom e energia. Leva alguns segundos cada.`;
+      return '1º passo: toque em "＋ Adicionar músicas" e escolha várias de uma vez.';
+    }
+    if (!autoDj.enabled) return 'Tudo pronto! Toque em "▶ Iniciar Auto DJ": ele escolhe a ordem e faz as transições sozinho.';
+    if (autoDj.held) return 'Segurando esta música. Quando quiser a próxima, toque em "👐 Soltar".';
+    if (mixing) return 'Transição acontecendo agora: escute como uma música entra na outra. Não precisa fazer nada.';
+    if (t.isWaiting) return 'A próxima já está agendada. Escute o risco amarelo chegando na barra.';
+    return 'Curtiu? "✋ Segurar" deixa tocar até o fim. Quer trocar já? "⏭ Pular". Ou toque numa música da lista para ela ser a próxima.';
   }
 
   function renderNow() {
@@ -157,7 +178,7 @@ export function createAutoDjView(autoDj, root, helpers) {
     }));
   }
 
-  return { open, update, get isOpen() { return !root.hidden; } };
+  return { open, close, update, get isOpen() { return !root.hidden; } };
 }
 
 // Ex.: "Eco (echo out): eco na que sai… Por quê: o BPM muda 22%…"
