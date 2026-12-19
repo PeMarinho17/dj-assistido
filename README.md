@@ -59,7 +59,11 @@ Abra http://localhost:8000
 | `js/analysis-cache.js` | Guarda as análises no aparelho (IndexedDB) |
 | `js/library.js` | Lista de músicas e fila de análise (uma por vez) |
 | `js/library-view.js` | Tela da biblioteca (busca, ordenar, carregar no A/B) |
-| `js/auto-dj-plan.js` | Contas do Auto DJ: qual música vem depois e quando/como ela entra (casando o drop) |
+| `js/auto-dj-plan.js` | Contas do Auto DJ: qual música vem depois |
+| `js/transition-styles.js` | As 8 técnicas de transição (receitas tempo a tempo) e a escolha pelo contexto |
+| `js/transition-planner.js` | Planeja a transição: qual técnica, quando, de onde a nova entra (casando o drop) |
+| `js/transition-performer.js` | Executa a técnica no motor de áudio (curvas de crossfader, EQ, filtro, eco, roll, freio) |
+| `js/send-fx.js` | Eco e reverb que continuam soando depois do corte ("rabo" do echo out) |
 | `js/auto-dj.js` | Auto DJ: carrega, sincroniza e agenda as transições sozinho (Pular, Segurar, Escolher) |
 | `js/auto-dj-view.js` | Tela simples do Auto DJ (tocando agora, plano, próximas, botões grandes) |
 | `tests/` | Testes no Node com músicas sintéticas (house, trap, mandelão) |
@@ -94,3 +98,22 @@ npm test
 
 `tests/synth.mjs` gera "músicas" sintéticas (house, trap em half-time, mandelão
 com tamborzão 3-3-2 e ruído) para conferir BPM e confiança sem arquivos reais.
+
+## Técnicas de transição do Auto DJ
+
+| Técnica | Quando o Auto DJ usa |
+|---|---|
+| Mistura longa (EQ em etapas) | mesmo BPM, tons que combinam, energia parecida |
+| Troca de grave | mesmo BPM (o clássico de clube) |
+| Filtro cruzado | mesmo BPM, mas tons que chocam |
+| Eco (echo out) | BPM muito diferente, ou energia descendo |
+| Loop roll | energia subindo, nova com drop |
+| Freio de vinil | troca de clima / BPM muito diferente |
+| Lavagem de reverb | energia descendo bastante |
+| Corte no 1 | BPM muito diferente ou energia subindo muito |
+
+Ele evita repetir a mesma técnica seguida. Referências: [Native Instruments](https://blog.native-instruments.com/dj-transitions/),
+[Digital DJ Tips](https://www.digitaldjtips.com/the-only-five-dj-transitions-youll-ever-need/),
+[Mixgraph](https://www.mixgraph.io/learn/dj-transition-techniques),
+[DigitalDJPool (EQ)](https://digitaldjpool.com/blog/dj-eq-mixing-for-beginners/).
+

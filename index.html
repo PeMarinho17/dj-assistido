@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#101014">
   <title>DJ Assistido</title>
-  <meta name="claude:search" content="App de DJ no navegador com dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM, sync e entrada no começo da frase (beatgrid), troca de graves e filtro automáticos, mixer com EQ de 3 bandas e sliders multitoque (vários dedos ao mesmo tempo), biblioteca que analisa várias músicas (BPM, tom Camelot, energia, drop) e ordena pelas que combinam com a que está tocando, Auto DJ que toca a lista sozinho casando o drop da próxima música com o fim da mistura (com botões Pular, Segurar e escolher a próxima), waveform rolando estilo CDJ e visão geral da faixa. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Interface escura em paisagem com botões grandes para toque no iPad, parecida com um controlador de DJ.">
+  <meta name="claude:search" content="App de DJ no navegador com dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM, sync e entrada no começo da frase (beatgrid), troca de graves e filtro automáticos, mixer com EQ de 3 bandas e sliders multitoque (vários dedos ao mesmo tempo), biblioteca que analisa várias músicas (BPM, tom Camelot, energia, drop) e ordena pelas que combinam com a que está tocando, Auto DJ que toca a lista sozinho e escolhe entre 8 técnicas de transição (mistura longa com EQ, troca de grave, filtro cruzado, eco, loop roll, freio de vinil, reverb, corte no 1) conforme BPM, tom e energia, explicando o porquê, com botões Pular, Segurar e escolher a próxima, waveform rolando estilo CDJ e visão geral da faixa. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Interface escura em paisagem com botões grandes para toque no iPad, parecida com um controlador de DJ.">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/main.js"></script>
 </head>
@@ -127,6 +127,8 @@
         <p class="autodj-time"></p>
         <p class="autodj-label">Plano</p>
         <p class="autodj-plan" role="status"></p>
+        <p class="autodj-label">Técnica de transição</p>
+        <div class="autodj-styles" aria-label="Técnica de transição"></div>
       </div>
       <div class="autodj-side">
         <p class="autodj-label">Depois desta (toque para escolher)</p>

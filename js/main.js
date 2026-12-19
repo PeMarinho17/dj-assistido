@@ -21,6 +21,8 @@ import { createLibraryView } from './library-view.js';
 import { shiftCamelot } from './compatibility.js';
 import { AutoDj } from './auto-dj.js';
 import { createAutoDjView } from './auto-dj-view.js';
+import { SendFx } from './send-fx.js';
+import { TransitionPerformer } from './transition-performer.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -131,11 +133,19 @@ const libraryButton = $('#open-library');
 libraryButton.addEventListener('click', () => libraryView.open());
 
 // --- Auto DJ ---
+// Eco e reverb de cada deck: vão direto para o master (o "rabo" continua
+// mesmo com o crossfader cortando o som seco). Ver send-fx.js.
+const sendFx = new Map([deckA, deckB].map((deck) => {
+  const fx = new SendFx(ctx, master);
+  deck.output.connect(fx.input);
+  return [deck, fx];
+}));
+const performer = new TransitionPerformer(ctx, crossfader, (deck) => sendFx.get(deck));
 const autoDj = new AutoDj({
   ctx,
   decks: [deckA, deckB],
   crossfader,
-  autoTransition,
+  performer,
   library,
   loadIntoDeck,
   entryIdOf: (label) => deckEntryIds[label],
@@ -227,7 +237,7 @@ function renderLoop() {
   const libraryLabel = pending ? `Biblioteca (analisando ${pending})` : 'Biblioteca';
   if (libraryButton.textContent !== libraryLabel) libraryButton.textContent = libraryLabel;
 
-  const running = autoTransition.isRunning;
+  const running = autoTransition.isRunning || performer.isRunning;
   // Com o Auto DJ ligado, ele é quem mexe no crossfader.
   slider.disabled = running || autoDj.enabled;
   // Durante a transição (e no quadro em que ela termina) o slider segue o crossfader.
@@ -255,4 +265,4 @@ requestAnimationFrame(renderLoop);
 
 // Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
 // Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
-window.dj = { ctx, deckA, deckB, crossfader, autoTransition, library, autoDj };
+window.dj = { ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer };

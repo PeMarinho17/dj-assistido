@@ -11,12 +11,14 @@
 // Você pode: Pular (troca na próxima frase), Segurar (não troca até soltar),
 // Escolher a próxima, ou parar o Auto DJ (a música continua, o controle volta a você).
 
-import { chooseNext, planMix } from './auto-dj-plan.js';
+import { chooseNext } from './auto-dj-plan.js';
+import { compatibility } from './compatibility.js';
+import { planStyled } from './transition-planner.js';
 
 const SCHEDULE_AHEAD_SECONDS = 12;  // agenda a transição só perto da hora (dá para mudar de ideia)
 
 export class AutoDj {
-  // env: { ctx, decks: [A, B], crossfader, autoTransition, library,
+  // env: { ctx, decks: [A, B], crossfader, performer, library,
   //        loadIntoDeck(entry, label), entryIdOf(label), reference(), onMessage(text) }
   constructor(env) {
     this.env = env;
@@ -30,6 +32,8 @@ export class AutoDj {
     this.ourTransition = null;   // { from, to, plan, name } quando a transição é nossa
     this.preview = null;         // plano previsto (para mostrar na tela)
     this.endedPending = false;   // a música acabou e a próxima ainda não entrou
+    this.history = [];           // técnicas usadas (mais recente primeiro): para variar
+    this.styleChoice = 'auto';   // 'auto' = o Auto DJ escolhe; ou uma técnica fixa
 
     for (const deck of env.decks) {
       deck.onEnded = () => this.#handleEnded(deck);
@@ -95,7 +99,7 @@ export class AutoDj {
     this.held = false;
     this.skipRequested = false;
     this.endedPending = false;
-    const t = this.env.autoTransition;
+    const t = this.env.performer;
     // Se a transição ainda nem começou, desfaz. Se já está no meio, deixa terminar.
     if (this.ourTransition && t.isWaiting) t.cancel();
     if (!t.isRunning) this.ourTransition = null;
@@ -104,7 +108,7 @@ export class AutoDj {
 
   skip() {
     if (!this.enabled) return;
-    const t = this.env.autoTransition;
+    const t = this.env.performer;
     if (t.isRunning && !t.isWaiting) return; // já está misturando
     if (this.ourTransition && t.isWaiting) t.cancel();
     this.ourTransition = null;
@@ -114,7 +118,7 @@ export class AutoDj {
 
   toggleHold() {
     if (!this.enabled) return;
-    const t = this.env.autoTransition;
+    const t = this.env.performer;
     if (t.isRunning && !t.isWaiting) return; // no meio da mistura não dá para segurar
     this.held = !this.held;
     if (this.held && this.ourTransition && t.isWaiting) {
@@ -125,7 +129,17 @@ export class AutoDj {
 
   choose(id) {
     this.pinnedId = id;
-    const t = this.env.autoTransition;
+    const t = this.env.performer;
+    if (this.ourTransition && t.isWaiting) {
+      t.cancel();
+      this.ourTransition = null;
+    }
+  }
+
+  // Fixa uma técnica (ou 'auto'). Se a transição ainda não começou, replaneja.
+  setStyle(id) {
+    this.styleChoice = id;
+    const t = this.env.performer;
     if (this.ourTransition && t.isWaiting) {
       t.cancel();
       this.ourTransition = null;
@@ -134,7 +148,7 @@ export class AutoDj {
 
   tick() {
     if (!this.enabled || this.busy) return;
-    const { autoTransition: t, ctx } = this.env;
+    const { performer: t, ctx } = this.env;
 
     // Transição nossa terminou (ou foi cancelada no meio pelo botão manual)?
     if (this.ourTransition && !t.isRunning) {
@@ -179,17 +193,21 @@ export class AutoDj {
     if (this.pinnedId === nextId) this.pinnedId = null;
 
     const summaries = this.#summaries(next);
-    const plan = planMix(this.current, next, summaries.from, summaries.to, ctx.currentTime, {
+    const match = compatibility(this.env.reference(), summaries.to);
+    const plan = planStyled(this.current, next, summaries.from, summaries.to, ctx.currentTime, {
       immediate: this.skipRequested,
+      history: this.history,
+      forcedStyle: this.styleChoice === 'auto' ? null : this.styleChoice,
+      keyLabel: match?.keyLabel ?? 'tom ?',
     });
     this.preview = { ...plan, name: next.name };
     if (this.held) return;
     if (!this.skipRequested && plan.startTime - ctx.currentTime > SCHEDULE_AHEAD_SECONDS) return;
 
-    next.setRate(plan.toRate);
     const target = next === this.env.decks[1] ? 1 : 0;
-    t.start({ from: this.current, to: next, target }, plan);
+    t.start(plan, this.current, next, target);
     this.ourTransition = { from: this.current, to: next, plan, name: next.name };
+    this.history = [plan.style, ...this.history].slice(0, 4);
     this.skipRequested = false;
   }
 
@@ -230,7 +248,7 @@ export class AutoDj {
   // Música acabou sem transição (estava "Segurar", ou não deu tempo):
   // entra a próxima na hora, do drop, para a pista não ficar em silêncio.
   #handleEnded(deck) {
-    if (!this.enabled || deck !== this.current || this.env.autoTransition.isRunning) return;
+    if (!this.enabled || deck !== this.current || this.env.performer.isRunning) return;
     this.held = false;
     this.endedPending = true;
     this.#playNextNow();

@@ -31,8 +31,9 @@ export class Crossfader {
   // Posição atual (durante uma rampa, calcula onde ela está agora).
   get position() {
     if (!this.ramp) return this.value;
-    const { from, to, startTime, duration } = this.ramp;
+    const { from, to, startTime, duration, positionAt } = this.ramp;
     const progress = clamp01((this.ctx.currentTime - startTime) / duration);
+    if (positionAt) return positionAt(progress);
     return from + (to - from) * progress;
   }
 
@@ -70,6 +71,21 @@ export class Crossfader {
     this.inputB.gain.setValueCurveAtTime(curveB, start, duration);
 
     this.ramp = { from, to, startTime: start, duration };
+    this.value = to;
+  }
+
+  // Movimento automático com qualquer formato (usado pelas técnicas do Auto DJ:
+  // corte seco, mistura em etapas…). curveA/curveB = ganhos já calculados;
+  // positionAt(progresso 0–1) = posição, só para a tela desenhar o slider.
+  playCurve(curveA, curveB, startTime, duration, positionAt) {
+    const now = this.ctx.currentTime;
+    this.inputA.gain.cancelScheduledValues(now);
+    this.inputB.gain.cancelScheduledValues(now);
+    const start = Math.max(now, startTime);
+    this.inputA.gain.setValueCurveAtTime(curveA, start, duration);
+    this.inputB.gain.setValueCurveAtTime(curveB, start, duration);
+    const to = positionAt(1);
+    this.ramp = { from: positionAt(0), to, startTime: start, duration, positionAt };
     this.value = to;
   }
 

@@ -5,6 +5,7 @@
 // "helpers" vem do main.js: keyText(deck), entryOf(deck)
 
 import { formatDecimal, formatSigned, formatTime } from './format.js';
+import { STYLE_IDS, STYLES } from './transition-styles.js';
 
 const OPTIONS_SHOWN = 4;
 
@@ -22,7 +23,22 @@ export function createAutoDjView(autoDj, root, helpers) {
   const toggleButton = $('.btn-autodj-toggle');
   const skipButton = $('.btn-autodj-skip');
   const holdButton = $('.btn-autodj-hold');
+  const styleBar = $('.autodj-styles');
   let lastOptions = '';
+
+  // Técnica: Automático (o Auto DJ escolhe pelo contexto) ou uma fixa.
+  for (const id of ['auto', ...STYLE_IDS]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-chip';
+    button.dataset.style = id;
+    button.textContent = id === 'auto' ? '✨ Automático' : STYLES[id].label;
+    styleBar.append(button);
+  }
+  styleBar.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-style]');
+    if (button) autoDj.setStyle(button.dataset.style);
+  });
 
   toggleButton.addEventListener('click', () => (autoDj.enabled ? autoDj.stop() : autoDj.start()));
   skipButton.addEventListener('click', () => autoDj.skip());
@@ -37,7 +53,7 @@ export function createAutoDjView(autoDj, root, helpers) {
 
   function update() {
     if (root.hidden) return;
-    const t = autoDj.env.autoTransition;
+    const t = autoDj.env.performer;
     const mixing = t.isRunning && !t.isWaiting;
 
     setText(stateTag, autoDj.enabled ? (autoDj.held ? 'Segurando' : 'Ligado') : 'Desligado');
@@ -50,6 +66,9 @@ export function createAutoDjView(autoDj, root, helpers) {
     holdButton.classList.toggle('is-held', autoDj.held);
     empty.hidden = autoDj.readyCount() >= 2 || autoDj.enabled;
 
+    for (const button of styleBar.children) {
+      button.classList.toggle('is-active', button.dataset.style === autoDj.styleChoice);
+    }
     renderNow();
     setText(planText, planDescription(t, mixing));
     renderOptions();
@@ -78,7 +97,7 @@ export function createAutoDjView(autoDj, root, helpers) {
     // Risco amarelo: onde a mistura começa.
     const plan = autoDj.transition?.plan || autoDj.preview;
     mark.hidden = !plan;
-    if (plan) mark.style.left = `${(100 * plan.outPoint) / deck.duration}%`;
+    if (plan) mark.style.left = `${(100 * plan.musicStart) / deck.duration}%`;
   }
 
   function planDescription(t, mixing) {
@@ -88,7 +107,7 @@ export function createAutoDjView(autoDj, root, helpers) {
     }
     if (autoDj.endedPending) return 'A música acabou: entrando a próxima…';
     const ours = autoDj.transition;
-    if (mixing) return `Misturando com "${ours?.name ?? 'a próxima'}": faltam ${Math.ceil(t.secondsLeft)} s.`;
+    if (mixing) return `${ours?.plan.label ?? 'Transição'} com "${ours?.name ?? 'a próxima'}": faltam ${Math.ceil(t.secondsLeft)} s.`;
     if (ours && t.isWaiting) return `Em ${formatTime(t.secondsToStart)} entra "${ours.name}" — ${describe(ours.plan)}${doubts()}`;
     if (autoDj.held) {
       return `Segurando "${autoDj.current?.name ?? ''}". A próxima só entra quando você soltar `
@@ -141,15 +160,14 @@ export function createAutoDjView(autoDj, root, helpers) {
   return { open, update, get isOpen() { return !root.hidden; } };
 }
 
+// Ex.: "Eco (echo out): eco na que sai… Por quê: o BPM muda 22%…"
 function describe(plan) {
-  if (plan.style === 'corte') {
-    return 'BPM muito diferente: corte rápido direto no drop, sem mudar a velocidade.';
-  }
-  const drop = plan.dropLanding ? '; o drop dela cai junto com o fim da mistura' : '';
+  const drop = plan.kind === 'mix' && plan.dropLanding ? '; o drop dela cai junto com o fim' : '';
   const speed = Math.abs(plan.toRate - 1) > 0.0005
     ? ` Velocidade ${formatSigned((plan.toRate - 1) * 100, 1, '%')}.`
     : '';
-  return `mistura de ${plan.beats} tempos com troca de grave${drop}.${speed}`;
+  const others = plan.alternatives.length ? ` (outras boas: ${plan.alternatives.join(', ')})` : '';
+  return `${plan.label}: ${plan.describe}${drop}.${speed} Por quê: ${plan.reason}${others}.`;
 }
 
 function setText(element, text) {

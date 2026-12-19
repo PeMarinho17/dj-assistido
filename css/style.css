@@ -301,3 +301,5 @@ html, body {
 .btn-autodj-toggle.is-on { background: #c62828; color: #fff; }
 .btn-autodj-hold.is-held { background: #b8860b; }
 .track-match.is-next { background: #ffd54f; color: #111; }
+.autodj-styles { display: flex; flex-wrap: wrap; gap: 8px; }
+.autodj-styles .btn-chip { min-height: 48px; font-size: 0.95rem; }
