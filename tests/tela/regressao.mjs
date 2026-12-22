@@ -331,7 +331,9 @@ async function proTests() {
     await reset();
     const drift = () => at(() => dj.deckA.position - dj.ctx.currentTime);
     const before = await drift();
-    await page.click('#to-easy'); await wait(400); await page.click('.autodj-to-pro'); await wait(200);
+    await page.click('.topbar .open-home'); await wait(500);
+    check(await page.isVisible('.home-now'), 'Início não mostra a música tocando');
+    await page.click('#start-easy'); await wait(400); await page.click('.autodj-to-pro'); await wait(200);
     check(near(await drift(), before, 0.02) && await at(() => dj.deckA.isPlaying), await drift() - before);
   });
   await test('reabrir: as músicas e o histórico continuam lá', async () => {
@@ -453,8 +455,9 @@ async function offlineTest(cutInternet) {
   const { context, page } = await openApp();
   await page.evaluate(() => navigator.serviceWorker.ready);
   await cutInternet(context);
-  await page.reload();   // o modo escolhido fica lembrado: abre direto nos decks
+  await page.reload();
   await page.waitForFunction(() => window.dj, null, { timeout: 15000 });
+  await page.click('#start-pro');   // o app sempre abre no Início
   await page.setInputFiles('#deck-a .file-input', SONGS[0]);
   await page.waitForFunction(() => dj.deckA.grid, null, { timeout: 20000 });
   await page.click('#deck-a .btn-play'); await page.waitForTimeout(400);
@@ -471,6 +474,40 @@ if (!onlyOthers) await proTests();
 if (!onlyOthers || 'análise'.includes(only)) await analysisTests();
 await test('Auto DJ mistura sozinho', () => autoDjTest(false));
 await test('Auto DJ mistura mesmo com a tela parada', () => autoDjTest(true));
+await test('Início: leva a tudo e volta, sem mexer no som', async () => {
+  for (const viewport of [IPAD, { width: 375, height: 667 }]) {
+    const { context, page } = await openApp({ mode: 'easy', viewport });
+    const size = `${viewport.width}: `;
+    await page.setInputFiles('.autodj-empty .autodj-add-input', SONGS);
+    await allReady(page, 3);
+    await page.click('.btn-autodj-toggle');
+    await page.waitForFunction(() => dj.deckA.isPlaying, null, { timeout: 20000 });
+    const drift = () => page.evaluate(() => dj.deckA.position - dj.ctx.currentTime);
+    const before = await drift();
+    await page.click('.autodj .open-home');
+    await page.waitForFunction(() => !document.querySelector('.home-now').hidden);
+    check((await page.textContent('[data-info=library]')).startsWith('3 músicas'), size + 'resumo da biblioteca');
+    for (const [go, panel, close] of [['openLibrary', '#library', '.library-close'], ['openHistory', '#history', '.history-close'], ['openCheck', '#checkup', '.library-close'], ['openVisual', '#visual', '']]) {
+      await page.click(`[data-go=${go}]`);
+      check(await page.isVisible(panel), size + go);
+      await page.click(`${panel} ${close}`);   // o toque só chega se o painel estiver por cima
+      check(!await page.isVisible(panel) && await page.isVisible('.home-links'), `${size}${go} não voltou para o Início`);
+    }
+    await page.click('.home-now');
+    check(await page.isVisible('.btn-autodj-skip') && !await page.isVisible('.home-links'), size + 'Voltar');
+    // Som cortado pelo aparelho: um toque em qualquer lugar traz de volta, sem apertar nada.
+    await page.evaluate(() => dj.ctx.suspend());
+    await page.waitForSelector('.overlay.is-paused');
+    check(!await page.isVisible('.overlay-modes'), size + 'pausado mostra botões');
+    await page.mouse.click(viewport.width / 2, viewport.height - 60);
+    await page.waitForFunction(() => dj.ctx.state === 'running' && document.querySelector('#start-overlay').classList.contains('is-hidden'));
+    check(await page.evaluate(() => dj.autoDj.enabled && dj.deckA.isPlaying), size + 'o toque parou o Auto DJ');
+    check(near(await drift(), before, 0.03), `${size}o som andou ${await drift() - before} s`);
+    const over = await page.evaluate(() => { const h = document.querySelector('.autodj-header'); return h.scrollWidth - h.clientWidth; });
+    check(over <= 1, `${size}cabeçalho passa ${over} px`);
+    await context.close();
+  }
+});
 // Instalado na Tela de Início, o iPad desconta a barra de status e a de baixo.
 await test('tela: mixer inteiro à vista com o app instalado (área segura do iPad)', async () => {
   for (const [width, height, top, bottom] of [[1210, 834, 24, 20], [1180, 820, 24, 20], [1133, 744, 24, 20], [1376, 1032, 24, 20], [834, 1210, 24, 20], [1210, 834, 40, 34]]) {

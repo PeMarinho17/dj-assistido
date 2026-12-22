@@ -449,7 +449,7 @@ button, input { font-family: inherit; }
 
 /* ---------- Painéis por cima (Biblioteca, Histórico, Auto DJ) ---------- */
 .library, .autodj {
-  position: fixed; inset: 0; z-index: 40;
+  position: fixed; inset: 0; z-index: 48;   /* acima do Início (46): dá para abrir de lá */
   display: flex; flex-direction: column; gap: 12px;
   padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
            max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
@@ -520,6 +520,9 @@ button, input { font-family: inherit; }
 
 /* Histórico */
 .history-list { margin: 0; padding: 0; list-style: none; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.history-day { margin: 14px 2px 2px; font: 800 1.2rem/1.2 var(--display); font-stretch: 80%; }
+.history-day::first-letter { text-transform: uppercase; }
+.history-day:first-child { margin-top: 0; }
 .history-row {
   display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: baseline;
   padding: 14px 16px; border-radius: 14px;

@@ -24,13 +24,19 @@
   <!-- A luz das capas, atrás de tudo (stage-light.js) -->
   <div class="stage-light" aria-hidden="true"><div class="light" data-light="A"></div><div class="light" data-light="B"></div></div>
 
-  <!-- O Safari só libera áudio depois de um toque: esta tela pede esse toque. -->
+  <!-- Início (home-view.js). O Safari só libera áudio depois de um toque: escolher aqui já é esse toque. -->
   <div id="start-overlay" class="overlay">
     <!-- Dois discos saindo da tela; o selo vira a capa das suas músicas (stage-light.js) -->
     <div class="record record-a" aria-hidden="true"><span class="record-label"></span></div>
     <div class="record record-b" aria-hidden="true"><span class="record-label"></span></div>
-    <h1 class="overlay-title">DJ<br>Assistido</h1>
+    <h1 class="overlay-title">DJ <br>Assistido</h1>
     <p class="overlay-sub">Como você quer tocar hoje?</p>
+    <!-- Só aparece com música tocando: um toque volta para onde você estava -->
+    <button class="home-now" type="button" hidden>
+      <span class="home-now-cover is-blank" data-icon="music"></span>
+      <span class="home-now-text"><span class="home-now-left"></span><b class="home-now-title"></b></span>
+      <span class="home-now-back">Voltar</span>
+    </button>
     <div class="overlay-modes">
       <button id="start-easy" class="btn btn-big btn-mode-easy" type="button" data-mode="easy">
         <span class="mode-icon" data-icon="sparkle"></span>
@@ -43,18 +49,23 @@
         <small>Dois decks, mixer, pads e efeitos.</small>
       </button>
     </div>
-    <p class="overlay-hint">Dá para trocar de modo depois, sem parar o som. O navegador só libera o som depois de um toque.</p>
-    <p class="app-version">Versão 22/12, nº 9.6</p>
+    <div class="home-links">
+      <button class="btn home-link" type="button" data-go="openLibrary" data-icon="music"><span><b>Biblioteca</b><small data-info="library"></small></span></button>
+      <button class="btn home-link" type="button" data-go="openHistory" data-icon="history"><span><b>Seus sets</b><small data-info="history"></small></span></button>
+      <button class="btn home-link" type="button" data-go="openVisual" data-icon="visual"><span><b>Tela Visual</b><small>Só a capa, sem botões</small></span></button>
+      <button class="btn home-link" type="button" data-go="openCheck" data-icon="check"><span><b>Checar a festa</b><small>O que conferir antes</small></span></button>
+    </div>
+    <p class="app-version">Versão 22/12, nº 9.7</p>
   </div>
 
   <main class="app">
     <!-- Barra de cima: menu, encaixe das batidas, medidor, gravação e emergência -->
     <header class="topbar">
       <div class="mixer-nav">
+        <button class="btn open-home" type="button" data-icon="home">Início</button>
         <button id="open-autodj" class="btn btn-autodj" type="button" data-icon="infinity">Auto DJ</button>
         <button id="open-library" class="btn btn-library" type="button" data-icon="music">Biblioteca</button>
         <button class="btn open-visual" type="button" data-icon="visual" aria-label="Tela Visual: só a capa e o nome, sem controles">Visual</button>
-        <button id="to-easy" class="btn btn-to-easy" type="button" data-icon="sparkle">Fácil</button>
       </div>
       <!-- Encaixe das batidas (phase-meter.js) -->
       <div class="phase-meter">
@@ -230,6 +241,7 @@
   <!-- Auto DJ: tela simples que toca a biblioteca sozinha. Montada pelo auto-dj-view.js -->
   <section id="autodj" class="autodj" hidden aria-label="Auto DJ">
     <header class="autodj-header">
+      <button class="btn open-home btn-icon" type="button" data-icon="home" aria-label="Início"></button>
       <h2 class="library-heading">Auto DJ</h2>
       <span class="autodj-state"></span>
       <button class="btn btn-rec" type="button" data-icon="rec" aria-label="Gravar o set">REC</button>
@@ -323,7 +335,7 @@
   <!-- Histórico do set (ver play-history.js e extras-view.js) -->
   <section id="history" class="library history" hidden aria-label="Histórico do set">
     <header class="library-header">
-      <h2 class="library-heading">Histórico do set</h2>
+      <h2 class="library-heading">Seus sets</h2>
       <p class="library-status history-status"></p>
       <button class="btn history-save" type="button" data-icon="download">Salvar tracklist</button>
       <button class="btn history-copy" type="button" data-icon="copy">Copiar</button>

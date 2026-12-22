@@ -103,7 +103,14 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
   o que foi tocado na mão também conta e, quando a lista acaba, voltam as mais antigas
 - ✅ 9.6: em funk, trap e sertanejo a nova não entra mais em cima do drop: entra pela intro e o drop cai sozinho.
   Troca no drop só com batida reta (house). O mixer encolhe até caber com o app instalado no iPad
-- Próxima: etapa 4, menu e tela Início
+
+## V10, etapa 4: menu e tela Início (9.7) ✅
+- ✅ A tela de abertura virou o Início, no mesmo visual: modos, biblioteca, seus sets, Tela Visual e checagem da festa
+- ✅ Botão Início no Modo Pro (no lugar de "Fácil") e no Auto DJ; o som não para e um toque volta
+- ✅ Histórico separado por set, com data. "Limpar" pede um segundo toque
+- ✅ Som cortado pelo aparelho no meio da festa: aviso só, e um toque em qualquer lugar traz de volta
+- Decisão: "Sets" (montar um set) e "Análise" não entram no menu enquanto não existirem
+- Próxima: etapa 5, reforma do Modo Fácil
 
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido

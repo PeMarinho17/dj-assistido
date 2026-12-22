@@ -20,14 +20,14 @@
 
 /* ---------- Tela inicial: dois discos saindo da tela ---------- */
 .overlay {
-  position: fixed; inset: 0; z-index: 60; /* acima do Auto DJ (45) e da biblioteca (40) */
+  position: fixed; inset: 0; z-index: 46; /* acima do Auto DJ (45), abaixo da biblioteca (48) */
   overflow: hidden auto; background: var(--bg);
   display: grid; align-content: center; justify-items: center; gap: 14px;
   padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
 }
 .overlay.is-hidden { display: none; }
 .overlay > * { position: relative; }
-.overlay-title { margin: 0; font: 900 clamp(4.4rem, 11.5vw, 9rem)/0.84 var(--display); font-stretch: 62%; letter-spacing: -0.015em; text-align: center; }
+.overlay-title { margin: 0; font: 900 clamp(4.4rem, min(11.5vw, 17vh), 9rem)/0.84 var(--display); font-stretch: 62%; letter-spacing: -0.015em; text-align: center; }
 .overlay-sub { margin: 0 0 14px; font-size: 1.25rem; font-weight: 500; }
 .overlay-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(600px, 100%); }
 .overlay-modes .btn-big {
@@ -41,11 +41,28 @@
 .overlay-modes small { grid-column: 1 / -1; font-size: 1rem; font-weight: 500; line-height: 1.3; }
 .btn-mode-easy { background: var(--on); color: var(--on-text); }
 .btn-mode-pro { background: #372c43; color: var(--text); }
-.overlay-hint { margin: 8px 0 0; max-width: 46ch; color: var(--muted); font-size: 0.95rem; text-align: center; text-wrap: balance; }
+/* O aparelho cortou o som: só o aviso, por cima de tudo */
+.overlay.is-paused { z-index: 60; }
+.overlay.is-paused > :is(.overlay-modes, .home-links, .home-now, .app-version) { display: none; }
+.home-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(600px, 100%); }
+.home-link { justify-content: flex-start; gap: 14px; min-height: 66px; padding: 8px 18px; border-radius: 18px; background: #241d2d; text-align: left; }
+.home-link::before { width: 24px !important; height: 24px !important; color: var(--muted); }
+.home-link span { display: grid; gap: 3px; min-width: 0; }
+.home-link b { font: 800 1.2rem/1 var(--display); font-stretch: 78%; }
+.home-link small { color: var(--muted); font-size: 0.88rem; font-weight: 500; line-height: 1.2; }
+.home-now {
+  display: flex; align-items: center; gap: 14px; width: min(600px, 100%); padding: 10px 18px 10px 10px;
+  border: 0; border-radius: 18px; background: #241d2d; color: var(--text); font: inherit; text-align: left; touch-action: manipulation;
+}
+.home-now-cover { flex: none; width: 52px; height: 52px; border-radius: 10px; object-fit: cover; }
+.home-now-text { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.home-now-left { color: #7ff0b6; font-size: 0.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.home-now-title { font: 800 1.35rem/1.15 var(--display); font-stretch: 72%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-now-back { font-weight: 800; }
 
 .record {
   --size: min(104vh, 74vw);
-  position: absolute !important; width: var(--size); height: var(--size); top: 50%; margin-top: calc(var(--size) / -2);
+  position: fixed !important; /* enfeite: não pode fazer a tela rolar */ width: var(--size); height: var(--size); top: 50%; margin-top: calc(var(--size) / -2);
   border-radius: 50%; display: grid; place-items: center;
   background: repeating-radial-gradient(circle, #1c1622 0 2px, #17111d 2px 5px);
 }
@@ -146,7 +163,9 @@
 .autodj.is-running .btn-autodj-skip:not(:disabled) { background: var(--on); color: var(--on-text); }
 
 @media (max-width: 700px), (max-height: 500px) {
+  .autodj-header { gap: 6px; }
   .autodj-header .btn { flex: none; }
+  .autodj-header .open-history { display: none; }   /* no iPhone fica no Início: Seus sets */
   .autodj-header .btn:not(.autodj-close, .autodj-to-pro) { font-size: 0; gap: 0; width: 44px; min-width: 44px; padding: 0; }
   .autodj-header .btn:not(.autodj-close, .autodj-to-pro)::before { width: 21px !important; height: 21px !important; }
   .autodj-header .autodj-to-pro { font-size: 0.82rem; padding: 0 9px; white-space: nowrap; }
@@ -163,6 +182,7 @@
 /* iPhone em pé */
 @media (max-width: 700px) {
   .autodj-header { flex-wrap: nowrap; }
+  .autodj-header .library-heading { display: none; }   /* cede o lugar aos botões (e ao tempo da gravação) */
   .autodj .autodj-sos { margin-left: auto; }
   .autodj-body { display: flex; flex-direction: column; gap: 18px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .autodj-main, .autodj-side { overflow: visible; flex: none; }
@@ -177,9 +197,14 @@
   .btn-autodj-toggle { grid-column: 1 / -1; }
   .autodj.is-running .autodj-controls { grid-template-columns: 0.8fr 1.3fr 1fr; }
   .btn-autodj-toggle.is-on { grid-column: auto; }
-  .overlay-title { font-size: clamp(5rem, 27vw, 8rem); }
+  .overlay { gap: 10px; }
+  .overlay-title { font-size: clamp(4rem, min(27vw, 13vh), 8rem); }
+  .home-link { gap: 10px; padding: 8px 12px; }
+  .home-link b { font-stretch: 66%; white-space: nowrap; }
+  .home-link small { font-size: 0.82rem; }
+  .home-links, .home-now, .overlay-modes { gap: 8px; }
   .overlay-modes { grid-template-columns: 1fr; }
-  .overlay-modes .btn-big { min-height: 100px; }
+  .overlay-modes .btn-big { min-height: 88px; padding: 12px 18px; }
   /* discos em cima e embaixo */
   .record { --size: 124vw; margin-top: 0; }
   .record-a { left: -44vw; top: -82vw; }
@@ -195,10 +220,17 @@
   .autodj.is-empty .autodj-cover { --size: 26vh; }
   .autodj.is-empty .btn-add { min-height: 56px; }
   .autodj-controls .btn { min-height: 50px; }
-  .overlay-title { font-size: 3.6rem; }
+  .overlay-title { font-size: 3rem; }
+  .overlay-title br { display: none; }
+  .overlay-sub { margin: 0; font-size: 1rem; }
   .overlay-modes .btn-big { min-height: 84px; padding: 10px 16px; }
-  .overlay-hint { display: none; }
-  .overlay { gap: 6px; }
+  .home-now { padding: 6px 16px 6px 6px; }
+  .home-now-cover { width: 42px; height: 42px; }
+  .home-links { grid-template-columns: repeat(4, 1fr); }
+  .home-link { min-height: 48px; gap: 8px; padding: 0 10px; }
+  .home-link b { font-size: 1rem; font-stretch: 66%; white-space: nowrap; }
+  .home-link small { display: none; }
+  .overlay { gap: 8px; padding-top: 12px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .record-label { animation: none; }

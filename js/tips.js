@@ -33,7 +33,7 @@ export const TIPS = [
   ['#phrase-length', 'Frase: tamanho dos blocos da música (16 ou 32 tempos). As transições entram no começo de uma frase.'],
   ['#open-autodj', 'Auto DJ: o app escolhe a ordem e faz as transições sozinho.'],
   ['#open-library', 'Biblioteca: suas músicas analisadas (BPM, tom, energia) e quais combinam com a que está tocando.'],
-  ['#to-easy', 'Modo Fácil: tela simples, o Auto DJ cuida de tudo. O som não para.'],
+  ['.open-home', 'Início: trocar de modo, biblioteca, seus sets e checagem da festa. O som não para.'],
   ['#auto-transition', 'Transição automática: mistura do deck que está tocando para o outro, no começo da próxima frase.'],
   ['#panic', 'SOS: emergência. Para o automático, desliga os efeitos e põe a música num loop de 8 tempos.'],
   ['.mixer-tab', 'Abas: MIXER (EQ e volume), EFEITOS (eco, reverb, flanger, trans) e EXTRAS (sons, truques, treino).'],

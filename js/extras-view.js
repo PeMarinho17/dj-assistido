@@ -1,7 +1,7 @@
 // Tela dos extras (etapa 11): botões ⏺ REC e o painel do histórico.
 
 import { saveFile } from './set-recorder.js';
-import { clock } from './play-history.js';
+import { clock, dayLabel, splitSets } from './play-history.js';
 import { formatTime } from './format.js';
 
 const SAVE_ERRORS = {
@@ -56,16 +56,26 @@ export function createExtrasView({ recorder, history, historyRoot, showMessage }
   }
 
   // Histórico
-  for (const button of document.querySelectorAll('.open-history')) {
-    button.addEventListener('click', () => {
-      historyRoot.hidden = false;
-      shownCount = -1;
-    });
-  }
-  historyRoot.querySelector('.history-close').addEventListener('click', () => { historyRoot.hidden = true; });
-  historyRoot.querySelector('.history-clear').addEventListener('click', () => {
-    history.clear();
+  function openHistory() {
+    historyRoot.hidden = false;
     shownCount = -1;
+  }
+  for (const button of document.querySelectorAll('.open-history')) button.addEventListener('click', openHistory);
+  historyRoot.querySelector('.history-close').addEventListener('click', () => { historyRoot.hidden = true; });
+  // Limpar: pede um segundo toque, como na biblioteca (não tem volta).
+  const clearButton = historyRoot.querySelector('.history-clear');
+  let clearArmed = 0;
+  clearButton.addEventListener('click', () => {
+    if (Date.now() - clearArmed < 4000) {
+      history.clear();
+      shownCount = -1;
+      clearArmed = 0;
+      clearButton.textContent = 'Limpar';
+      return;
+    }
+    clearArmed = Date.now();
+    clearButton.textContent = 'Apagar tudo?';
+    setTimeout(() => { clearButton.textContent = 'Limpar'; }, 4000);
   });
   historyRoot.querySelector('.history-copy').addEventListener('click', async () => {
     try {
@@ -101,25 +111,33 @@ export function createExtrasView({ recorder, history, historyRoot, showMessage }
     if (!status.textContent || /música/.test(status.textContent)) {
       status.textContent = shownCount ? `${shownCount} música(s)` : '';
     }
-    // Mais recente em cima.
-    list.replaceChildren(...[...history.entries].reverse().map((entry, index) => {
-      const li = document.createElement('li');
-      li.className = 'history-row';
-      const time = document.createElement('span');
-      time.className = 'history-time';
-      time.textContent = clock(entry.at);
-      const name = document.createElement('span');
-      name.className = 'history-name';
-      name.textContent = `${shownCount - index}. ${entry.name}`;
-      const details = document.createElement('span');
-      details.className = 'history-details';
-      details.textContent = [entry.bpm ? `${Math.round(entry.bpm)} BPM` : '', entry.key, entry.via].filter(Boolean).join(' · ');
-      li.append(time, name, details);
-      return li;
+    // Mais recente em cima, com um título por set.
+    list.replaceChildren(...splitSets(history.entries).reverse().flatMap((set) => {
+      const heading = document.createElement('li');
+      heading.className = 'history-day';
+      const count = set.entries.length;
+      heading.textContent = `${dayLabel(set.start)}, das ${clock(set.start)} às ${clock(set.end)}: ${count} ${count === 1 ? 'música' : 'músicas'}`;
+      return [heading, ...set.entries.map(historyRow).reverse()];
     }));
   }
 
-  return { render };
+  function historyRow(entry, index) {
+    const li = document.createElement('li');
+    li.className = 'history-row';
+    const time = document.createElement('span');
+    time.className = 'history-time';
+    time.textContent = clock(entry.at);
+    const name = document.createElement('span');
+    name.className = 'history-name';
+    name.textContent = `${index + 1}. ${entry.name}`;
+    const details = document.createElement('span');
+    details.className = 'history-details';
+    details.textContent = [entry.bpm ? `${Math.round(entry.bpm)} BPM` : '', entry.key, entry.via].filter(Boolean).join(' · ');
+    li.append(time, name, details);
+    return li;
+  }
+
+  return { render, openHistory };
 }
 
 // Data de hoje no fuso do aparelho: "2026-12-19".

@@ -92,6 +92,7 @@ Abra http://localhost:8000
 | `js/cue-bus.js` | Pré-escuta no fone: divide o som (esquerda = festa, direita = fone) ou usa placa de 4 saídas |
 | `js/cue-view.js` | Botões 🎧 CUE dos canais e controles do fone (modo, mistura, volume) |
 | `js/groove.js` | Batida reta (house) ou quebrada (funk, trap): decide se a troca é no drop |
+| `js/home-view.js` | Tela Início: modos, biblioteca, sets, checagem e o aviso de som pausado |
 | `js/night-memory.js` | O que já tocou hoje, para o Auto DJ não repetir |
 | `js/same-song.js` | Descobre se dois arquivos são a mesma música |
 | `js/set-brain.js` | Cérebro do set: arco de energia da noite, a melhor próxima (olhando também a seguinte) e o "Set pronto" |

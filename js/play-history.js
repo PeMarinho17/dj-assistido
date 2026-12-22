@@ -33,15 +33,39 @@ export class PlayHistory {
     save(this.entries);
   }
 
-  // Tracklist em texto: "22:15  Nome — 128 BPM · 8A · Troca de grave"
+  // Tracklist em texto, um bloco por set: "22:15  Nome — 128 BPM · 8A · Troca de grave"
   toText() {
-    const lines = this.entries.map((entry) => {
-      const details = [entry.bpm ? `${Math.round(entry.bpm)} BPM` : '', entry.key || '', entry.via || '']
-        .filter(Boolean).join(' · ');
-      return `${clock(entry.at)}  ${entry.name}${details ? ` — ${details}` : ''}`;
-    });
-    return `Set de ${dayText(this.entries[0]?.at ?? Date.now())}\n\n${lines.join('\n')}\n`;
+    return splitSets(this.entries).map((set) => {
+      const lines = set.entries.map((entry) => {
+        const details = [entry.bpm ? `${Math.round(entry.bpm)} BPM` : '', entry.key || '', entry.via || '']
+          .filter(Boolean).join(' · ');
+        return `${clock(entry.at)}  ${entry.name}${details ? ` — ${details}` : ''}`;
+      });
+      return `Set de ${dayText(set.start)}\n\n${lines.join('\n')}\n`;
+    }).join('\n');
   }
+}
+
+// Separa o histórico em sets: mais de 3 h sem música nova = outro set.
+const SET_GAP_MS = 3 * 60 * 60 * 1000;
+export function splitSets(entries) {
+  const sets = [];
+  for (const entry of entries) {
+    const last = sets.at(-1);
+    if (last && entry.at - last.end < SET_GAP_MS) {
+      last.entries.push(entry);
+      last.end = entry.at;
+    } else sets.push({ start: entry.at, end: entry.at, entries: [entry] });
+  }
+  return sets;
+}
+
+// "hoje", "ontem" ou "20/12/2026"
+export function dayLabel(time, now = Date.now()) {
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (dayText(time) === dayText(now)) return 'hoje';
+  return dayText(time) === dayText(yesterday) ? 'ontem' : dayText(time);
 }
 
 export function clock(time) {

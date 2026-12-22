@@ -9,7 +9,7 @@
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const VERSION = '704b82e51a1b';
+const VERSION = 'b3a2ae7bee16';
 const FILES = [
   './',
   'index.html',
@@ -58,6 +58,7 @@ const FILES = [
   'js/gig-check.js',
   'js/grid-memory.js',
   'js/groove.js',
+  'js/home-view.js',
   'js/key-detect.js',
   'js/keylock-worklet.js',
   'js/kick-phase.js',

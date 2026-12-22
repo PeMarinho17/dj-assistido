@@ -45,6 +45,7 @@ import { SetRecorder } from './set-recorder.js';
 import { PlayHistory } from './play-history.js';
 import { createExtrasView } from './extras-view.js';
 import { startClock } from './clock.js';
+import { createHome } from './home-view.js';
 import { createNowPlayingView } from './now-playing-view.js';
 import { setupPhoneTabs } from './phone-tabs.js';
 import { planStyled } from './transition-planner.js';
@@ -196,6 +197,7 @@ const libraryView = createLibraryView(library, $('#library'), {
     const deck = decksByLabel[label];
     if (deck.isPlaying) return;
     libraryView.close();
+    if (home.isOpen) { home.close(); modes.setMode('pro'); }   // veio do Início: mostra o deck
     try {
       await loadIntoDeck(entry, label);
       showMessage(`"${entry.name}" no deck ${label}.`);
@@ -206,10 +208,11 @@ const libraryView = createLibraryView(library, $('#library'), {
 });
 const libraryButton = $('#open-library');
 let storageUsed = null;
-libraryButton.addEventListener('click', () => {
+function openLibrary() {
   libraryView.open();
   usedMegabytes().then((mb) => { storageUsed = mb; libraryView.markDirty(); });
-});
+}
+libraryButton.addEventListener('click', openLibrary);
 library.restore().then((count) => {
   if (count) showMessage(`Suas ${count} músicas da última vez estão na biblioteca.`);
 });
@@ -256,7 +259,6 @@ for (const input of document.querySelectorAll('.autodj-add-input')) {
 // --- Modo Fácil / Modo Pro (etapa 10) ---
 const modes = createModes({ autoDjRoot: $('#autodj'), autoDjView });
 if (modes.mode) modes.setMode(modes.mode);
-$('#to-easy').addEventListener('click', () => modes.setMode('easy'));
 
 // Dicas (💡): tocar num controle mostra o que ele faz.
 const tipLine = $('#tip');
@@ -274,31 +276,30 @@ function renderTipsButton() {
 if (modes.tips) tipLine.textContent = 'Dicas ligadas: toque em qualquer controle para saber o que ele faz.';
 renderTipsButton();
 
-// --- Desbloqueio do áudio (iOS) ---
-const overlay = $('#start-overlay');
+const playHistory = new PlayHistory();   // o que tocou, com hora e técnica
+
+// --- Tela Início e desbloqueio do áudio (iOS) ---
+const home = createHome($('#start-overlay'), {
+  library,
+  history: playHistory,
+  mode: () => modes.mode,
+  playing: referenceDeck,
+  enter: (mode) => modes.setMode(mode),
+  openLibrary,
+  openHistory: () => extrasView.openHistory(),
+  openVisual: () => nowPlaying.open(),
+  openCheck: () => practice.openCheck(),
+});
+for (const button of document.querySelectorAll('.open-home')) button.addEventListener('click', home.open);
+
 const audioStatus = $('#audio-status');
 let audioRunning = false;
-// A tela inicial some quando o som está liberado E o modo já foi escolhido.
-function renderOverlay() {
-  overlay.classList.toggle('is-hidden', audioRunning && Boolean(modes.mode));
-  for (const button of overlay.querySelectorAll('[data-mode]')) {
-    button.classList.toggle('is-current', button.dataset.mode === modes.mode);
-  }
-}
-const unlockAudio = setupAudioUnlock(ctx, (state) => {
+setupAudioUnlock(ctx, (state) => {
   audioRunning = state === 'running';
   audioStatus.textContent = audioRunning ? 'Som: ativo' : 'Som: pausado — toque na tela';
   audioStatus.classList.toggle('is-running', audioRunning);
-  // Se o sistema pausar o áudio (ex.: tela bloqueada), a tela de toque volta.
-  renderOverlay();
+  home.setAudio(audioRunning);
 });
-for (const button of overlay.querySelectorAll('[data-mode]')) {
-  button.addEventListener('click', () => {
-    unlockAudio();
-    modes.setMode(button.dataset.mode);
-    renderOverlay();
-  });
-}
 
 // --- Canais do mixer (EQ, filtro, volume) ---
 const channels = [
@@ -486,7 +487,6 @@ limiter.connect(masterSplit);
 
 // --- Gravar o set e histórico (etapa 11) ---
 const recorder = new SetRecorder(ctx, limiter); // grava o que a festa ouve
-const playHistory = new PlayHistory();
 const extrasView = createExtrasView({ recorder, history: playHistory, historyRoot: $('#history'), showMessage });
 
 // Registra no histórico quando a música que o público ouve muda.
@@ -624,7 +624,7 @@ const stageLight = createStageLight($('.stage-light'), [deckA, deckB], (deck) =>
   const { a, b } = curveGains(crossfader.curve, crossfader.position);
   return deck.isPlaying ? deck.volume * (deck === deckA ? a : b) : 0;
 });
-const startRecords = createStartRecords(overlay, library);
+const startRecords = createStartRecords($('#start-overlay'), library);
 
 // --- O que não pode parar se a tela parar ---
 const CLOCK_MS = 100;
@@ -658,6 +658,7 @@ function renderLoop() {
   autoDjView.update();
   nowPlaying.render();
   stageLight.render();
+  home.render();
   startRecords.render();
   phoneTabs.render();
   autoDjButton.classList.toggle('is-on', autoDj.enabled);
