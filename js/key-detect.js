@@ -31,8 +31,9 @@ const MAJOR_PROFILE = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.6
 const MINOR_PROFILE = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
 const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 
-export function detectKey(buffer) {
-  const analysis = chromagram(buffer);
+// from/to (s): só um trecho da música (padrão: ela toda).
+export function detectKey(buffer, from = 0, to = Infinity) {
+  const analysis = chromagram(buffer, from, to);
   if (!analysis) return null;
   const { chroma, tonality } = analysis;
 
@@ -70,8 +71,8 @@ export function toCamelot(tonic, minor) {
 
 // --- Croma ---------------------------------------------------------------------
 
-function chromagram(buffer) {
-  const mono = downsampledMono(buffer);
+function chromagram(buffer, from, to) {
+  const mono = downsampledMono(buffer, from, to);
   const rate = buffer.sampleRate / DOWNSAMPLE;
   const frames = Math.floor(mono.length / FRAME);
   if (frames < 4) return null;
@@ -150,15 +151,16 @@ function removeHarmonics(peaks) {
   }
 }
 
-function downsampledMono(buffer) {
+function downsampledMono(buffer, from, to) {
   const left = buffer.getChannelData(0);
   const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left;
-  const length = Math.min(buffer.length, Math.floor(MAX_SECONDS * buffer.sampleRate));
-  const out = new Float32Array(Math.floor(length / DOWNSAMPLE));
+  const start = Math.max(0, Math.floor(from * buffer.sampleRate));
+  const end = Math.min(buffer.length, Math.floor(Math.min(to, from + MAX_SECONDS) * buffer.sampleRate));
+  const out = new Float32Array(Math.max(0, Math.floor((end - start) / DOWNSAMPLE)));
   // Média de 4 amostras = filtro passa-baixas simples antes de reduzir.
   for (let i = 0; i < out.length; i++) {
     let sum = 0;
-    const j = i * DOWNSAMPLE;
+    const j = start + i * DOWNSAMPLE;
     for (let k = 0; k < DOWNSAMPLE; k++) sum += left[j + k] + right[j + k];
     out[i] = sum / (2 * DOWNSAMPLE);
   }

@@ -13,7 +13,10 @@ import { trackNameFromFile } from './format.js';
 import { computeWaveform } from './waveform-data.js';
 import { HOT_CUE_COUNT, wrapInLoop } from './deck-tools.js';
 import { detectSections, lowLevelsFrom } from './track-sections.js';
-import { measureLoudnessDb } from './loudness.js';
+import { measureLoudness } from './loudness.js';
+
+const GLIDE_PER_SECOND = 0.0008;
+const GLIDE_STEP_SECONDS = 0.1;
 
 export class Deck {
   constructor(ctx, destination, label) {
@@ -54,6 +57,7 @@ export class Deck {
     this.quantize = true;       // grudar na grade de batidas
 
     // Etapa 8b
+    this.glideTarget = null; // velocidade para onde está indo devagar (ver glideTo)
     this.nudge = 1;        // empurrão temporário na velocidade (1 = nenhum)
     this.slip = false;     // slip: ao sair do loop, volta para onde a música estaria
     this.slipAnchor = null;
@@ -144,6 +148,24 @@ export class Deck {
     this.#updateKeylock();
   }
 
+  // GLIDE: leva a velocidade até "target" bem devagar (0,08% por segundo), sem
+  // ninguém perceber. null = para onde está. updateGlide é chamado a cada quadro.
+  glideTo(target) {
+    this.glideTarget = target;
+    this.glideClock = this.ctx.currentTime;
+  }
+
+  updateGlide() {
+    if (this.glideTarget === null || !this.isPlaying) return;
+    const elapsed = this.ctx.currentTime - this.glideClock;
+    if (elapsed < GLIDE_STEP_SECONDS) return;
+    this.glideClock = this.ctx.currentTime;
+    const missing = this.glideTarget - this.rate;
+    const step = Math.min(Math.abs(missing), GLIDE_PER_SECOND * elapsed);
+    this.setRate(Math.abs(missing) <= step ? this.glideTarget : this.rate + Math.sign(missing) * step);
+    if (this.rate === this.glideTarget) this.glideTarget = null;
+  }
+
   // Correção manual do detector (ex.: leu 70 mas a música é 140).
   multiplyBpm(factor) {
     if (!this.tempo) return;
@@ -189,12 +211,13 @@ export class Deck {
       const data = await file.arrayBuffer();
       const buffer = await decode(this.ctx, data);
       this.waveform = computeWaveform(buffer);
-      this.loudnessDb = measureLoudnessDb(this.waveform); // para o auto-ganho
+      this.loudnessDb = measureLoudness(buffer); // para o auto-ganho
       this.buffer = buffer;
       this.name = trackNameFromFile(file.name);
       this.file = file; // para a capa (cover-art.js)
       this.offset = 0;
       this.rate = 1;
+      this.glideTarget = null;
       this.tempo = null;
       this.grid = null;
       this.loop = null;

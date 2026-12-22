@@ -1,11 +1,10 @@
-// Contas do Auto DJ (sem tela e sem áudio: testável no Node).
-//
-// chooseNext:    ordena as músicas da biblioteca pela que mais combina.
-// snapToPhrase:  acha o começo de frase mais perto de um instante.
-// (QUANDO e COMO a próxima entra fica em transition-planner.js.)
+// Contas do Auto DJ sobre UMA música (sem tela e sem áudio: testável no Node):
+//   entryDrop:    dá para entrar direto no drop?
+//   exitTime:     onde sair dela
+//   snapToPhrase: o começo de frase mais perto de um instante
+// (Qual música vem depois: set-brain.js. Como misturar: transition-planner.js.)
 
 import { beatIndexAt, beatTime } from './beatgrid.js';
-import { compatibility } from './compatibility.js';
 
 const PHRASE = 16;
 // Entrar direto no drop só faz sentido se ele está no começo da música.
@@ -13,6 +12,14 @@ const PHRASE = 16;
 // entrar ali pularia quase a música toda.
 const DROP_MAX_SHARE = 0.35;
 const DROP_MAX_SECONDS = 90;
+
+// Quanto tempo de cada música tocar. O DJ de festa quase nunca toca a música
+// inteira: sai depois de um refrão/drop, antes de a pista cansar.
+export const LENGTHS = [
+  { id: 'short', label: 'Curta', hint: 'cerca de 1 min 30', min: 60, max: 110 },
+  { id: 'normal', label: 'Normal', hint: 'até uns 4 min', min: 150, max: 240 },
+  { id: 'full', label: 'Inteira', hint: 'até o final', min: Infinity, max: Infinity },
+];
 
 // O drop da música, se der para entrar nele; senão null.
 export function entryDrop(summary) {
@@ -22,18 +29,18 @@ export function entryDrop(summary) {
   return drop <= DROP_MAX_SECONDS && drop <= DROP_MAX_SHARE * duration ? drop : null;
 }
 
-// Lista de candidatas (só as já analisadas), da que mais combina para a que menos.
-// Sem referência (nada tocando): começa pela de menor energia, para aquecer a pista.
-export function chooseNext(entries, reference, excludedIds) {
-  const ready = entries.filter((e) => e.status === 'ready' && e.summary && !excludedIds.has(e.id));
-  if (!reference) {
-    return ready
-      .map((entry) => ({ entry, match: null }))
-      .sort((a, b) => (a.entry.summary.energy ?? 5) - (b.entry.summary.energy ?? 5));
-  }
-  return ready
-    .map((entry) => ({ entry, match: compatibility(reference, entry.summary) }))
-    .sort((a, b) => (b.match?.score ?? 0) - (a.match?.score ?? 0));
+// Onde sair da música que está tocando (s), ou null = no final dela.
+// Procura o FIM DE UM DROP entre min e max segundos depois da entrada: ali a
+// música esvazia sozinha (entra o break) e abre espaço para a próxima.
+export function exitTime(summary, enteredAt, lengthId = 'normal') {
+  const length = LENGTHS.find((l) => l.id === lengthId) ?? LENGTHS[1];
+  if (!summary || !Number.isFinite(length.max)) return null;
+  const natural = summary.mixOutTime ?? summary.duration;
+  const latest = enteredAt + length.max;
+  if (natural <= latest) return null;
+  const ends = (summary.sections ?? [])
+    .filter((s) => s.kind === 'drop' && s.end >= enteredAt + length.min && s.end <= latest);
+  return ends.length ? ends[0].end : latest;
 }
 
 // O começo de frase (de 16) mais perto de "time".

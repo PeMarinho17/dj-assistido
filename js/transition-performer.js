@@ -121,10 +121,9 @@ export class TransitionPerformer {
     for (let i = 0; i < points; i++) {
       const b = (plan.lengthBeats * i) / (points - 1);
       const state = stateAt(b);
-      const gains = equalPowerGains(xfToPosition(state.xf));
-      // A posição já leva em conta quem sai (A ou B): 0 = só A, 1 = só B.
-      curves.xfA[i] = gains.a;
-      curves.xfB[i] = gains.b;
+      const { a, b: gainB } = channelGains(state, xfToPosition);
+      curves.xfA[i] = a;
+      curves.xfB[i] = gainB;
       curves.echo[i] = state.echo;
       curves.reverb[i] = state.reverb;
       for (const side of ['from', 'to']) {
@@ -176,6 +175,13 @@ export class TransitionPerformer {
     rate.setValueAtTime(from.rate, plan.startTime + b0 * plan.beatClock);
     rate.exponentialRampToValueAtTime(BRAKE_END_RATE, plan.startTime + b1 * plan.beatClock);
   }
+}
+
+// Volume dos lados A e B do crossfader neste instante da receita.
+function channelGains(state, xfToPosition) {
+  if (!state.level) return equalPowerGains(xfToPosition(state.xf));
+  const fromIsA = xfToPosition(0) === 0;
+  return fromIsA ? { a: state.level.from, b: state.level.to } : { a: state.level.to, b: state.level.from };
 }
 
 // O roll agenda a parada da fonte normal. Cancelou? Recria a fonte, no ponto

@@ -7,20 +7,27 @@
 //   3. Uns segundos antes do ponto de saída, agenda a transição (auto-transition.js
 //      já faz crossfader, troca de graves e filtro no tempo certo).
 //   4. A transição termina → a nova vira a atual → volta ao passo 2.
+//      Se ela entrou acelerada (ou freada) para casar com a outra, a velocidade
+//      volta aos poucos ao original: ninguém percebe e a voz não fica alterada.
+//
+// Quem pensa: set-brain.js (qual música, energia da noite), auto-dj-plan.js
+// (onde sair) e transition-planner.js (como misturar).
 //
 // Você pode: Pular (troca na próxima frase), Segurar (não troca até soltar),
 // Escolher a próxima, ou parar o Auto DJ (a música continua, o controle volta a você).
 
-import { chooseNext, entryDrop } from './auto-dj-plan.js';
+import { entryDrop, exitTime } from './auto-dj-plan.js';
 import { alignPlan, alignText } from './beat-align.js';
 import { compatibility } from './compatibility.js';
+import { rankNext, wantedEnergy } from './set-brain.js';
 import { planStyled } from './transition-planner.js';
 
 const SCHEDULE_AHEAD_SECONDS = 12;  // agenda a transição só perto da hora (dá para mudar de ideia)
+const GLIDE_STOP_SECONDS = 20;      // perto da transição a velocidade para de mudar
 
 export class AutoDj {
   // env: { ctx, decks: [A, B], crossfader, performer, library,
-  //        loadIntoDeck(entry, label), entryIdOf(label), reference(), onMessage(text) }
+  //        loadIntoDeck(entry, label), entryIdOf(label), reference(), onMessage(text), taste }
   constructor(env) {
     this.env = env;
     this.enabled = false;
@@ -35,6 +42,11 @@ export class AutoDj {
     this.endedPending = false;   // a música acabou e a próxima ainda não entrou
     this.history = [];           // técnicas usadas (mais recente primeiro): para variar
     this.styleChoice = 'auto';   // 'auto' = o Auto DJ escolhe; ou uma técnica fixa
+    this.intent = 'auto';        // para onde levar a energia (ver INTENTS)
+    this.length = 'normal';      // quanto tocar de cada música (ver LENGTHS)
+    this.enteredAt = 0;          // ponto da música atual em que ela entrou
+    this.lastDone = null;        // última transição feita (para você dar nota)
+    this.rankCache = { key: '', list: [] };
 
     for (const deck of env.decks) {
       deck.onEnded = () => this.#handleEnded(deck);
@@ -52,12 +64,44 @@ export class AutoDj {
     return this.env.library.entries.filter((e) => e.status === 'ready').length;
   }
 
+  // Quanto o set pede de energia agora (−2 a +2).
+  wanted() {
+    const energies = this.env.library.entries.filter((e) => e.status === 'ready').map((e) => e.summary.energy);
+    return wantedEnergy({
+      intent: this.intent,
+      current: this.env.reference()?.energy ?? 5,
+      energies,
+      playedCount: this.played.size,
+    });
+  }
+
   // Músicas sugeridas para depois da atual (melhor primeiro).
+  // A tela pergunta a cada quadro: só refaz a conta quando algo mudou.
   candidates() {
-    const exclude = new Set(this.played);
-    const currentId = this.current && this.env.entryIdOf(this.current.label);
-    if (currentId) exclude.add(currentId);
-    return chooseNext(this.env.library.entries, this.env.reference(), exclude);
+    const { library, reference, entryIdOf, taste } = this.env;
+    const currentId = this.current && entryIdOf(this.current.label);
+    const ref = reference();
+    const ready = library.entries.filter((e) => e.status === 'ready').length;
+    const key = [currentId, ref?.bpm.toFixed(1), ref?.camelot, this.played.size, ready, this.intent, this.votes ?? 0].join('|');
+    if (key !== this.rankCache.key) {
+      const exclude = new Set(this.played);
+      if (currentId) exclude.add(currentId);
+      const list = rankNext(library.entries, ref, exclude, {
+        wanted: this.wanted(),
+        bonus: (entry) => taste?.pairWeight(currentId, entry.id) ?? 1,
+      });
+      this.rankCache = { key, list };
+    }
+    return this.rankCache.list;
+  }
+
+  // Você gostou (ou não) da última transição: fica de lição para as próximas.
+  rateLast(good) {
+    if (!this.lastDone || this.lastDone.rated) return;
+    const { style, fromId, toId } = this.lastDone;
+    this.env.taste?.rate(style, fromId, toId, good);
+    this.lastDone.rated = true;
+    this.votes = (this.votes ?? 0) + 1;
   }
 
   // A escolhida por você, se já foi analisada; senão a que mais combina.
@@ -87,6 +131,7 @@ export class AutoDj {
     if (playing) {
       // Já tem música tocando: o Auto DJ continua a partir dela.
       this.current = playing;
+      this.enteredAt = playing.position;
       this.#markPlayed(playing);
       this.env.onMessage(`Auto DJ ligado: segue a partir de "${playing.name}".`);
       return;
@@ -147,15 +192,48 @@ export class AutoDj {
     }
   }
 
+  // Muda a intenção do set ("Subir", "Aquecer"…). Se a próxima carregada foi
+  // escolhida pelo Auto DJ e ainda não entrou, ele escolhe de novo.
+  setIntent(id) {
+    this.intent = id;
+    this.#repick();
+  }
+
+  setLength(id) {
+    this.length = id;
+    this.#cancelWaiting();
+  }
+
+  #cancelWaiting() {
+    const t = this.env.performer;
+    if (this.ourTransition && t.isWaiting) {
+      t.cancel();
+      this.ourTransition = null;
+    }
+  }
+
+  #repick() {
+    if (!this.enabled || this.pinnedId) return;
+    const t = this.env.performer;
+    if (t.isRunning && !t.isWaiting) return;
+    this.#cancelWaiting();
+    this.repick = true;
+  }
+
   tick() {
     if (!this.enabled || this.busy) return;
     const { performer: t, ctx } = this.env;
 
     // Transição nossa terminou (ou foi cancelada no meio pelo botão manual)?
     if (this.ourTransition && !t.isRunning) {
-      const { to } = this.ourTransition;
+      const { from, to, plan, name, fromId } = this.ourTransition;
       this.ourTransition = null;
       if (to.isPlaying) {
+        this.enteredAt = plan.toOffset;
+        this.lastDone = {
+          style: plan.style, label: plan.label, fromName: from.name, name, fromId,
+          toId: this.env.entryIdOf(to.label), report: plan.report, rated: false,
+        };
         this.current = to;
         this.#markPlayed(to);
       }
@@ -186,7 +264,8 @@ export class AutoDj {
     const currentId = this.env.entryIdOf(this.current.label);
     const pinnedReady = this.pinnedId && this.env.library.find(this.pinnedId)?.status === 'ready';
     const wrong = !next.isLoaded || !nextId || nextId === currentId || this.played.has(nextId)
-      || (pinnedReady && this.pinnedId !== nextId);
+      || (pinnedReady && this.pinnedId !== nextId) || this.repick;
+    this.repick = false;
     if (wrong) {
       this.#loadNext(next);
       return;
@@ -194,14 +273,18 @@ export class AutoDj {
     if (this.pinnedId === nextId) this.pinnedId = null;
 
     const summaries = this.#summaries(next);
-    const match = compatibility(this.env.reference(), summaries.to);
+    const match = compatibility(this.env.reference(), summaries.to, this.wanted());
     const plan = planStyled(this.current, next, summaries.from, summaries.to, ctx.currentTime, {
       immediate: this.skipRequested,
       history: this.history,
       forcedStyle: this.styleChoice === 'auto' ? null : this.styleChoice,
       keyLabel: match?.keyLabel ?? 'tom ?',
+      exitAt: exitTime(summaries.from, this.enteredAt, this.length),
+      styleWeight: (id) => this.env.taste?.styleWeight(id) ?? 1,
     });
+    plan.report = { match, change: plan.toRate - 1 };
     this.preview = { ...plan, name: next.name };
+    this.#glideHome(plan.startTime - ctx.currentTime);
     if (this.held) return;
     if (!this.skipRequested && plan.startTime - ctx.currentTime > SCHEDULE_AHEAD_SECONDS) return;
 
@@ -211,12 +294,21 @@ export class AutoDj {
     const note = alignText(aligned.align);
     if (note) this.env.onMessage(note);
     t.start(aligned, this.current, next, target);
-    this.ourTransition = { from: this.current, to: next, plan: aligned, name: next.name };
+    this.ourTransition = { from: this.current, to: next, plan: aligned, name: next.name, fromId: currentId };
     this.history = [plan.style, ...this.history].slice(0, 4);
     this.skipRequested = false;
   }
 
   // --- internos ---
+
+  // Volta a velocidade ao original aos poucos (o "glide" é do Deck).
+  // Perto da próxima transição ela para onde estiver, para as contas não mudarem.
+  #glideHome(secondsToPlan) {
+    const deck = this.current;
+    if (secondsToPlan < GLIDE_STOP_SECONDS) deck.glideTo(null);
+    else if (deck.rate !== 1 && deck.glideTarget === null) deck.glideTo(1);
+    deck.updateGlide();
+  }
 
   async #startFirst() {
     const entry = this.#pickNext();
@@ -233,6 +325,7 @@ export class AutoDj {
     this.env.crossfader.setPosition(0);
     deck.play();
     this.current = deck;
+    this.enteredAt = 0;
     this.#markPlayed(deck);
     this.env.onMessage(`Auto DJ ligado: começando com "${deck.name}" (a de menor energia, para aquecer).`);
   }
@@ -269,7 +362,8 @@ export class AutoDj {
     this.endedPending = false;
     const summaries = this.#summaries(next);
     next.setRate(1);
-    next.seek(entryDrop(summaries.to) ?? 0);
+    this.enteredAt = entryDrop(summaries.to) ?? 0;
+    next.seek(this.enteredAt);
     this.env.crossfader.setPosition(next === this.env.decks[1] ? 1 : 0);
     next.play();
     this.current = next;

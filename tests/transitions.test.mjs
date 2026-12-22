@@ -14,8 +14,9 @@ test('mesmo BPM, tom combinando: mistura longa', () => {
   assert.equal(best({}), 'blend');
 });
 
-test('tons chocando: filtro cruzado', () => {
-  assert.equal(best({ keyLabel: 'tom choca' }), 'filter');
+test('tons chocando: eco ou corte, para as duas quase não se cruzarem', () => {
+  assert.equal(best({ keyLabel: 'tom choca' }), 'echo');
+  assert.equal(best({ keyLabel: 'tom choca' }, ['echo']), 'cut');
 });
 
 test('BPM muito diferente: eco (e nunca uma mistura)', () => {
@@ -57,14 +58,30 @@ test('todas as receitas: valores dentro dos limites, do começo ao fim', () => {
   }
 });
 
-test('mistura longa: agudos, depois médios, depois graves', () => {
-  const s = (b) => STYLES.blend.state(b, { lengthBeats: 32 }, { low: 0, mid: 0, high: 0, filter: 0 });
-  assert.equal(s(8).to.high, 0);         // 1/4: agudos da nova já entraram
-  assert.equal(s(8).to.mid, KILL_DB);    //      médios ainda não
-  assert.equal(s(16).to.mid, 0);         // 1/2: médios entraram
-  assert.equal(s(20).to.low, KILL_DB);   //      grave ainda não
-  assert.equal(s(24.1).to.low, 0);       // 3/4: troca de grave
-  assert.equal(s(24.1).from.low, KILL_DB);
+test('misturas: um grave por vez, um médio por vez e nenhum buraco', () => {
+  const base = { low: 0, mid: 0, high: 0, filter: 0 };
+  for (const id of ['blend', 'bassSwap', 'filter']) {
+    for (const p of [{ lengthBeats: 40, swapBeat: 32, dropLanding: true }, { lengthBeats: 16, swapBeat: 8, dropLanding: false },
+      { lengthBeats: 32, swapBeat: 32, dropLanding: true }]) {
+      for (let b = 0; b <= p.lengthBeats; b += 0.125) {
+        const s = STYLES[id].state(b, p, base);
+        assert.ok(s.from.low + s.to.low <= KILL_DB + 1, `${id} dois graves no tempo ${b}`);
+        assert.ok(s.from.mid + s.to.mid <= -11.9, `${id} dois médios no tempo ${b}`);
+        assert.ok(Math.max(s.level.from, s.level.to) > 0.99, `${id} buraco no tempo ${b}`);
+      }
+      const end = STYLES[id].state(p.lengthBeats, p, base);
+      assert.deepEqual([end.level.from, end.level.to, end.to.low, end.to.mid, end.to.high, end.to.filter], [0, 1, 0, 0, 0, 0], id);
+    }
+  }
+});
+
+test('troca no drop: 2 tempos sem grave antes, para o drop bater mais', () => {
+  const p = { lengthBeats: 40, swapBeat: 32, dropLanding: true };
+  const s = (b) => STYLES.bassSwap.state(b, p, { low: 0, mid: 0, high: 0, filter: 0 });
+  assert.equal(s(29).from.low, 0);
+  assert.equal(s(31).from.low, KILL_DB);
+  assert.equal(s(31).to.low, KILL_DB);
+  assert.equal(s(32.1).to.low, 0);
 });
 
 test('nos cortes, a que sai está inteira até o 1 e some no 1', () => {
@@ -77,21 +94,23 @@ test('nos cortes, a que sai está inteira até o 1 e some no 1', () => {
   }
 });
 
-test('planejador, mistura: começa no outro e o drop cai no fim', () => {
+test('planejador, mistura: começa no outro e o grave troca no drop', () => {
   const plan = planStyled(deck(), deck({ position: 0 }), { mixOutTime: 150.3, energy: 6 }, { dropTime: 32.1, energy: 6 }, 1000,
     { forcedStyle: 'bassSwap', keyLabel: 'mesmo tom' });
   assert.equal(plan.style, 'bassSwap');
   assert.equal(plan.outPoint, 152);
   assert.equal(plan.startTime, 1000 + 142);
-  assert.equal(plan.lengthBeats, 32);
+  assert.equal(plan.swapBeat, 32);
+  assert.equal(plan.lengthBeats, 40);            // + 8 tempos para a que sai sumir
   assert.equal(plan.toOffset, 16);               // 32 tempos antes do drop (32 s)
-  assert.equal(plan.toStartTime + (32 - plan.toOffset), plan.endTime);
+  assert.equal(plan.toStartTime + (32 - plan.toOffset), plan.dropTime);
+  assert.equal(plan.dropTime, plan.startTime + 32 * plan.beatClock);
 });
 
 test('planejador, mistura longa de 64 quando cabe', () => {
   const plan = planStyled(deck(), deck(), { mixOutTime: 150, energy: 6 }, { dropTime: 40, energy: 6 }, 0,
     { forcedStyle: 'blend', keyLabel: 'mesmo tom' });
-  assert.equal(plan.lengthBeats, 64);
+  assert.equal(plan.swapBeat, 64);
   assert.equal(plan.toOffset, 8);
 });
 
@@ -124,4 +143,25 @@ test('planejador, sem grade: fade simples', () => {
   const plan = planStyled(deck({ grid: null }), deck({ grid: null }), { mixOutTime: 150 }, {}, 0);
   assert.equal(plan.style, 'fade');
   assert.equal(plan.duration, 4);
+});
+
+test('planejador, sem drop: o grave troca na frase em que o da nova entra', () => {
+  const phrases = { start: 0, phraseSeconds: 8, bass: [0.1, 1, 1, 1], level: [] };
+  const plan = planStyled(deck(), deck(), { mixOutTime: 152, energy: 6 }, { dropTime: null, energy: 6, phrases }, 0,
+    { forcedStyle: 'bassSwap', keyLabel: 'mesmo tom' });
+  assert.equal(plan.swapBeat, 16);
+  const early = planStyled(deck(), deck(), { mixOutTime: 152, energy: 6 },
+    { dropTime: null, energy: 6, phrases: { ...phrases, bass: [1, 1, 1, 1] } }, 0, { forcedStyle: 'bassSwap', keyLabel: 'mesmo tom' });
+  assert.equal(early.swapBeat, 8);
+});
+
+test('planejador: exitAt manda sair antes do final', () => {
+  const plan = planStyled(deck(), deck(), { mixOutTime: 180, energy: 6 }, { dropTime: 40, energy: 6 }, 0,
+    { exitAt: 96, forcedStyle: 'cut' });
+  assert.equal(plan.outPoint, 96);
+});
+
+test('gosto aprendido muda a escolha da técnica', () => {
+  const liked = rankStyles(ctxBase, [], (id) => (id === 'bassSwap' ? 1.3 : 0.8));
+  assert.equal(liked[0].id, 'bassSwap');
 });
