@@ -6,6 +6,8 @@
 
 let wakeLock = null;
 
+export const hasWakeLock = () => wakeLock !== null;
+
 export async function requestWakeLock() {
   if (!('wakeLock' in navigator) || wakeLock) return;
   try {

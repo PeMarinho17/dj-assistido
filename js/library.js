@@ -8,12 +8,16 @@
 import { fileKey, loadAnalysis, saveAnalysis } from './analysis-cache.js';
 import { coverFor } from './cover-art.js';
 import { trackNameFromFile } from './format.js';
+import { clearSongs, loadSongs, removeSong, saveSong } from './song-store.js';
 import { ANALYSIS_VERSION, analyzeFile } from './track-analyzer.js';
 
 export class Library {
-  constructor(ctx, onChange) {
+  // onReady(entry): chamado quando uma análise fica pronta (corrige a grade salva)
+  constructor(ctx, onChange, onReady = () => {}) {
     this.ctx = ctx;
     this.onChange = onChange;
+    this.onReady = onReady;
+    this.savedIds = new Set();   // já guardadas no aparelho
     this.entries = [];
     this.isWorking = false;
   }
@@ -26,6 +30,36 @@ export class Library {
     return this.entries.find((e) => e.status === 'analyzing') || null;
   }
 
+  // Traz de volta as músicas guardadas na última vez. Devolve quantas.
+  async restore() {
+    const files = await loadSongs();
+    for (const file of files) this.savedIds.add(fileKey(file));
+    if (files.length) this.addFiles(files);
+    return files.length;
+  }
+
+  remove(id) {
+    this.entries = this.entries.filter((e) => e.id !== id);
+    this.savedIds.delete(id);
+    removeSong(id);
+    this.onChange();
+  }
+
+  clear() {
+    this.entries = [];
+    this.savedIds.clear();
+    clearSongs();
+    this.onChange();
+  }
+
+  async #save(entry) {
+    if (this.savedIds.has(entry.id)) return;
+    if (await saveSong(entry.id, entry.file)) {
+      this.savedIds.add(entry.id);
+      this.onChange();
+    }
+  }
+
   // Devolve o item do arquivo (novo ou o que já existia).
   addFiles(files) {
     const added = [];
@@ -35,6 +69,7 @@ export class Library {
       if (!entry) {
         entry = { id, file, name: trackNameFromFile(file.name), status: 'waiting', summary: null };
         this.entries.push(entry);
+        this.#save(entry);
         // Capa: lida à parte (é rápida) e a tela atualiza quando chega.
         coverFor(file).then((cover) => { entry.cover = cover; if (cover) this.onChange(); });
       }
@@ -64,6 +99,7 @@ export class Library {
             : await analyzeFile(entry.file, this.ctx);
           if (entry.summary !== cached) saveAnalysis(entry.id, entry.summary);
           entry.status = 'ready';
+          this.onReady(entry);
         } catch (error) {
           console.warn('Falha ao analisar', entry.name, error);
           entry.status = 'error';

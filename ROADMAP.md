@@ -60,6 +60,16 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Capas das músicas e tela Visual
 - ✅ iPhone: abas Deck A / Mixer / Deck B, em pé e deitado
 
+## Etapa 13 — Teoria de DJ virou função ✅ (base: DJ Knowledge Base)
+- ✅ Auto DJ: energia da noite, tom do final da música, um grave e um "médio cheio" por vez, saída só enquanto a música tem corpo, técnica por contexto, notas que ensinam
+- ✅ Medidor de encaixe, SYNC que também encaixa a batida, troca de grave num toque
+- ✅ Aba EXTRAS: sons, freio, rebobinar, duplicar deck, 3 curvas de crossfader
+- ✅ Treino de batida e checagem da festa
+- ✅ Músicas e correções guardadas no aparelho; "Set pronto"
+- ✅ Stop protegido no ar; contagem até o drop; aviso "entre tons"
+- ⚠️ Falta ouvir em caixa de som; alguns pares ainda ficam com ~30 ms de diferença no bumbo
+- ❌ Detector de voz: testado e descartado (errava mais do que chutar)
+
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido
 - ❌ Controladora MIDI: o Safari do iPad não tem Web MIDI

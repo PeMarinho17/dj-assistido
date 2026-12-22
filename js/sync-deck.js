@@ -1,8 +1,10 @@
-// Ação de sincronizar: ajusta a velocidade de um deck para o BPM do outro e
+// Ação de sincronizar: ajusta a velocidade de um deck para o BPM do outro,
+// encaixa as batidas (se os dois tocam) e
 // devolve uma frase curta explicando o que mudou (a proposta pede que o
 // assistente sempre diga o que fez, sem mudar o tom "escondido").
 
 import { formatDecimal, formatSigned } from './format.js';
+import { snapPhase } from './phase-meter.js';
 import { BIG_CHANGE, SYNC_MAX, semitones, syncRate } from './tempo-sync.js';
 
 export function syncDeck(deck, master) {
@@ -24,6 +26,8 @@ export function syncDeck(deck, master) {
     `Deck ${deck.label} a ${formatDecimal(deck.currentBpm)} BPM`,
     `(velocidade ${formatSigned((rate - 1) * 100, 1, '%')}, tom ${formatSigned(semitones(rate), 1)} semitom).`,
   ];
+  // Os dois tocando? Além do BPM, põe batida em cima de batida.
+  if (deck.isPlaying && master.isPlaying && snapPhase(deck, master)) parts.push('Batidas encaixadas.');
   if (Math.abs(rate - 1) > BIG_CHANGE) {
     parts.push('Mudança grande: o tom vai ficar bem diferente.');
   }

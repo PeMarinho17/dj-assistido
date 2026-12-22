@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0b0a0e">
   <title>DJ Assistido</title>
-  <meta name="claude:search" content="App de DJ no navegador com Modo Fácil (o Auto DJ discoteca sozinho, botões grandes e dicas que mudam conforme o momento) e Modo Pro (dois decks completos, com dicas ao tocar em cada controle), trocando de modo sem parar o som; dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM, sync e entrada no começo da frase (beatgrid), troca de graves e filtro automáticos, mixer com EQ de 3 bandas e sliders multitoque (vários dedos ao mesmo tempo), pads de performance em cada deck (8 hot cues com cues automáticos de início, entrada, drop e saída; loops de ¼ a 32 tempos com slip; beat jump; quantize), pitch fino de ±8/16/50% com nudge e keylock (muda a velocidade sem mudar o tom), jog arrastando a waveform, waveform colorida por frequência (grave vermelho, médio verde, agudo azul) e partes da música marcadas (intro, drop, break, outro), página de efeitos sincronizados com a batida (eco, reverb, flanger, trans) por deck, botão SOS de emergência que põe a música num loop, medidores de volume (VU) do master e dos canais, limitador no master e auto-ganho que deixa as músicas no mesmo volume, pré-escuta no fone com botão CUE por canal (som dividido: esquerda = festa, direita = fone, ou placa de som de 4 saídas), mistura cue/master e volume do fone, biblioteca que analisa várias músicas (BPM, tom Camelot, energia, drop) e ordena pelas que combinam com a que está tocando, Auto DJ que toca a lista sozinho e escolhe entre 8 técnicas de transição (mistura longa com EQ, troca de grave, filtro cruzado, eco, loop roll, freio de vinil, reverb, corte no 1) conforme BPM, tom e energia, explicando o porquê, com botões Pular, Segurar e escolher a próxima, waveform rolando estilo CDJ e visão geral da faixa. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Funciona também no iPhone (em pé ou deitado, com abas Deck A, Mixer e Deck B). Tem uma tela Visual só para olhar enquanto toca (capa grande pulsando na batida, cores da capa no fundo, nome e artista, sem controles). Grava o set em arquivo, guarda o histórico (tracklist) do que tocou e pode ser instalado na Tela de Início. Visual escuro de controladora de DJ em paisagem, com pratos azul (A) e coral (B), capa (arte) de cada música nos decks, na biblioteca e no Auto DJ, ícones desenhados, botões grandes para toque no iPad e tela inicial ilustrada.">
+  <meta name="claude:search" content="App de DJ no navegador com Modo Fácil (o Auto DJ discoteca sozinho, botões grandes e dicas que mudam conforme o momento) e Modo Pro (dois decks completos, com dicas ao tocar em cada controle), trocando de modo sem parar o som; dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM, sync e entrada no começo da frase (beatgrid), troca de graves e filtro automáticos, mixer com EQ de 3 bandas e sliders multitoque (vários dedos ao mesmo tempo), pads de performance em cada deck (8 hot cues com cues automáticos de início, entrada, drop e saída; loops de ¼ a 32 tempos com slip; beat jump; quantize), pitch fino de ±8/16/50% com nudge e keylock (muda a velocidade sem mudar o tom), jog arrastando a waveform, waveform colorida por frequência (grave vermelho, médio verde, agudo azul) e partes da música marcadas (intro, drop, break, outro), página de efeitos sincronizados com a batida (eco, reverb, flanger, trans) por deck, botão SOS de emergência que põe a música num loop, medidores de volume (VU) do master e dos canais, limitador no master e auto-ganho que deixa as músicas no mesmo volume, pré-escuta no fone com botão CUE por canal (som dividido: esquerda = festa, direita = fone, ou placa de som de 4 saídas), mistura cue/master e volume do fone, biblioteca que analisa várias músicas (BPM, tom Camelot, energia, drop) e ordena pelas que combinam com a que está tocando, Auto DJ que toca a lista sozinho e escolhe entre 8 técnicas de transição (mistura longa com EQ, troca de grave, filtro cruzado, eco, loop roll, freio de vinil, reverb, corte no 1) conforme BPM, tom e energia, explicando o porquê, com botões Pular, Segurar e escolher a próxima, waveform rolando estilo CDJ e visão geral da faixa. Auto DJ com energia do set (noite toda, aquecer, manter, subir, descer), motivos de cada escolha e notas que ensinam o seu gosto; medidor de encaixe das batidas em milissegundos, troca de grave num toque, contagem até o drop, aba Extras com subida, impacto, sirene, buzina, freio, rebobinar, duplicar deck e curva do crossfader, treino de batida com nota, checagem antes da festa, ordem de set pronta e músicas guardadas no aparelho. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Funciona também no iPhone (em pé ou deitado, com abas Deck A, Mixer e Deck B). Tem uma tela Visual só para olhar enquanto toca (capa grande pulsando na batida, cores da capa no fundo, nome e artista, sem controles). Grava o set em arquivo, guarda o histórico (tracklist) do que tocou e pode ser instalado na Tela de Início. Visual escuro de controladora de DJ em paisagem, com pratos azul (A) e coral (B), capa (arte) de cada música nos decks, na biblioteca e no Auto DJ, ícones desenhados, botões grandes para toque no iPad e tela inicial ilustrada.">
   <!-- PWA: ícone e "app" na Tela de Início (ver manifest.json e sw.js) -->
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -80,7 +80,7 @@
       </button>
     </div>
     <p class="overlay-hint">Dá para trocar de modo depois, sem parar o som. O navegador só libera o som depois de um toque.</p>
-    <p class="app-version">Versão 19/12 · 7</p>
+    <p class="app-version">Versão 22/12 · 8</p>
   </div>
 
   <p class="rotate-hint">Gire o aparelho para a horizontal</p>
@@ -131,18 +131,19 @@
     </section>
 
     <section class="mixer">
-      <!-- Topo: abas + dicas + emergência -->
+      <!-- Topo: abas + emergência -->
       <div class="mixer-top">
         <div class="mixer-tabs">
           <button class="btn mixer-tab is-on" type="button" data-page="mixer">Mixer</button>
           <button class="btn mixer-tab" type="button" data-page="fx">Efeitos</button>
+          <button class="btn mixer-tab" type="button" data-page="extras">Extras</button>
         </div>
-        <button id="tips-toggle" class="btn btn-tips" type="button" data-icon="bulb" aria-label="Dicas: toque num controle para saber o que ele faz"></button>
         <button id="panic" class="btn btn-panic" type="button" data-icon="sos" aria-label="Emergência: loop na música que está tocando">SOS</button>
       </div>
 
       <!-- Master: medidor (esquerda/direita), luz do limitador e gravação (ver meters.js) -->
       <div class="master-meter">
+        <button id="tips-toggle" class="btn btn-tips" type="button" data-icon="bulb" aria-label="Dicas: toque num controle para saber o que ele faz"></button>
         <p id="audio-status" class="audio-status">Som: aguardando toque</p>
         <div class="master-bars">
           <div class="meter" id="meter-left"><div class="meter-fill"></div></div>
@@ -160,6 +161,18 @@
 
       <!-- Página EFEITOS: beat FX e auto-ganho (criados pelo fx-view.js) -->
       <div class="fx-page mixer-page" data-page="fx" hidden></div>
+
+      <!-- Página EXTRAS: sons, truques, treino (criados pelo extras-page.js) -->
+      <div class="extras-page mixer-page" data-page="extras" hidden></div>
+
+      <!-- Encaixe das batidas (phase-meter.js) + troca de grave num toque (bass-swap.js) -->
+      <div class="beat-row">
+        <div class="phase-meter">
+          <span class="phase-label">Encaixe das batidas</span>
+          <span class="phase-track"><span class="phase-needle" hidden></span></span>
+        </div>
+        <button id="bass-swap" class="btn btn-bass-swap" type="button" data-icon="swap">Trocar grave</button>
+      </div>
 
       <div class="crossfader">
         <span class="crossfader-label">A</span>
@@ -193,8 +206,11 @@
         <button class="btn open-visual" type="button" data-icon="visual" aria-label="Tela Visual: só a capa e o nome, sem controles">Visual</button>
         <button id="to-easy" class="btn btn-to-easy" type="button" data-icon="sparkle">Fácil</button>
       </div>
-      <p id="tip" class="tip" data-icon="bulb" hidden></p>
-      <p id="message" class="message" role="status"></p>
+      <!-- Avisos e dicas dividem o mesmo espaço (o aviso cobre a dica) -->
+      <div class="notice">
+        <p id="tip" class="tip" data-icon="bulb" hidden></p>
+        <p id="message" class="message" role="status"></p>
+      </div>
     </section>
 
     <section class="deck" id="deck-b">
@@ -275,10 +291,22 @@
         </div>
         <div class="autodj-progress"><span class="autodj-progress-bar"></span><span class="autodj-mark" hidden></span></div>
         <p class="autodj-time"></p>
+        <div class="autodj-rate" hidden>
+          <p class="autodj-rate-text"></p>
+          <button class="btn" type="button" data-rate="up" data-icon="like" aria-label="Gostei desta transição">Curti</button>
+          <button class="btn" type="button" data-rate="down" data-icon="dislike" aria-label="Não gostei desta transição">Não curti</button>
+        </div>
+        <p class="autodj-label">Para onde levar a pista</p>
+        <div class="autodj-styles autodj-intents" aria-label="Energia do set"></div>
         <p class="autodj-label">Plano</p>
         <p class="autodj-plan" role="status"></p>
-        <p class="autodj-label">Técnica de transição</p>
-        <div class="autodj-styles" aria-label="Técnica de transição"></div>
+        <details class="autodj-more">
+          <summary>Ajustes finos: tempo de cada música e técnica</summary>
+          <p class="autodj-label">Quanto tocar de cada música</p>
+          <div class="autodj-styles autodj-lengths" aria-label="Quanto tocar de cada música"></div>
+          <p class="autodj-label">Técnica de transição</p>
+          <div class="autodj-styles autodj-techniques" aria-label="Técnica de transição"></div>
+        </details>
       </div>
       <div class="autodj-side">
         <p class="autodj-label">Depois desta (toque para escolher)</p>
@@ -339,6 +367,26 @@
     <p class="library-empty history-empty">Ainda não tocou nada. Cada música que o público ouvir entra aqui, com a hora, o BPM, o tom e como ela entrou.</p>
   </section>
 
+  <!-- Treino de batida (trainer.js): barra por cima dos decks -->
+  <section id="trainer" class="trainer" hidden aria-label="Treino de batida">
+    <p class="trainer-text" role="status"></p>
+    <div class="trainer-buttons">
+      <button class="btn trainer-check" type="button" data-icon="check">Conferir</button>
+      <button class="btn trainer-new" type="button" data-icon="skip">Outra</button>
+      <button class="btn trainer-exit" type="button" data-icon="close">Sair</button>
+    </div>
+  </section>
+
+  <!-- Checagem antes da festa (gig-check.js) -->
+  <section id="checkup" class="library checkup" hidden aria-label="Checar a festa">
+    <header class="library-header">
+      <h2 class="library-heading">Checar a festa</h2>
+      <p class="library-status"></p>
+      <button class="btn library-close" type="button" data-icon="close">Fechar</button>
+    </header>
+    <ol class="checkup-list"></ol>
+  </section>
+
   <section id="library" class="library" hidden aria-label="Biblioteca">
     <header class="library-header">
       <h2 class="library-heading">Biblioteca</h2>
@@ -348,6 +396,7 @@
         <input class="file-input library-add-input" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.mp4,.wav,.aif,.aiff,.flac,.caf,.ogg,.oga,.opus,.webm">
       </label>
       <button class="btn open-history" type="button" data-icon="history">Histórico</button>
+      <button class="btn library-clear" type="button" data-icon="trash" aria-label="Tirar todas as músicas da biblioteca">Limpar</button>
       <button class="btn library-close" type="button" data-icon="close">Fechar</button>
     </header>
     <div class="library-toolbar">
@@ -356,7 +405,7 @@
     </div>
     <p class="library-reference"></p>
     <ol class="library-list"></ol>
-    <p class="library-empty">Toque em <b>Adicionar músicas</b> e selecione várias de uma vez (no app Arquivos, toque em "Selecionar"). O app descobre o BPM, o tom e a energia de cada uma.</p>
+    <p class="library-empty">Toque em <b>Adicionar músicas</b> e selecione várias de uma vez (no app Arquivos, toque em "Selecionar"). O app descobre o BPM, o tom e a energia de cada uma, e guarda tudo neste aparelho para a próxima vez.</p>
   </section>
 </body>
 </html>

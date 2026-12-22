@@ -1,12 +1,12 @@
 // Ponto de entrada: monta o grafo de áudio e liga a interface.
 //
 // Grafo:  Deck A ─┐
-//                 ├─ Crossfader (ganho A / ganho B) ─ Master ─ CueBus ─ Saída
-//         Deck B ─┘                                         (fone: ver cue-bus.js)
+//                 ├─ Crossfader ─ Master ─ grave mono ─ limitador ─ CueBus ─ Saída
+//         Deck B ─┘                                                  (fone: ver cue-bus.js)
 
 import { createAudioEngine } from './audio-engine.js';
 import { setupAudioUnlock } from './audio-unlock.js';
-import { Crossfader } from './crossfader.js';
+import { Crossfader, curveGains } from './crossfader.js';
 import { makeMultiTouch } from './touch-slider.js';
 import { Deck } from './deck.js';
 import { createDeckView } from './deck-view.js';
@@ -18,11 +18,12 @@ import { AutoTransition, planTransition } from './auto-transition.js';
 import { formatDecimal } from './format.js';
 import { planEntry } from './phrase-timing.js';
 import { syncDeck } from './sync-deck.js';
-import { alignEntry, alignText } from './beat-align.js';
+import { alignEntry, alignPlan, alignText } from './beat-align.js';
 import { areInSync, semitones } from './tempo-sync.js';
 import { Library } from './library.js';
 import { createLibraryView } from './library-view.js';
-import { shiftCamelot } from './compatibility.js';
+import { centsOff, compatibility, shiftCamelot } from './compatibility.js';
+import { hasWakeLock } from './wake-lock.js';
 import { AutoDj } from './auto-dj.js';
 import { createAutoDjView } from './auto-dj-view.js';
 import { SendFx } from './send-fx.js';
@@ -34,7 +35,7 @@ import { createFxView } from './fx-view.js';
 import { LevelMeter, createLimiter, createMeterBar, limiterReduction } from './meters.js';
 import { autoTrimDb } from './loudness.js';
 import { loopRange } from './deck-tools.js';
-import { beatIndexAt, beatTime } from './beatgrid.js';
+import { beatIndexAt, beatTime, nextPhraseStart } from './beatgrid.js';
 import { createModes } from './modes.js';
 import { setupTips } from './tips.js';
 import { SetRecorder } from './set-recorder.js';
@@ -43,6 +44,19 @@ import { createExtrasView } from './extras-view.js';
 import { STYLES } from './transition-styles.js';
 import { createNowPlayingView } from './now-playing-view.js';
 import { setupPhoneTabs } from './phone-tabs.js';
+import { planStyled } from './transition-planner.js';
+import { planSet } from './set-brain.js';
+import { Taste } from './taste.js';
+import { GridMemory } from './grid-memory.js';
+import { usedMegabytes } from './song-store.js';
+import { createPhaseMeter } from './phase-meter.js';
+import { BassSwap } from './bass-swap.js';
+import { createBassMono } from './bass-mono.js';
+import { Sfx } from './sfx.js';
+import { brake, spinback } from './deck-tricks.js';
+import { createExtrasPage } from './extras-page.js';
+import { Trainer } from './trainer.js';
+import { setupPracticeViews } from './practice-view.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -55,7 +69,12 @@ const autoTransition = new AutoTransition(ctx, crossfader);
 const messageEl = $('#message');
 const autoDjMessageEl = $('.autodj-message');
 // A mesma mensagem aparece no mixer (Pro) e na tela do Auto DJ (Fácil).
+// Some sozinha, para não ficar cobrindo as dicas.
+const MESSAGE_MS = 7000;
+let messageTimer = 0;
 const showMessage = (text) => {
+  clearTimeout(messageTimer);
+  messageTimer = setTimeout(() => showMessage(''), MESSAGE_MS);
   messageEl.textContent = text;
   autoDjMessageEl.textContent = text;
 };
@@ -66,24 +85,34 @@ let phraseBeats = 16;
 // --- Biblioteca ---
 // Qual item da biblioteca está em cada deck (para mostrar o tom e comparar).
 const deckEntryIds = { A: null, B: null };
-const library = new Library(ctx, () => libraryView?.markDirty());
+const gridMemory = new GridMemory();
+const taste = new Taste();
+const library = new Library(ctx, () => libraryView?.markDirty(), (entry) => {
+  const fixed = gridMemory.get(entry.id);   // BPM que você corrigiu numa outra vez
+  if (fixed) entry.summary = { ...entry.summary, bpm: fixed.bpm, bpmConfidence: 'alta' };
+});
 const entryOf = (deck) => library.find(deckEntryIds[deck.label]);
 
 // Tom que o deck está tocando AGORA: acelerar/frear muda o tom (sem keylock).
-function deckCamelot(deck) {
-  const key = entryOf(deck)?.summary?.key;
+// side: 'keyOut' = o tom do FINAL da música (medleys mudam de tom no caminho).
+function deckCamelot(deck, side) {
+  const summary = entryOf(deck)?.summary;
+  const key = summary?.[side] ?? summary?.key;
   if (!key || key.confidenceLabel === 'baixa') return null;
   if (deck.keylock) return key.camelot; // keylock: o tom não muda com a velocidade
   return shiftCamelot(key.camelot, semitones(deck.rate));
 }
 
+const BETWEEN_KEYS_CENTS = 35;
 // Texto do tom no deck: "8A", "8A?" (dúvida) ou "8A → 3A" (mudou com a velocidade).
 function deckKeyText(deck) {
   const key = entryOf(deck)?.summary?.key;
   if (!key) return '';
   if (key.confidenceLabel === 'baixa') return `tom ${key.camelot}?`;
   const now = deckCamelot(deck);
-  return now === key.camelot ? `tom ${key.camelot}` : `tom ${key.camelot} → ${now}`;
+  // Velocidade no meio do caminho entre dois tons: soa desafinado com qualquer uma.
+  const between = !deck.keylock && centsOff(semitones(deck.rate)) >= BETWEEN_KEYS_CENTS ? ' (entre tons)' : '';
+  return (now === key.camelot ? `tom ${key.camelot}` : `tom ${key.camelot} → ${now}`) + between;
 }
 
 // O SYNC de um deck sempre segue o OUTRO deck.
@@ -93,7 +122,14 @@ const actionsFor = (deck, other) => ({
   phraseBeats: () => phraseBeats,
   keyText: () => deckKeyText(deck),
   locked: () => padsLockReason(),
+  onAir: () => isOnAir(deck),
 });
+
+// O público está ouvindo este deck? (tocando, com volume e com o crossfader para ele)
+function isOnAir(deck) {
+  const { a, b } = curveGains(crossfader.curve, crossfader.position);
+  return deck.isPlaying && deck.volume > 0.05 && (deck === deckA ? a : b) > 0.1;
+}
 
 const views = [
   createDeckView(deckA, $('#deck-a'), showMessage, actionsFor(deckA, deckB)),
@@ -127,8 +163,9 @@ function referenceInfo() {
   return {
     deck: deck.label,
     name: deck.name,
-    bpm: deck.currentBpm,
-    camelot: deckCamelot(deck),
+    // A velocidade está voltando ao normal? Vale o BPM em que ela vai chegar.
+    bpm: deck.bpm * (deck.glideTarget ?? deck.rate),
+    camelot: deckCamelot(deck, 'keyOut'),
     energy: entryOf(deck)?.summary?.energy,
   };
 }
@@ -143,6 +180,14 @@ const libraryView = createLibraryView(library, $('#library'), {
   reference: referenceInfo,
   deckOf: (id) => (deckEntryIds.A === id ? 'A' : deckEntryIds.B === id ? 'B' : null),
   deckSignature: () => `${deckEntryIds.A}|${deckEntryIds.B}`,
+  setOrder: () => {
+    const deck = referenceDeck();
+    return planSet(library.entries, { first: deck && entryOf(deck)?.summary ? entryOf(deck) : null }).map((e) => e.id);
+  },
+  savedInfo: () => {
+    if (!library.entries.length || library.savedIds.size < library.entries.length) return '';
+    return ` · guardadas no aparelho${storageUsed ? ` (${storageUsed} MB)` : ''}`;
+  },
   canLoad: (label) => !decksByLabel[label].isPlaying && !decksByLabel[label].isLoading,
   async load(entry, label) {
     const deck = decksByLabel[label];
@@ -157,7 +202,14 @@ const libraryView = createLibraryView(library, $('#library'), {
   },
 });
 const libraryButton = $('#open-library');
-libraryButton.addEventListener('click', () => libraryView.open());
+let storageUsed = null;
+libraryButton.addEventListener('click', () => {
+  libraryView.open();
+  usedMegabytes().then((mb) => { storageUsed = mb; libraryView.markDirty(); });
+});
+library.restore().then((count) => {
+  if (count) showMessage(`Suas ${count} músicas da última vez estão na biblioteca.`);
+});
 
 // --- Auto DJ ---
 // Eco e reverb de cada deck: vão direto para o master (o "rabo" continua
@@ -178,6 +230,7 @@ const autoDj = new AutoDj({
   entryIdOf: (label) => deckEntryIds[label],
   reference: referenceInfo,
   onMessage: showMessage,
+  taste,
 });
 const autoDjView = createAutoDjView(autoDj, $('#autodj'), {
   keyText: deckKeyText,
@@ -288,8 +341,10 @@ if (ctx.audioWorklet) {
 // --- Limitador e medidores (etapa 9) ---
 // master → limitador → (CueBus) → saída. O limitador segura os picos em −1 dB.
 const limiter = createLimiter(ctx);
+const bassMono = createBassMono(ctx);   // subgrave no centro (ver bass-mono.js)
 master.disconnect();
-master.connect(limiter);
+master.connect(bassMono.input);
+bassMono.output.connect(limiter);
 const masterSplit = ctx.createChannelSplitter(2); // ligado depois do CueBus (ver abaixo)
 const masterMeters = [new LevelMeter(ctx, masterSplit, 0), new LevelMeter(ctx, masterSplit, 1)];
 const meterBars = [
@@ -357,6 +412,68 @@ function panic() {
   }
 }
 
+// --- Encaixe, troca de grave, sons e treino ---
+const phaseMeter = createPhaseMeter($('.phase-meter'), deckA, deckB);
+const bassSwap = new BassSwap(ctx);
+bassSwap.onDone = () => { for (const channel of channels) channel.syncFromState(); };
+$('#bass-swap').addEventListener('click', () => {
+  showMessage(padsLockReason() || bassSwap.swap(deckA, deckB, referenceDeck()));
+});
+
+const sfx = new Sfx(ctx, master);
+const RISER_MIN_SECONDS = 3;
+// Quando a subida termina: no próximo começo de frase da música no ar.
+function riserEnd() {
+  const deck = referenceDeck();
+  const now = ctx.currentTime;
+  if (!deck?.grid) return now + 4;
+  const phrase = nextPhraseStart(deck.grid, deck.position + RISER_MIN_SECONDS * deck.rate, 16);
+  return now + (phrase - deck.position) / deck.rate;
+}
+function cloneDeck(from, to) {
+  to.cloneFrom(from);
+  to.autoCuesFor = to.waveform;
+  deckEntryIds[to.label] = deckEntryIds[from.label];
+}
+const trick = (action, name) => () => {
+  if (padsLockReason()) return padsLockReason();
+  const deck = referenceDeck();
+  return deck && action(deck) ? `${name} no deck ${deck.label}: solte a outra música!` : `${name}: precisa de uma música tocando.`;
+};
+const trainer = new Trainer({ deckA, deckB, crossfader, cloneDeck, onChange: () => practice.render() });
+const practice = setupPracticeViews({ trainer, showMessage, checkInfo: () => ({
+  entries: library.entries,
+  audioRunning: ctx.state === 'running',
+  savedCount: library.savedIds.size,
+  online: navigator.onLine,
+  limiterOn: true,
+  wakeLock: hasWakeLock(),
+}) });
+createExtrasPage($('.extras-page'), crossfader, {
+  riser: () => {
+    const end = riserEnd();
+    sfx.riser(end);
+    return `Subida de ${formatDecimal(end - ctx.currentTime)} s: a pancada cai no começo da frase.`;
+  },
+  impact: () => sfx.impact(),
+  sirenOn: () => sfx.startSiren(),
+  sirenOff: () => sfx.stopSiren(),
+  horn: () => sfx.horn(),
+  brake: trick(brake, 'Freio'),
+  spinback: trick(spinback, 'Rebobinar'),
+  duplicate: () => {
+    if (padsLockReason()) return padsLockReason();
+    const from = referenceDeck() ?? [deckA, deckB].find((d) => d.isLoaded);
+    const to = from === deckA ? deckB : deckA;
+    if (!from?.isLoaded || from.isLoading) return 'Duplicar: carregue uma música primeiro.';
+    if (to.isPlaying) return `Duplicar: o deck ${to.label} está tocando. Pare ele antes.`;
+    cloneDeck(from, to);
+    return `A mesma música está no deck ${to.label}, no mesmo ponto: use para repetir o drop ou fazer cortes.`;
+  },
+  train: () => (padsLockReason() || practice.startTraining()),
+  check: () => practice.openCheck(),
+}, showMessage);
+
 // --- Pré-escuta no fone (CUE) ---
 const cueBus = new CueBus(ctx, limiter, [deckA, deckB]);
 // Só agora: o CueBus desliga tudo que sai do limitador quando nasce.
@@ -402,14 +519,19 @@ phraseButton.addEventListener('click', () => {
 const autoButton = $('#auto-transition');
 autoButton.addEventListener('click', () => {
   // Durante a transição, o mesmo botão vira "Cancelar".
-  if (autoTransition.isRunning) {
-    autoTransition.cancel();
+  if (autoTransition.isRunning || performer.isRunning) {
+    (performer.isRunning ? performer : autoTransition).cancel();
     showMessage('Transição cancelada: os dois decks seguem tocando, o crossfader é seu.');
     return;
   }
   const plan = planTransition(deckA, deckB, crossfader.position);
   if (plan.error) {
     showMessage(plan.error);
+    return;
+  }
+  // A outra ainda não toca e as duas têm batida: usa as técnicas do Auto DJ.
+  if (!plan.to.isPlaying && plan.from.grid && plan.to.grid) {
+    startStyledTransition(plan);
     return;
   }
   // 1) Sincroniza o BPM da música nova com a que está tocando.
@@ -426,6 +548,23 @@ autoButton.addEventListener('click', () => {
   showMessage(`Transição ${plan.from.label} → ${plan.to.label}. ${when} ${syncInfo} ${alignText(timing.align)}`.trim());
   autoTransition.start(plan, timing);
 });
+
+// O botão "Transição automática" pensa como o Auto DJ: escolhe a técnica pelo
+// BPM, tom e energia das duas, e entra na próxima frase.
+const manualHistory = [];
+function startStyledTransition({ from, to, target }) {
+  const summaries = { from: entryOf(from)?.summary, to: entryOf(to)?.summary };
+  const match = summaries.to ? compatibility(referenceInfo(), summaries.to) : null;
+  const plan = alignPlan(planStyled(from, to, summaries.from, summaries.to, ctx.currentTime, {
+    immediate: true,
+    history: manualHistory,
+    keyLabel: match?.keyLabel ?? 'tom ?',
+    styleWeight: (id) => taste.styleWeight(id),
+  }), from, to);
+  performer.start(plan, from, to, target);
+  manualHistory.unshift(plan.style);
+  showMessage(`${plan.label}: ${plan.describe}. Por quê: ${plan.reason}.`);
+}
 
 // --- Tela Visual: só a capa e o nome, sem controles ---
 // Mostra o deck que o público está ouvindo (o mesmo do histórico).
@@ -450,7 +589,24 @@ const phoneTabs = setupPhoneTabs($('.phone-tabs'), [deckA, deckB]);
 // --- Atualiza a tela a cada quadro ---
 let wasRunning = false;
 
+// Correções de grade: guarda as que você acabou de fazer e reaplica as antigas.
+function rememberGrid(deck) {
+  const id = deckEntryIds[deck.label];
+  if (!id || !deck.grid) return;
+  if (deck.gridTouched) {
+    deck.gridTouched = false;
+    gridMemory.save(id, deck.grid);
+    const entry = library.find(id);
+    if (entry?.summary) entry.summary = { ...entry.summary, bpm: deck.bpm };
+  } else if (deck.gridCheckedFor !== deck.waveform) {
+    const saved = gridMemory.get(id);
+    if (saved) deck.applyGrid(saved);
+  }
+  deck.gridCheckedFor = deck.waveform;
+}
+
 function renderLoop() {
+  for (const deck of [deckA, deckB]) rememberGrid(deck);
   autoDj.tick();
   for (const view of views) view.render();
   for (const deck of [deckA, deckB]) {
@@ -460,6 +616,7 @@ function renderLoop() {
   }
   for (const view of padViews) view.render();
   fxView.render();
+  phaseMeter.render();
   observeHistory();
   extrasView.render();
   for (const render of meterBars) render();
@@ -493,13 +650,14 @@ function renderLoop() {
   if (wasRunning && !running) for (const channel of channels) channel.syncFromState();
   wasRunning = running;
 
-  const waiting = autoTransition.isWaiting;
+  const active = performer.isRunning ? performer : autoTransition;
+  const waiting = active.isWaiting;
   autoButton.classList.toggle('is-running', running && !waiting);
   autoButton.classList.toggle('is-waiting', waiting);
   if (waiting) {
-    autoButton.textContent = `Entra na frase em ${formatDecimal(autoTransition.secondsToStart)} s — cancelar`;
+    autoButton.textContent = `Entra na frase em ${formatDecimal(active.secondsToStart)} s — cancelar`;
   } else if (running) {
-    autoButton.textContent = `Cancelar transição (${Math.ceil(autoTransition.secondsLeft)} s)`;
+    autoButton.textContent = `Cancelar transição (${Math.ceil(active.secondsLeft)} s)`;
   } else {
     autoButton.textContent = 'Transição automática';
   }
@@ -517,4 +675,4 @@ if ('serviceWorker' in navigator) {
 
 // Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
 // Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
-window.dj = { ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory };
+window.dj = { ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, trainer, sfx, taste, bassSwap };

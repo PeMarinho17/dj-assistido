@@ -7,6 +7,8 @@
 //   canLoad(label)        → false se o deck está tocando (não corta a música da festa)
 //   load(entry, label)    → carrega no deck
 //   deckOf(id)            → 'A' / 'B' se a música está num deck, senão null
+//   setOrder()            → ids na ordem do set planejado (ver set-brain.js)
+//   savedInfo()           → texto sobre o que está guardado no aparelho
 //   deckSignature()       → muda quando trocam as músicas dos decks (para redesenhar)
 
 import { compatibility } from './compatibility.js';
@@ -15,6 +17,7 @@ import { formatDecimal, formatTime } from './format.js';
 
 const SORTS = {
   match: { label: 'Combina', compare: (a, b) => (b.match?.score ?? -1) - (a.match?.score ?? -1) },
+  set: { label: 'Set pronto', compare: (a, b) => a.place - b.place },
   bpm: { label: 'BPM', compare: (a, b) => (a.entry.summary?.bpm ?? 999) - (b.entry.summary?.bpm ?? 999) },
   key: { label: 'Tom', compare: (a, b) => keyOrder(a.entry) - keyOrder(b.entry) },
   energy: { label: 'Energia', compare: (a, b) => (b.entry.summary?.energy ?? 0) - (a.entry.summary?.energy ?? 0) },
@@ -55,7 +58,27 @@ export function createLibraryView(library, root, actions) {
     addInput.value = '';
   });
 
+  // Limpar: pede um segundo toque (apaga também do aparelho).
+  const clearButton = root.querySelector('.library-clear');
+  let clearArmed = 0;
+  clearButton.addEventListener('click', () => {
+    if (Date.now() - clearArmed < 4000) {
+      library.clear();
+      clearArmed = 0;
+      clearButton.textContent = 'Limpar';
+      return;
+    }
+    clearArmed = Date.now();
+    clearButton.textContent = 'Apagar tudo?';
+    setTimeout(() => { clearButton.textContent = 'Limpar'; }, 4000);
+  });
+
   list.addEventListener('click', (e) => {
+    const removeButton = e.target.closest('.track-remove');
+    if (removeButton) {
+      library.remove(removeButton.closest('[data-id]').dataset.id);
+      return;
+    }
     const button = e.target.closest('[data-load]');
     if (!button || button.disabled) return;
     const entry = library.find(button.closest('[data-id]').dataset.id);
@@ -89,9 +112,11 @@ export function createLibraryView(library, root, actions) {
     const ready = library.entries.filter((e) => e.status === 'ready').length;
     status.textContent = pending
       ? `Analisando ${ready + 1} de ${library.entries.length}${current ? `: ${current.name}` : ''}…`
-      : `${library.entries.length} música${library.entries.length === 1 ? '' : 's'}`;
+      : `${library.entries.length} música${library.entries.length === 1 ? '' : 's'}${actions.savedInfo()}`;
 
-    reference.textContent = ref
+    reference.textContent = sort === 'set'
+      ? 'Set pronto: uma ordem para a noite toda (aquece, sobe até o pico e fecha), com tom e BPM combinando de uma para a outra.'
+      : ref
       ? `Comparando com o Deck ${ref.deck}: ${ref.name} — ${formatDecimal(ref.bpm)} BPM · ${ref.camelot || 'tom ?'}`
       : 'Toque uma música num deck para ver quais combinam com ela.';
 
@@ -101,13 +126,15 @@ export function createLibraryView(library, root, actions) {
     }
 
     const query = normalize(search.value);
+    const order = sort === 'set' ? actions.setOrder() : [];
+    const placeOf = (id) => { const i = order.indexOf(id); return i < 0 ? 9999 : i; };
     const rows = library.entries
       .filter((entry) => !query || normalize(entry.name).includes(query))
       .map((entry) => {
         const inDeck = actions.deckOf(entry.id);
         // A música que já está num deck não é comparada com ela mesma.
         const match = ref && entry.summary && !inDeck ? compatibility(ref, entry.summary) : null;
-        return { entry, match, inDeck };
+        return { entry, match, inDeck, place: placeOf(entry.id) };
       })
       .sort(SORTS[activeSort].compare);
 
@@ -115,25 +142,37 @@ export function createLibraryView(library, root, actions) {
     list.replaceChildren(...rows.map((row) => renderRow(row, ref)));
   }
 
-  function renderRow({ entry, match, inDeck }, ref) {
+  function renderRow({ entry, match, inDeck, place }, ref) {
     const li = document.createElement('li');
     li.className = 'track-row';
     li.dataset.id = entry.id;
     const s = entry.summary;
 
     li.append(
-      inDeck
+      sort === 'set' && place < 9999
+        ? cell('track-match', `${place + 1}º`, 'is-boa')
+        : inDeck
         ? cell('track-match', `no ${inDeck}`, 'is-loaded')
         : cell('track-match', match ? match.label : '', match ? `is-${match.label}` : ''),
-      nameCell(entry),
+      nameCell(entry, match),
       cell('track-bpm', s?.bpm ? formatDecimal(s.bpm) : statusText(entry)),
       keyCell(s),
       energyCell(s),
       loadButton('A', ref),
       loadButton('B', ref),
+      removeButton(entry, inDeck),
     );
-    if (match) li.title = `${match.keyLabel}, velocidade ${formatDecimal((match.rate - 1) * 100)}%`;
     return li;
+  }
+
+  function removeButton(entry, inDeck) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-small btn-icon track-remove';
+    button.dataset.icon = 'close';
+    button.disabled = Boolean(inDeck);
+    button.setAttribute('aria-label', `Tirar "${entry.name}" da biblioteca`);
+    return button;
   }
 
   function loadButton(label, ref) {
@@ -154,7 +193,7 @@ export function createLibraryView(library, root, actions) {
   return { open, close, update, markDirty, get isOpen() { return !root.hidden; } };
 }
 
-function nameCell(entry) {
+function nameCell(entry, match) {
   const info = document.createElement('div');
   info.className = 'track-info';
   const div = document.createElement('div');
@@ -166,7 +205,9 @@ function nameCell(entry) {
   const details = document.createElement('span');
   details.className = 'track-details';
   const s = entry.summary;
-  if (s) {
+  if (match) {
+    details.textContent = match.reasons.join(' · ');   // por que combina (ou não)
+  } else if (s) {
     const parts = [formatTime(s.duration)];
     if (s.dropTime != null) parts.push(`drop ${formatTime(s.dropTime)}`);
     if (s.mixOutTime != null) parts.push(`saída ${formatTime(s.mixOutTime)}`);

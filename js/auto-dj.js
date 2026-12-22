@@ -327,7 +327,7 @@ export class AutoDj {
     this.current = deck;
     this.enteredAt = 0;
     this.#markPlayed(deck);
-    this.env.onMessage(`Auto DJ ligado: começando com "${deck.name}" (a de menor energia, para aquecer).`);
+    this.env.onMessage(`Auto DJ ligado: começando com "${deck.name}" (calma e boa de emendar).`);
   }
 
   async #loadNext(deck) {

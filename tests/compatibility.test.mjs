@@ -47,7 +47,7 @@ test('tom com confiança baixa não pesa', () => {
   assert.equal(result.keyLabel, 'tom ?');
 });
 
-test('BPM longe: entra por corte, no tom original, e o tom pesa menos', () => {
+test('BPM longe, no tom original, e o tom pesa menos', () => {
   const result = compatibility({ bpm: 128, camelot: '8A', energy: 6 }, track(100, '8A'));
   assert.equal(result.canMix, false);
   assert.equal(result.shiftedKey, '8A');

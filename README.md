@@ -39,7 +39,7 @@ Abra http://localhost:8000
 | `js/deck-view.js` | Liga um deck aos botões da tela |
 | `js/waveform-data.js` | Resume o áudio em picos/volume para desenhar |
 | `js/waveform-view.js` | Desenha a waveform com zoom e a visão geral (tocar = pular) |
-| `js/crossfader.js` | Crossfader com curva equal-power |
+| `js/crossfader.js` | Crossfader com 3 curvas: Suave (equal-power), Cheia e Corte |
 | `js/auto-transition.js` | Transição automática de 8 s |
 | `js/audio-params.js` | Muda ganhos com uma rampa curta, sem estalos |
 | `js/format.js` | Funções pequenas de texto (tempo, nome) |
@@ -59,7 +59,7 @@ Abra http://localhost:8000
 | `js/analysis-cache.js` | Guarda as análises no aparelho (IndexedDB) |
 | `js/library.js` | Lista de músicas e fila de análise (uma por vez) |
 | `js/library-view.js` | Tela da biblioteca (busca, ordenar, carregar no A/B) |
-| `js/auto-dj-plan.js` | Contas do Auto DJ: qual música vem depois |
+| `js/auto-dj-plan.js` | Contas do Auto DJ: quanto tocar de cada música e onde sair |
 | `js/transition-styles.js` | As 8 técnicas de transição (receitas tempo a tempo) e a escolha pelo contexto |
 | `js/transition-planner.js` | Planeja a transição: qual técnica, quando, de onde a nova entra (casando o drop) |
 | `js/transition-performer.js` | Executa a técnica no motor de áudio (curvas de crossfader, EQ, filtro, eco, roll, freio) |
@@ -72,7 +72,7 @@ Abra http://localhost:8000
 | `js/beat-fx.js` | Efeitos no ritmo por deck: ECO, REVERB, FLANGER, TRANS (¼ a 4 tempos) |
 | `js/fx-view.js` | Página EFEITOS do mixer (deck, efeito, tamanho, quantidade, ON, auto-ganho) |
 | `js/meters.js` | Limitador do master (segura em −1 dB) e medidores de volume (VU) |
-| `js/loudness.js` | Auto-ganho: mede o volume do "corpo" da música e iguala todas |
+| `js/loudness.js` | Auto-ganho: mede o volume como o ouvido (norma BS.1770, LUFS) e iguala todas |
 | `js/modes.js` | Modo Fácil × Modo Pro (troca só a tela; o som continua) e a escolha salva no aparelho |
 | `js/cover-art.js` | Capa (arte) que vem dentro do arquivo: MP3 (ID3), M4A e FLAC. Mostra nos decks, na biblioteca e no Auto DJ |
 | `js/phone-tabs.js` | No iPhone: abas embaixo (Deck A / Mixer / Deck B) que mostram uma parte por vez |
@@ -87,6 +87,20 @@ Abra http://localhost:8000
 | `manifest.json`, `sw.js`, `icons/` | Instalar na Tela de Início e abrir sem internet (só no endereço próprio do app) |
 | `js/cue-bus.js` | Pré-escuta no fone: divide o som (esquerda = festa, direita = fone) ou usa placa de 4 saídas |
 | `js/cue-view.js` | Botões 🎧 CUE dos canais e controles do fone (modo, mistura, volume) |
+| `js/set-brain.js` | Cérebro do set: arco de energia da noite, a melhor próxima (olhando também a seguinte) e o "Set pronto" |
+| `js/phrase-map.js` | Mapa da música frase a frase: onde há grave, onde está vazia, até onde ela aguenta sair |
+| `js/taste.js` | Aprende com as notas (Curti / Não curti) das transições |
+| `js/beat-phase.js`, `js/beat-align.js` | Alinham o bumbo da nova com o da que toca, medindo o áudio |
+| `js/phase-meter.js` | Medidor de encaixe das batidas, em milissegundos |
+| `js/bass-swap.js` | Botão "Trocar grave": troca no próximo compasso |
+| `js/bass-mono.js` | Subgrave no centro (melhor em caixa de som de festa) |
+| `js/sfx.js` | Sons de festa feitos na hora: subida, impacto, sirene, buzina |
+| `js/deck-tricks.js` | Freio e rebobinar |
+| `js/extras-page.js` | Aba EXTRAS do mixer |
+| `js/trainer.js`, `js/practice-view.js` | Treino de batida (beatmatching de ouvido) com nota |
+| `js/gig-check.js` | Checagem automática antes da festa |
+| `js/song-store.js` | Guarda as músicas no aparelho (IndexedDB) |
+| `js/grid-memory.js` | Lembra as correções de BPM e de "1" que você fez |
 | `js/auto-dj.js` | Auto DJ: carrega, sincroniza e agenda as transições sozinho (Pular, Segurar, Escolher) |
 | `js/auto-dj-view.js` | Tela simples do Auto DJ (tocando agora, plano, próximas, botões grandes) |
 | `tests/` | Testes no Node com músicas sintéticas (house, trap, mandelão) |
@@ -128,8 +142,8 @@ com tamborzão 3-3-2 e ruído) para conferir BPM e confiança sem arquivos reais
 |---|---|
 | Mistura longa (EQ em etapas) | mesmo BPM, tons que combinam, energia parecida |
 | Troca de grave | mesmo BPM (o clássico de clube) |
-| Filtro cruzado | mesmo BPM, mas tons que chocam |
-| Eco (echo out) | BPM muito diferente, ou energia descendo |
+| Filtro cruzado | mesmo BPM, para variar |
+| Eco (echo out) | BPM muito diferente, tons que chocam, ou energia descendo |
 | Loop roll | energia subindo, nova com drop |
 | Freio de vinil | troca de clima / BPM muito diferente |
 | Lavagem de reverb | energia descendo bastante |

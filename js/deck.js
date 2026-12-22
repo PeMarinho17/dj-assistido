@@ -17,6 +17,7 @@ import { measureLoudness } from './loudness.js';
 
 const GLIDE_PER_SECOND = 0.0008;
 const GLIDE_STEP_SECONDS = 0.1;
+const SHIFT_LEAD_SECONDS = 0.05;
 
 export class Deck {
   constructor(ctx, destination, label) {
@@ -171,11 +172,28 @@ export class Deck {
     if (!this.tempo) return;
     this.tempo = { ...this.tempo, bpm: this.tempo.bpm * factor };
     this.#updateGrid(); // BPM novo = grade nova
+    this.gridTouched = true;
+  }
+
+  // Move a grade inteira alguns milissegundos (ajuste fino, de ouvido).
+  shiftGrid(seconds) {
+    if (!this.grid) return;
+    this.grid = { ...this.grid, firstBeat: this.grid.firstBeat + seconds };
+    this.gridTouched = true;
+  }
+
+  // Grade que você corrigiu numa outra vez (ver grid-memory.js).
+  applyGrid({ bpm, firstBeat, phraseOffset }) {
+    if (!this.tempo) return;
+    this.tempo = { ...this.tempo, bpm, confidenceLabel: 'alta' };
+    this.grid = { bpm, period: 60 / bpm, firstBeat, phraseOffset, phraseConfidence: 1 };
   }
 
   // Correção manual: a batida mais perto da agulha vira o começo de uma frase.
   setPhraseStartHere() {
-    if (this.grid) this.grid = withPhraseStartAt(this.grid, this.position);
+    if (!this.grid) return;
+    this.grid = withPhraseStartAt(this.grid, this.position);
+    this.gridTouched = true;
   }
 
   #updateGrid() {
@@ -220,6 +238,7 @@ export class Deck {
       this.glideTarget = null;
       this.tempo = null;
       this.grid = null;
+      this.gridTouched = false;  // você corrigiu a grade? (ver grid-memory.js)
       this.loop = null;
       this.slipAnchor = null;
       this.nudge = 1;
@@ -279,6 +298,54 @@ export class Deck {
       this.slipAnchor = null;
     }
     if (wasPlaying) this.play();
+  }
+
+  // Anda alguns milissegundos SEM parar o som (para encaixar a batida): a fonte
+  // atual e a nova trocam no mesmo instante do relógio do áudio.
+  shiftBy(seconds) {
+    if (!this.isPlaying || this.loop) return;
+    const at = this.ctx.currentTime + SHIFT_LEAD_SECONDS;
+    const target = this.position + SHIFT_LEAD_SECONDS * this.#playbackRate + seconds;
+    if (target < 0 || target >= this.duration) return;
+    const old = this.source;
+    old.onended = null;
+    old.stop(at);
+    this.source = null;
+    this.isPlaying = false;
+    this.offset = target;
+    this.play(at);
+  }
+
+  // Entrega a fonte que está tocando para um efeito (freio, rebobinar) e deixa
+  // o deck pausado no ponto em que estava.
+  releaseSource() {
+    this.offset = this.position;
+    const source = this.source;
+    source.onended = null;
+    this.source = null;
+    this.isPlaying = false;
+    this.slipAnchor = null;
+    this.glideTarget = null;
+    return source;
+  }
+
+  // DUPLICAR (instant doubles): a mesma música do outro deck, no mesmo ponto e
+  // na mesma velocidade. O áudio decodificado é compartilhado: não gasta memória.
+  cloneFrom(other) {
+    this.stop();
+    for (const field of ['buffer', 'waveform', 'loudnessDb', 'name', 'file', 'tempo', 'grid', 'rate', 'gridTouched']) {
+      this[field] = other[field];
+    }
+    this.hotCues = other.hotCues.map((cue) => (cue ? { ...cue } : null));
+    this.nudge = 1;
+    this.glideTarget = null;
+    this.#updateKeylock();
+    if (!other.isPlaying) {
+      this.offset = other.offset;
+      return;
+    }
+    this.offset = other.position + SHIFT_LEAD_SECONDS * other.rate;
+    this.play(this.ctx.currentTime + SHIFT_LEAD_SECONDS);
   }
 
   stop() {

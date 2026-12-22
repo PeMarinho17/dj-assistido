@@ -61,6 +61,12 @@ function phraseTimes(grid, duration) {
   return times;
 }
 
+// Quanto falta para a próxima parte: { kind, seconds } ou null.
+export function nextSection(sections, time) {
+  const next = sections.find((section) => section.start > time);
+  return next ? { kind: next.kind, seconds: next.start - time } : null;
+}
+
 // Em qual parte o instante "time" está (ou null).
 export function sectionAt(sections, time) {
   return sections.find((section) => time >= section.start && time < section.end) || null;

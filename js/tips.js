@@ -3,7 +3,11 @@
 // A lista vai do mais específico para o mais geral: vale a primeira que bate.
 
 export const TIPS = [
-  ['.btn-sync', 'SYNC: iguala o BPM deste deck ao do outro, para as batidas andarem juntas.'],
+  ['.btn-sync', 'SYNC: iguala o BPM deste deck ao do outro e, com os dois tocando, põe batida em cima de batida.'],
+  ['.phase-meter', 'Encaixe: mostra se as batidas dos decks caem juntas. Verde = perfeito. Acima de 20 ms já dá para ouvir dobrado.'],
+  ['#bass-swap', 'Trocar grave: no próximo compasso, o grave sai de um deck e entra no outro. Nunca deixe dois bumbos juntos.'],
+  ['.extras-page', 'Extras: a Subida termina certinho no próximo começo de frase. Duplicar põe a mesma música no outro deck, no mesmo ponto.'],
+  ['.deck-section', 'Parte da música agora e quantos compassos faltam para a próxima.'],
   ['.btn-half, .btn-double', '÷2 / ×2: às vezes o app lê metade ou o dobro do BPM (70 em vez de 140). Corrija aqui.'],
   ['.btn-reset-rate', '0%: volta a música para a velocidade original.'],
   ['.btn-phrase-here', '1 AQUI: a batida mais perto da agulha vira o começo de uma frase (linhas amarelas). Use se as frases estiverem fora do lugar.'],
@@ -19,7 +23,7 @@ export const TIPS = [
   ['.pitch-fader', 'Pitch: muda a velocidade (e o BPM). Arraste devagar para ajuste fino.'],
   ['.btn-load', 'Carregar: escolhe uma música do aparelho para este deck.'],
   ['.btn-play', 'Play/Pause do deck.'],
-  ['.btn-stop', 'Stop: para e volta para o começo da música.'],
+  ['.btn-stop', 'Stop: para e volta para o começo. Se o deck está no ar, segure 0,6 s (proteção contra toque sem querer).'],
   ['.btn-cue', 'CUE: manda este deck para o seu fone (ligue o Fone dividido). Dá para ouvir antes do público.'],
   ['.channel-meter', 'Medidor do canal: verde ok, amarelo alto, vermelho no limite.'],
   ['.knob', 'EQ e filtro: Grave, Médio e Agudo tiram (esquerda) ou reforçam (direita). Filtro: esquerda abafa, direita afina. Toque no nome para voltar ao meio.'],
@@ -32,7 +36,7 @@ export const TIPS = [
   ['#to-easy', 'Modo Fácil: tela simples, o Auto DJ cuida de tudo. O som não para.'],
   ['#auto-transition', 'Transição automática: mistura do deck que está tocando para o outro, no começo da próxima frase.'],
   ['#panic', 'SOS: emergência. Para o automático, desliga os efeitos e põe a música num loop de 8 tempos.'],
-  ['.mixer-tab', 'Abas: MIXER (EQ e volume dos canais) e EFEITOS (eco, reverb, flanger, trans e auto-ganho).'],
+  ['.mixer-tab', 'Abas: MIXER (EQ e volume), EFEITOS (eco, reverb, flanger, trans) e EXTRAS (sons, truques, treino).'],
   ['.master-meter', 'Medidor do master. LIMIT acende quando o limitador está segurando o volume para não distorcer.'],
   ['.fx-deck', 'Escolha em qual deck o efeito age.'],
   ['.fx-on', 'ON: liga/desliga o efeito no deck escolhido. Eco e reverb somem aos poucos ao desligar.'],

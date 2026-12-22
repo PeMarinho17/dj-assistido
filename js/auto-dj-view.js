@@ -6,6 +6,8 @@
 
 import { coverImage, peekCover } from './cover-art.js';
 import { formatDecimal, formatSigned, formatTime } from './format.js';
+import { LENGTHS } from './auto-dj-plan.js';
+import { INTENTS } from './set-brain.js';
 import { STYLE_IDS, STYLES } from './transition-styles.js';
 
 const OPTIONS_SHOWN = 4;
@@ -26,7 +28,9 @@ export function createAutoDjView(autoDj, root, helpers) {
   const toggleButton = $('.btn-autodj-toggle');
   const skipButton = $('.btn-autodj-skip');
   const holdButton = $('.btn-autodj-hold');
-  const styleBar = $('.autodj-styles');
+  const styleBar = $('.autodj-techniques');
+  const rateBox = $('.autodj-rate');
+  const rateText = $('.autodj-rate-text');
   const tip = $('.autodj-tip');
   const addMore = $('.autodj-add-more');
   let lastOptions = '';
@@ -44,6 +48,15 @@ export function createAutoDjView(autoDj, root, helpers) {
   styleBar.addEventListener('click', (e) => {
     const button = e.target.closest('[data-style]');
     if (button) autoDj.setStyle(button.dataset.style);
+  });
+
+  const intentBar = chipRow($('.autodj-intents'), INTENTS, (id) => autoDj.setIntent(id));
+  const lengthBar = chipRow($('.autodj-lengths'), LENGTHS, (id) => autoDj.setLength(id));
+
+  // Nota da última transição: o Auto DJ aprende com ela (ver taste.js).
+  rateBox.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-rate]');
+    if (button) autoDj.rateLast(button.dataset.rate === 'up');
   });
 
   toggleButton.addEventListener('click', () => (autoDj.enabled ? autoDj.stop() : autoDj.start()));
@@ -82,9 +95,21 @@ export function createAutoDjView(autoDj, root, helpers) {
     for (const button of styleBar.children) {
       button.classList.toggle('is-active', button.dataset.style === autoDj.styleChoice);
     }
+    intentBar.mark(autoDj.intent);
+    lengthBar.mark(autoDj.length);
+    renderRate(mixing);
     renderNow();
     setText(planText, planDescription(t, mixing));
     renderOptions();
+  }
+
+  function renderRate(mixing) {
+    const done = autoDj.lastDone;
+    rateBox.hidden = !autoDj.enabled || !done || mixing;
+    if (rateBox.hidden) return;
+    rateBox.classList.toggle('is-rated', done.rated);
+    setText(rateText, done.rated ? 'Anotado! O Auto DJ vai levar isso em conta.'
+      : `Curtiu a passagem para "${done.name}"? (${done.label})`);
   }
 
   // Dica do próximo passo (pensada para quem nunca discotecou).
@@ -180,12 +205,14 @@ export function createAutoDjView(autoDj, root, helpers) {
       info.className = 'autodj-option-info';
       const s = entry.summary;
       const chosen = entry.id === chosenId;
-      const matchText = chosen && match ? ` · ${match.label}` : '';
-      info.textContent = `${s.bpm ? formatDecimal(s.bpm) : '?'} BPM · ${s.key?.camelot ?? '?'} · energia ${s.energy}${matchText}`;
+      info.textContent = `${s.bpm ? formatDecimal(s.bpm) : '?'} BPM · ${s.key?.camelot ?? '?'} · energia ${s.energy}`;
+      const why = document.createElement('span');
+      why.className = 'autodj-option-why';
+      why.textContent = match ? match.reasons.join(' · ') : '';
       const tag = document.createElement('span');
       tag.className = chosen ? 'track-match is-next' : `track-match ${match ? `is-${match.label}` : ''}`;
       tag.textContent = chosen ? 'a seguir' : (match?.label ?? '');
-      li.append(coverImage(entry.cover, 'autodj-option-cover'), name, info, tag);
+      li.append(coverImage(entry.cover, 'autodj-option-cover'), name, info, why, tag);
       return li;
     }));
   }
@@ -195,12 +222,29 @@ export function createAutoDjView(autoDj, root, helpers) {
 
 // Ex.: "Eco (echo out): eco na que sai… Por quê: o BPM muda 22%…"
 function describe(plan) {
-  const drop = plan.kind === 'mix' && plan.dropLanding ? '; o drop dela cai junto com o fim' : '';
   const speed = Math.abs(plan.toRate - 1) > 0.0005
     ? ` Velocidade ${formatSigned((plan.toRate - 1) * 100, 1, '%')}.`
     : '';
   const others = plan.alternatives.length ? ` (outras boas: ${plan.alternatives.join(', ')})` : '';
-  return `${plan.label}: ${plan.describe}${drop}.${speed} Por quê: ${plan.reason}${others}.`;
+  return `${plan.label}: ${plan.describe}.${speed} Por quê: ${plan.reason}${others}.`;
+}
+
+// Fileira de opções em que só uma fica marcada.
+function chipRow(root, items, onPick) {
+  for (const { id, label, hint } of items) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-chip';
+    button.dataset.id = id;
+    button.textContent = label;
+    button.title = hint;
+    button.addEventListener('click', () => onPick(id));
+    root.append(button);
+  }
+  const mark = (active) => {
+    for (const button of root.children) button.classList.toggle('is-active', button.dataset.id === active);
+  };
+  return { mark };
 }
 
 function setText(element, text) {

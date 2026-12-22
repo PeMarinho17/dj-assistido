@@ -6,7 +6,10 @@ import { beatsUntilPhrase } from './beatgrid.js';
 import { formatDecimal, formatSigned, formatTime } from './format.js';
 import { createWaveformView } from './waveform-view.js';
 import { peekCover } from './cover-art.js';
-import { SECTION_COLORS, SECTION_NAMES, sectionAt } from './track-sections.js';
+import { SECTION_COLORS, SECTION_NAMES, nextSection, sectionAt } from './track-sections.js';
+
+const HOLD_MS = 600;            // no ar, o Stop precisa ser segurado
+const COUNTDOWN_BARS = 16;      // avisa a próxima parte a partir de 16 compassos
 
 export function createDeckView(deck, root, showMessage, actions) {
   const title = root.querySelector('.deck-title');
@@ -54,7 +57,26 @@ export function createDeckView(deck, root, showMessage, actions) {
     else deck.play();
   });
 
-  stopButton.addEventListener('click', () => deck.stop());
+  // Proteção: a música que o público está ouvindo não para (nem é trocada) por
+  // um toque sem querer. Stop: segurar 0,6 s. Carregar: só com o deck fora do ar.
+  let holdTimer = 0;
+  stopButton.addEventListener('pointerdown', () => {
+    if (!actions.onAir()) return;
+    stopButton.classList.add('is-holding');
+    holdTimer = setTimeout(() => { deck.stop(); endHold(); }, HOLD_MS);
+  });
+  const endHold = () => { clearTimeout(holdTimer); stopButton.classList.remove('is-holding'); };
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) stopButton.addEventListener(type, endHold);
+  stopButton.addEventListener('contextmenu', (event) => event.preventDefault());
+  stopButton.addEventListener('click', () => {
+    if (!actions.onAir()) deck.stop();
+    else showMessage(`O deck ${deck.label} está no ar: segure o Stop para parar.`);
+  });
+  root.querySelector('.btn-load').addEventListener('click', (event) => {
+    if (!actions.onAir()) return;
+    event.preventDefault();
+    showMessage(`O deck ${deck.label} está no ar: carregue no outro deck, ou pare este primeiro.`);
+  });
 
   syncButton.addEventListener('click', () => showMessage(actions.sync()));
   halfButton.addEventListener('click', () => deck.multiplyBpm(0.5));
@@ -126,9 +148,17 @@ export function createDeckView(deck, root, showMessage, actions) {
   // Em qual parte da música estamos (INTRO, DROP, BREAK, OUTRO).
   function renderSection() {
     const section = sectionAt(deck.sections, deck.position);
-    setText(sectionTag, section ? SECTION_NAMES[section.kind] : '');
+    setText(sectionTag, section ? SECTION_NAMES[section.kind] + countdown() : '');
     const color = section ? SECTION_COLORS[section.kind] : '';
     if (sectionTag.style.background !== color) sectionTag.style.background = color;
+  }
+
+  // " · DROP em 8": quantos compassos faltam para a próxima parte.
+  function countdown() {
+    const next = deck.grid && nextSection(deck.sections, deck.position);
+    if (!next) return '';
+    const bars = Math.ceil(next.seconds / (4 * deck.grid.period) - 0.01);
+    return bars <= COUNTDOWN_BARS ? ` · ${SECTION_NAMES[next.kind]} em ${bars}` : '';
   }
 
   return { render };

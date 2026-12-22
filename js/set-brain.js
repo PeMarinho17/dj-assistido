@@ -53,13 +53,18 @@ export function wantedEnergy({ intent = 'auto', current = 5, energies, playedCou
 
 // Candidatas (melhor primeiro): [{ entry, match, score }].
 // options: { wanted, bonus(entry) } — bonus: gosto aprendido (ver taste.js)
+const CALM_WEIGHT = 0.25;   // na abertura, um ponto de energia a menos vale isto
+
 export function rankNext(entries, reference, excludedIds, options = {}) {
   const { wanted = 0, bonus = () => 1 } = options;
   const ready = entries.filter((e) => e.status === 'ready' && e.summary && !excludedIds.has(e.id));
   if (!reference) {
+    // Primeira da noite: calma, mas que emende bem em alguma outra.
     return ready
-      .map((entry) => ({ entry, match: null, score: 0 }))
-      .sort((a, b) => (a.entry.summary.energy ?? 5) - (b.entry.summary.energy ?? 5));
+      .map((entry) => ({
+        entry, match: null, score: bestAfter(entry, ready) - CALM_WEIGHT * (entry.summary.energy ?? 5),
+      }))
+      .sort((a, b) => b.score - a.score);
   }
   const ranked = ready
     .map((entry) => {

@@ -15,6 +15,23 @@ export function equalPowerGains(position) {
   return { a: Math.cos(angle), b: Math.sin(angle) };
 }
 
+// Curvas para usar na mão (as transições automáticas têm as delas):
+//   suave: potência constante, para misturar
+//   cheia: os dois no máximo no meio, para misturas longas controlando pelo EQ
+//   corte: abre quase tudo logo no começo, para cortes rápidos e scratch
+export const CURVES = [
+  { id: 'smooth', label: 'Suave' },
+  { id: 'full', label: 'Cheia' },
+  { id: 'cut', label: 'Corte' },
+];
+const CUT_IN = 0.04;
+
+export function curveGains(curve, position) {
+  if (curve === 'full') return { a: Math.min(1, 2 * (1 - position)), b: Math.min(1, 2 * position) };
+  if (curve === 'cut') return { a: Math.min(1, (1 - position) / CUT_IN), b: Math.min(1, position / CUT_IN) };
+  return equalPowerGains(position);
+}
+
 export class Crossfader {
   constructor(ctx, destination) {
     this.ctx = ctx;
@@ -23,6 +40,7 @@ export class Crossfader {
     this.inputA.connect(destination);
     this.inputB.connect(destination);
 
+    this.curve = 'smooth';
     this.value = 0.5;
     this.ramp = null; // { from, to, startTime, duration } durante uma transição
     this.setPosition(0.5);
@@ -43,9 +61,14 @@ export class Crossfader {
   setPosition(position) {
     this.ramp = null;
     this.value = clamp01(position);
-    const { a, b } = equalPowerGains(this.value);
+    const { a, b } = curveGains(this.curve, this.value);
     smoothSetParam(this.inputA.gain, a, this.ctx);
     smoothSetParam(this.inputB.gain, b, this.ctx);
+  }
+
+  setCurve(id) {
+    this.curve = id;
+    if (!this.ramp) this.setPosition(this.value);
   }
 
   // Movimento automático. A curva é agendada direto no motor de áudio

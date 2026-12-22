@@ -105,7 +105,7 @@ export function compatibility(reference, candidate, wanted = 0) {
 // O "porquê" em palavras curtas: "mesmo tom · +2% BPM · mais energia".
 function reasons({ rate, change, folded, canMix, key, energyDelta }) {
   const list = [];
-  if (!canMix) list.push('BPM longe: entra por corte');
+  if (!canMix) list.push('BPM longe');
   else if (change < 0.005) list.push('mesmo BPM');
   else list.push(`${rate > 1 ? '+' : '−'}${(change * 100).toFixed(1).replace('.', ',')}% BPM`);
   if (canMix && folded) list.push('batida dobrada');
