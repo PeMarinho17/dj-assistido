@@ -11,7 +11,7 @@ export const TIPS = [
   ['.btn-half, .btn-double', '÷2 / ×2: às vezes o app lê metade ou o dobro do BPM (70 em vez de 140). Corrija aqui.'],
   ['.btn-reset-rate', '0%: volta a música para a velocidade original.'],
   ['.btn-phrase-here', '1 AQUI: a batida mais perto da agulha vira o começo de uma frase (linhas amarelas). Use se as frases estiverem fora do lugar.'],
-  ['.wave-zoom', 'Waveform: arraste para empurrar a batida (tocando) ou achar um ponto (pausado). Vermelho = grave, verde = médio, azul = agudo.'],
+  ['.wave-zoom', 'Waveform: arraste para empurrar a batida (tocando) ou achar um ponto (pausado). Cor cheia = grave (bumbo), clara = voz e synth, branca = agudo.'],
   ['.wave-overview', 'Música inteira: toque para pular. A faixa de baixo mostra INTRO, DROP, BREAK e OUTRO.'],
   ['.pad-quantize', 'Q (quantize): cues e loops grudam na batida, e pular para um cue não tira a música do ritmo.'],
   ['.pad-delete', '✕: toque aqui e depois num cue colorido para apagá-lo.'],
