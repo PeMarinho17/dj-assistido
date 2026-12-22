@@ -1,30 +1,149 @@
 // Service worker: deixa o app abrir sem internet (PWA).
 //
-// Estratégia "rede primeiro": com internet, sempre pega a versão nova e guarda
-// uma cópia; sem internet, usa a cópia guardada. Assim nunca fica preso numa
-// versão velha, e não precisa listar os arquivos à mão.
+// Na primeira visita guarda o app INTEIRO de uma vez (a lista FILES). Cada
+// versão tem a sua cópia completa: nunca mistura arquivos novos com velhos.
+//   com internet: usa a rede (sempre a versão nova)
+//   sem internet, ou internet que não responde: usa a cópia guardada
+//
+// VERSION e FILES são escritos por "npm run offline" (tools/make-offline.mjs).
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const CACHE = 'dj-assistido-v9';
+const VERSION = '3075c4e0da5a';
+const FILES = [
+  './',
+  'index.html',
+  'manifest.json',
+  'css/icons.css',
+  'css/stage.css',
+  'css/style.css',
+  'fonts/archivo.woff2',
+  'icons/icon-180.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'js/analysis-cache.js',
+  'js/audio-engine.js',
+  'js/audio-params.js',
+  'js/audio-unlock.js',
+  'js/auto-dj-plan.js',
+  'js/auto-dj-view.js',
+  'js/auto-dj.js',
+  'js/auto-transition.js',
+  'js/bass-mono.js',
+  'js/bass-swap.js',
+  'js/beat-align.js',
+  'js/beat-fx.js',
+  'js/beat-phase.js',
+  'js/beatgrid.js',
+  'js/bpm-detect.js',
+  'js/channel-strip.js',
+  'js/clock.js',
+  'js/compatibility.js',
+  'js/cover-art.js',
+  'js/crossfader.js',
+  'js/cue-bus.js',
+  'js/cue-view.js',
+  'js/deck-tools.js',
+  'js/deck-tricks.js',
+  'js/deck-view.js',
+  'js/deck.js',
+  'js/extras-page.js',
+  'js/extras-view.js',
+  'js/format.js',
+  'js/fx-view.js',
+  'js/gig-check.js',
+  'js/grid-memory.js',
+  'js/key-detect.js',
+  'js/keylock-worklet.js',
+  'js/kick-phase.js',
+  'js/library-view.js',
+  'js/library.js',
+  'js/loudness.js',
+  'js/main.js',
+  'js/meters.js',
+  'js/mixer-view.js',
+  'js/modes.js',
+  'js/now-playing-view.js',
+  'js/pad-actions.js',
+  'js/pads-view.js',
+  'js/phase-meter.js',
+  'js/phone-tabs.js',
+  'js/phrase-timing.js',
+  'js/pitch-view.js',
+  'js/play-history.js',
+  'js/practice-view.js',
+  'js/rehearsal.js',
+  'js/send-fx.js',
+  'js/set-brain.js',
+  'js/set-recorder.js',
+  'js/sfx.js',
+  'js/song-store.js',
+  'js/song-strip.js',
+  'js/stage-light.js',
+  'js/sync-deck.js',
+  'js/taste.js',
+  'js/tempo-sync.js',
+  'js/tips.js',
+  'js/touch-slider.js',
+  'js/track-analyzer.js',
+  'js/track-features.js',
+  'js/track-sections.js',
+  'js/trainer.js',
+  'js/transition-fx.js',
+  'js/transition-performer.js',
+  'js/transition-planner.js',
+  'js/transition-styles.js',
+  'js/wake-lock.js',
+  'js/waveform-data.js',
+  'js/waveform-view.js',
+];
 
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+const PREFIX = 'dj-assistido-';
+const CACHE = PREFIX + VERSION;
+const SLOW_MS = 5000;     // a página não chegou em 5 s: abre a cópia guardada
+let useCopy = false;      // decidido quando a página abre e vale para os arquivos dela
+
+self.addEventListener('install', (event) => event.waitUntil((async () => {
+  const cache = await caches.open(CACHE);
+  await cache.addAll(FILES.map((file) => new Request(file, { cache: 'no-cache' })));
+  await self.skipWaiting();
+})()));
+
+self.addEventListener('activate', (event) => event.waitUntil((async () => {
+  const names = await caches.keys();
+  await Promise.all(names.filter((n) => n.startsWith(PREFIX) && n !== CACHE).map((n) => caches.delete(n)));
+  await self.clients.claim();
+})()));
 
 self.addEventListener('fetch', (event) => {
-  const request = event.request;
+  const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-  event.respondWith(
-    // cache "no-cache": sempre pergunta ao servidor se tem versão nova
-    // (sem isso o navegador reaproveita arquivos de até 10 min atrás).
-    fetch(new Request(request.url, { cache: 'no-cache', credentials: 'same-origin' }))
-      .then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      })
-      .catch(() => caches.match(request).then((cached) => cached || Response.error())),
-  );
+  event.respondWith(request.mode === 'navigate' ? openPage(request) : openFile(request));
 });
+
+async function openPage(request) {
+  const copy = await saved(request);
+  try {
+    const response = await fetch(request.url, { cache: 'no-cache', signal: AbortSignal.timeout(copy ? SLOW_MS : 60000) });
+    useCopy = false;
+    return response;
+  } catch {
+    useCopy = Boolean(copy);
+    return copy ?? Response.error();
+  }
+}
+
+async function openFile(request) {
+  if (useCopy) return (await saved(request)) ?? fetch(request);
+  try {
+    // "no-cache": sempre pergunta ao servidor se tem versão nova.
+    return await fetch(new Request(request.url, { cache: 'no-cache', credentials: 'same-origin' }));
+  } catch {
+    return (await saved(request)) ?? Response.error();
+  }
+}
+
+async function saved(request) {
+  const cache = await caches.open(CACHE);
+  return cache.match(request, { ignoreSearch: true });
+}

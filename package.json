@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "test:tela": "node tests/tela/regressao.mjs",
+    "offline": "node tools/make-offline.mjs"
   }
 }

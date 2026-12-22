@@ -79,6 +79,13 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Luz da tela com as cores das capas, seguindo o som na mistura
 - ✅ Auto DJ redesenhado, letra de cartaz, waveform na cor do deck, menos caixas e cores
 
+## V10, etapa 1: rede de segurança ✅
+- ✅ Teste no navegador que mexe em cada controle e confere o motor (`npm run test:tela`)
+- ✅ Abre sem internet já depois da 1ª visita, e quando o Wi-Fi não responde
+- ✅ Auto DJ mistura mesmo se a tela parar (relógio próprio)
+- ✅ Histórico mostra a técnica da transição automática do Modo Pro
+- Próxima: etapa 2, análise das músicas num Worker (sem travar a tela)
+
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido
 - ❌ Controladora MIDI: o Safari do iPad não tem Web MIDI

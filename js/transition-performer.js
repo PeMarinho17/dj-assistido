@@ -26,6 +26,7 @@ export class TransitionPerformer {
     this.fxOf = fxOf;
     this.timer = null;
     this.current = null;   // { plan, from, to, stateAt, extraSources }
+    this.lastEntry = null; // { track, label }: a última música que entrou e como (vai para o histórico)
   }
 
   get isRunning() { return this.timer !== null; }
@@ -63,6 +64,7 @@ export class TransitionPerformer {
     if (style.brake) this.#scheduleBrake(plan, style.brake, from);
 
     this.current = { plan, from, to, stateAt, base, fx, extraSources, xfToPosition };
+    this.lastEntry = { track: to.waveform, label: style.label };
     this.timer = setTimeout(() => this.#finish(), (plan.endTime - this.ctx.currentTime) * 1000);
   }
 
@@ -88,6 +90,7 @@ export class TransitionPerformer {
       from.strip.apply(base);
       to.strip.apply(NEUTRAL);
       to.stop();
+      this.lastEntry = null;
     } else {
       const state = stateAt((this.ctx.currentTime - plan.startTime) / plan.beatClock);
       from.strip.apply(state.from);

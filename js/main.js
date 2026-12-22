@@ -42,7 +42,7 @@ import { setupTips } from './tips.js';
 import { SetRecorder } from './set-recorder.js';
 import { PlayHistory } from './play-history.js';
 import { createExtrasView } from './extras-view.js';
-import { STYLES } from './transition-styles.js';
+import { startClock } from './clock.js';
 import { createNowPlayingView } from './now-playing-view.js';
 import { setupPhoneTabs } from './phone-tabs.js';
 import { planStyled } from './transition-planner.js';
@@ -489,10 +489,9 @@ const extrasView = createExtrasView({ recorder, history: playHistory, historyRoo
 function observeHistory() {
   const deck = referenceDeck();
   if (!deck || !deck.isPlaying || !deck.waveform) return;
-  // Com o Auto DJ, a música nova vira a "do público" no meio da transição,
-  // e a técnica usada já é a última da lista dele.
-  const lastStyle = autoDj.history[0];
-  const via = !autoDj.enabled ? 'manual' : (STYLES[lastStyle]?.label ?? 'Auto DJ');
+  // Entrou por uma transição (do Auto DJ ou do botão)? Quem fez diz qual técnica usou.
+  const entry = [performer.lastEntry, autoTransition.lastEntry].find((e) => e?.track === deck.waveform);
+  const via = entry?.label ?? (autoDj.enabled ? 'Auto DJ' : 'manual');
   playHistory.observe(deck.waveform, {
     name: deck.name,
     bpm: deck.currentBpm,
@@ -612,9 +611,15 @@ const stageLight = createStageLight($('.stage-light'), [deckA, deckB], (deck) =>
 });
 const startRecords = createStartRecords(overlay, library);
 
-function renderLoop() {
+// --- O que não pode parar se a tela parar ---
+const CLOCK_MS = 100;
+startClock(CLOCK_MS, () => {
   for (const deck of [deckA, deckB]) rememberGrid(deck);
   autoDj.tick();
+  observeHistory();
+});
+
+function renderLoop() {
   for (const view of views) view.render();
   for (const deck of [deckA, deckB]) {
     fillAutoCues(deck);
@@ -624,7 +629,6 @@ function renderLoop() {
   for (const view of padViews) view.render();
   fxView.render();
   phaseMeter.render();
-  observeHistory();
   extrasView.render();
   for (const render of meterBars) render();
   // O Chrome às vezes informa uma redução "velha" com silêncio: só acende se

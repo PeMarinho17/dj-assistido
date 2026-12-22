@@ -1,6 +1,6 @@
 // Auto DJ: toca a biblioteca sozinho, escolhendo e misturando as músicas.
 //
-// Ciclo (o main.js chama tick() a cada quadro):
+// Ciclo (o relógio do main.js chama tick() 10 vezes por segundo):
 //   1. Tem uma música tocando ("atual") num deck.
 //   2. No outro deck, carrega a próxima (a que mais combina, ou a que você escolheu)
 //      e sincroniza a velocidade.

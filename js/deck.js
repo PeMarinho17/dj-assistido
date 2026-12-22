@@ -150,7 +150,7 @@ export class Deck {
   }
 
   // GLIDE: leva a velocidade até "target" bem devagar (0,08% por segundo), sem
-  // ninguém perceber. null = para onde está. updateGlide é chamado a cada quadro.
+  // ninguém perceber. null = para onde está. updateGlide é chamado pelo relógio do Auto DJ.
   glideTo(target) {
     this.glideTarget = target;
     this.glideClock = this.ctx.currentTime;

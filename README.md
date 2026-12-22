@@ -106,6 +106,7 @@ Abra http://localhost:8000
 | `js/song-store.js` | Guarda as músicas no aparelho (IndexedDB) |
 | `js/grid-memory.js` | Lembra as correções de BPM e de "1" que você fez |
 | `js/auto-dj.js` | Auto DJ: carrega, sincroniza e agenda as transições sozinho (Pular, Segurar, Escolher) |
+| `js/clock.js` | Relógio do Auto DJ e do histórico: não para se a tela parar |
 | `js/auto-dj-view.js` | Tela simples do Auto DJ (tocando agora, plano, próximas, botões grandes) |
 | `tests/` | Testes no Node com músicas sintéticas (house, trap, mandelão) |
 
@@ -139,6 +140,22 @@ npm test
 
 `tests/synth.mjs` gera "músicas" sintéticas (house, trap em half-time, mandelão
 com tamborzão 3-3-2 e ruído) para conferir BPM e confiança sem arquivos reais.
+
+Teste no navegador (abre o app, mexe em cada controle e confere o motor de áudio;
+precisa do Playwright com Chromium e leva uns 4 minutos):
+
+```bash
+npm run test:tela
+```
+
+## Antes de cada commit
+
+```bash
+npm run offline
+```
+
+Atualiza no `sw.js` a lista de arquivos e a versão que ficam guardadas para abrir sem
+internet. Se esquecer, o `npm test` avisa.
 
 ## Técnicas de transição do Auto DJ
 

@@ -1,0 +1,384 @@
+// Regressão no navegador: abre o app de verdade, mexe em cada controle e
+// confere se o MOTOR DE ÁUDIO obedeceu (não só se o botão existe).
+//
+//   npm run test:tela               (precisa do Playwright com Chromium)
+//   npm run test:tela -- offline    (só os testes com "offline" no nome)
+//
+// As músicas são sintéticas (tests/synth.mjs). O que ele NÃO vê: a qualidade
+// do som e as manias do Safari. Isso continua sendo teste de ouvido, no iPad.
+
+import { execSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { synthSongTrack } from '../synth.mjs';
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' };
+const IPAD = { width: 1194, height: 834 };
+
+// ---------- Ferramentas ----------
+function loadPlaywright() {
+  const require = createRequire(import.meta.url);
+  try { return require('playwright'); } catch { /* tenta o instalado no computador */ }
+  return require(join(execSync('npm root -g').toString().trim(), 'playwright'));
+}
+
+let stalled = false;   // true = Wi-Fi que conecta mas não responde
+async function serve() {
+  const server = createServer(async (req, res) => {
+    if (stalled) return;
+    const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    try {
+      const body = await readFile(join(ROOT, path === '/' ? 'index.html' : path));
+      res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'text/html' }).end(body);
+    } catch { res.writeHead(404).end(); }
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { url: `http://localhost:${server.address().port}/`, close: () => { server.closeAllConnections(); server.close(); } };
+}
+
+// Uma música sintética como arquivo .wav (mono, 16 bits).
+function song(name, bpm) {
+  const track = synthSongTrack(bpm);
+  const data = track.getChannelData(0);
+  const wav = Buffer.alloc(44 + data.length * 2);
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + data.length * 2, 4); wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(track.sampleRate, 24); wav.writeUInt32LE(track.sampleRate * 2, 28);
+  wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(data.length * 2, 40);
+  data.forEach((v, i) => wav.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v * 0.7)) * 32767), 44 + i * 2));
+  return { name: `${name}.wav`, mimeType: 'audio/wav', buffer: wav };
+}
+
+const SONGS = [song('Casa 124', 124), song('Baile 128', 128), song('Pista 126', 126)];
+
+const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
+function check(condition, detail = '') {
+  if (!condition) throw new Error(`não bateu: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`);
+}
+
+// ---------- Roda tudo ----------
+const only = process.argv[2]?.toLowerCase();
+const results = { ok: 0, fail: 0 };
+async function test(name, run) {
+  if (only && !name.toLowerCase().includes(only)) return;
+  try {
+    await run();
+    results.ok += 1;
+    console.log(`ok     ${name}`);
+  } catch (error) {
+    results.fail += 1;
+    console.log(`FALHA  ${name}\n       ${error.message.split('\n')[0]}`);
+  }
+}
+
+const { chromium } = loadPlaywright();
+const server = await serve();
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const pageErrors = [];
+
+// Abre o app numa sessão limpa. freezable: dá para "congelar" o desenho da tela.
+async function openApp({ mode = 'pro', viewport = IPAD, freezable = false } = {}) {
+  const context = await browser.newContext({ viewport, hasTouch: true });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('ERR_INTERNET')) pageErrors.push(m.text()); });
+  if (freezable) {
+    await page.addInitScript(() => {
+      const real = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (draw) => real((t) => { if (!window.frozen) draw(t); });
+    });
+  }
+  await page.goto(server.url);
+  await page.click(`#start-${mode}`);
+  return { context, page };
+}
+const allReady = (page, count) => page.waitForFunction((n) => dj.library.entries.length === n
+  && dj.library.entries.every((e) => e.status === 'ready'), count, { timeout: 90000 });
+
+async function proTests() {
+  const { context, page } = await openApp();
+  const at = (fn, arg) => page.evaluate(fn, arg);
+  const wait = (ms) => page.waitForTimeout(ms);
+  const A = '#deck-a '; const B = '#deck-b ';
+  const slide = (selector, value) => at(([s, v]) => {
+    const input = document.querySelector(s);
+    input.value = v;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }, [selector, value]);
+  const tab = (deck, index) => page.locator(`${deck}.pad-tab`).nth(index).click();
+  const pad = (deck, index) => page.locator(`${deck}.pad`).nth(index).click();
+  const mixerPage = (name) => page.click(`.mixer-tab[data-page=${name}]`);
+  const extra = (name) => page.locator('.extra-btn', { hasText: name });
+  // Deixa os decks num estado conhecido: A tocando aos 20 s, B parado.
+  const reset = async () => {
+    await at(() => {
+      if (dj.performer.isRunning) dj.performer.cancel();
+      for (const deck of [dj.deckA, dj.deckB]) { deck.setLoop(null); deck.stop(); deck.setRate(1); }
+      dj.crossfader.setPosition(0);
+      dj.deckA.seek(20);
+      dj.deckA.play();
+    });
+    await wait(80);
+  };
+
+  await page.setInputFiles(`${A}.file-input`, SONGS[0]);
+  await page.setInputFiles(`${B}.file-input`, SONGS[1]);
+  await allReady(page, 2);
+  await page.waitForFunction(() => dj.deckA.grid && dj.deckB.grid);
+  await wait(300);
+
+  await test('carregar: BPM certo nos dois decks', async () => {
+    const bpm = await at(() => [dj.deckA.bpm, dj.deckB.bpm]);
+    check(near(bpm[0], 124, 0.1) && near(bpm[1], 128, 0.1), bpm);
+  });
+  await test('play e pausa: a posição fica onde parou', async () => {
+    await page.click(`${A}.btn-play`); await wait(500);
+    await page.click(`${A}.btn-play`);
+    const first = await at(() => dj.deckA.position); await wait(250);
+    check(first > 0.2 && first === await at(() => dj.deckA.position), first);
+  });
+  await test('stop: protegido no ar, livre fora do ar', async () => {
+    await reset();
+    await page.click(`${A}.btn-stop`);
+    check(await at(() => dj.deckA.isPlaying), 'parou no ar com um toque');
+    const box = await page.locator(`${A}.btn-stop`).boundingBox();
+    await page.mouse.move(box.x + 20, box.y + 20); await page.mouse.down(); await wait(800); await page.mouse.up();
+    check(await at(() => !dj.deckA.isPlaying && dj.deckA.position === 0), 'segurar não parou');
+  });
+  await test('SYNC iguala o BPM; 0% volta ao original', async () => {
+    await reset();
+    await page.click(`${B}.btn-play`); await page.click(`${B}.btn-sync`); await wait(300);
+    check(await at(() => Math.abs(dj.deckA.currentBpm - dj.deckB.currentBpm) < 0.05), 'BPM diferente');
+    await page.click(`${B}.btn-reset-rate`);
+    check(await at(() => Math.abs(dj.deckB.rate - 1) < 1e-6), '0% não voltou');
+  });
+  await test('pitch, TOM e nudge', async () => {
+    await reset();
+    await slide(`${A}.pitch-fader`, 500);
+    check(near(await at(() => dj.deckA.rate), 1.04, 0.001), 'pitch');
+    await page.click(`${A}.btn-keylock`);
+    check(await at(() => dj.deckA.keylock), 'TOM não ligou');
+    await page.click(`${A}.btn-keylock`);
+    const box = await page.locator(`${A}.btn-nudge[data-nudge="1"]`).boundingBox();
+    await page.mouse.move(box.x + 9, box.y + 9); await page.mouse.down(); await wait(120);
+    const held = await at(() => dj.deckA.nudge); await page.mouse.up(); await wait(50);
+    check(held > 1 && await at(() => dj.deckA.nudge) === 1, 'nudge');
+  });
+  await test('÷2 e ×2 corrigem o BPM', async () => {
+    const before = await at(() => dj.deckB.bpm);
+    await page.click(`${B}.btn-half`);
+    check(near(await at(() => dj.deckB.bpm), before / 2, 0.1), '÷2');
+    await page.click(`${B}.btn-double`);
+    check(near(await at(() => dj.deckB.bpm), before, 0.1), '×2');
+  });
+  await test('pads: cue salva, pula e apaga', async () => {
+    await reset(); await tab(A, 0); await wait(50);
+    await pad(A, 6); await wait(1000);
+    const before = await at(() => dj.deckA.position);
+    await pad(A, 6); await wait(60);
+    check(await at(() => dj.deckA.position) < before, 'não voltou para o cue');
+    await page.click(`${A}.pad-delete`); await pad(A, 6);
+    check(await at(() => dj.deckA.hotCues[6] === null), 'não apagou');
+  });
+  await test('pads: loop repete; SLIP volta para onde estaria', async () => {
+    await reset(); await tab(A, 1); await wait(50);
+    await page.click(`${A}.pad-slip`);
+    const start = await at(() => [dj.deckA.position, dj.ctx.currentTime]);
+    await pad(A, 2); await wait(1300);
+    const loop = await at(() => ({ beats: dj.deckA.loop?.beats, inside: dj.deckA.position <= dj.deckA.loop?.end }));
+    await pad(A, 2); await wait(60);
+    const end = await at(() => [dj.deckA.position, dj.ctx.currentTime]);
+    await page.click(`${A}.pad-slip`);
+    check(loop.beats === 1 && loop.inside, loop);
+    check(near(end[0] - start[0], end[1] - start[1], 0.1), { start, end });
+  });
+  await test('pads: pulo de 4 tempos', async () => {
+    await reset(); await tab(A, 2); await wait(50);
+    const before = await at(() => dj.deckA.position); await pad(A, 5);
+    const jumped = await at(() => dj.deckA.position) - before;
+    check(near(jumped, 4 * 60 / 124, 0.25), jumped); await tab(A, 0);
+  });
+  await test('EQ, filtro e volume chegam no motor', async () => {
+    const state = await at(() => {
+      const inputs = [...document.querySelectorAll('#channel-a input[type=range]')];
+      const old = inputs.map((i) => i.value);
+      const set = (i, v) => { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); };
+      inputs.forEach((i) => set(i, i.min));
+      const seen = { ...dj.deckA.strip.state, volume: dj.deckA.volume };
+      inputs.forEach((i, n) => set(i, old[n]));
+      return seen;
+    });
+    check(state.low === -26 && state.mid === -26 && state.high === -26 && state.filter === -1 && state.volume === 0, state);
+  });
+  await test('dois dedos: volume A e B ao mesmo tempo', async () => {
+    const moved = await at(() => {
+      const faders = ['a', 'b'].map((d) => [...document.querySelectorAll(`#channel-${d} input[type=range]`)].at(-1));
+      const boxes = faders.map((f) => f.getBoundingClientRect());
+      // Dedos de mentira não podem ser "capturados" pelo navegador.
+      const capture = Element.prototype.setPointerCapture;
+      Element.prototype.setPointerCapture = () => {};
+      const send = (type, n, dx, dy) => faders[n].dispatchEvent(new PointerEvent(type, { pointerId: 50 + n, pointerType: 'touch', bubbles: true, cancelable: true, clientX: boxes[n].x + 30 + dx, clientY: boxes[n].y + 10 + dy }));
+      send('pointerdown', 0, 0, 0); send('pointerdown', 1, 0, 0);
+      send('pointermove', 0, -30, 60); send('pointermove', 1, -30, 60);
+      const volumes = [dj.deckA.volume, dj.deckB.volume];
+      send('pointerup', 0, 0, 0); send('pointerup', 1, 0, 0);
+      Element.prototype.setPointerCapture = capture;
+      faders.forEach((f) => { f.value = f.max; f.dispatchEvent(new Event('input', { bubbles: true })); });
+      return volumes;
+    });
+    check(moved[0] < 1 && moved[1] < 1, moved);
+  });
+  await test('crossfader', async () => {
+    await slide('#crossfader', 250);
+    check(near(await at(() => dj.crossfader.position), 0.25, 0.01));
+  });
+  await test('efeitos: os quatro ligam e desligam no deck A', async () => {
+    await reset(); await mixerPage('fx');
+    for (const [label, id] of [['ECO', 'echo'], ['REVERB', 'reverb'], ['FLANGER', 'flanger'], ['TRANS', 'trans']]) {
+      await page.locator('.fx-effects .btn', { hasText: label }).click();
+      await page.click('.fx-on'); await wait(80);
+      const on = await at(() => { const u = dj.fxUnits.get(dj.deckA); return [u.effect, u.on]; });
+      await page.click('.fx-on');
+      check(on[0] === id && on[1] && !(await at(() => dj.fxUnits.get(dj.deckA).on)), [label, on]);
+    }
+  });
+  await test('extras: subida, impacto, buzina e sirene fazem som', async () => {
+    await at(() => { dj.deckA.stop(); dj.deckB.stop(); }); await mixerPage('extras'); await wait(400);
+    // Escuta a saída dos sons de festa e devolve o pico.
+    const peak = (ms) => at(async (time) => {
+      const ear = dj.ctx.createAnalyser(); dj.sfx.bus.connect(ear);
+      const data = new Float32Array(ear.fftSize); let top = 0; const end = performance.now() + time;
+      while (performance.now() < end) { ear.getFloatTimeDomainData(data); for (const v of data) top = Math.max(top, Math.abs(v)); await new Promise((r) => setTimeout(r, 15)); }
+      dj.sfx.bus.disconnect(ear); return top;
+    }, ms);
+    for (const name of ['Impacto', 'Buzina', 'Subida']) {
+      await extra(name).click();
+      // Sem música, a subida leva 4 s e começa baixinho.
+      check(await peak(name === 'Subida' ? 3500 : 700) > 0.01, `${name} sem som`); await wait(1500);
+    }
+    const box = await extra('Sirene').boundingBox();
+    await page.mouse.move(box.x + 20, box.y + 15); await page.mouse.down();
+    check(await peak(400) > 0.01 && await at(() => dj.sfx.siren !== null), 'sirene sem som');
+    await page.mouse.up(); check(await at(() => dj.sfx.siren === null), 'sirene não parou');
+  });
+  await test('extras: freio, rebobinar e duplicar', async () => {
+    await mixerPage('extras');
+    for (const name of ['Freio', 'Rebobinar']) {
+      await reset(); await extra(name).click();
+      check(await at(() => !dj.deckA.isPlaying), `${name} não parou o deck`);
+    }
+    const old = await at(() => dj.deckB.name);
+    await reset(); await extra('Duplicar').click(); await wait(60);
+    const copy = await at(() => [dj.deckA.name === dj.deckB.name, Math.abs(dj.deckA.position - dj.deckB.position)]);
+    check(copy[0] && copy[1] < 0.3, copy);
+    await at(() => dj.deckB.stop());
+    await page.setInputFiles(`${B}.file-input`, SONGS[1]);
+    await page.waitForFunction((name) => dj.deckB.name === name && dj.deckB.grid, old); await wait(200);
+  });
+  await test('treino: começa, dá nota e sai', async () => {
+    await at(() => { dj.deckA.stop(); dj.deckB.stop(); }); await extra('Treino').click(); await wait(400);
+    check(await at(() => dj.trainer.active && dj.deckA.isPlaying && dj.deckB.isPlaying), 'não começou');
+    await page.click('.trainer-check');
+    check(/pontos/.test(await page.textContent('.trainer-text')), 'sem nota');
+    await page.click('.trainer-exit');
+    check(await at(() => !dj.trainer.active), 'não saiu');
+    await page.setInputFiles(`${B}.file-input`, SONGS[1]);
+    await page.waitForFunction(() => dj.deckB.name === 'Baile 128' && dj.deckB.grid); await wait(200);
+  });
+  await test('trocar grave no compasso', async () => {
+    await mixerPage('mixer'); await reset(); await at(() => dj.deckB.play());
+    await page.click('#bass-swap'); await wait(2400);
+    const low = await at(() => [dj.deckA.strip.state.low, dj.deckB.strip.state.low]);
+    check(low[0] === -26 && low[1] === 0, low);
+    await at(() => { dj.deckA.strip.apply({ low: 0, mid: 0, high: 0, filter: 0 }); });
+  });
+  await test('transição automática: troca de deck e entra no histórico com a técnica', async () => {
+    await reset(); await at(() => { dj.playHistory.clear(); dj.playHistory.lastTrack = null; }); await wait(250);
+    await page.click('#auto-transition');
+    const label = await at(() => dj.performer.lastEntry?.label);
+    await page.waitForFunction(() => !dj.performer.isRunning && !dj.autoTransition.isRunning, null, { timeout: 80000 });
+    await wait(250);
+    check(await at(() => dj.crossfader.position === 1 && dj.deckB.isPlaying && !dj.deckA.isPlaying), 'não trocou');
+    const via = await at(() => dj.playHistory.entries.map((e) => e.via));
+    check(via[0] === 'manual' && via[1] === label && label, via);
+  });
+  await test('cancelar antes de entrar: a outra música não toca', async () => {
+    await reset(); await page.click('#auto-transition'); await wait(150);
+    check(await at(() => dj.performer.isWaiting), 'não ficou esperando');
+    await page.click('#auto-transition');
+    check(await at(() => !dj.performer.isRunning && !dj.deckB.isPlaying && dj.deckA.isPlaying && dj.performer.lastEntry === null));
+  });
+  await test('SOS: loop de 8 tempos e efeitos desligados', async () => {
+    await reset(); await at(() => dj.fxUnits.get(dj.deckA).toggle());
+    await page.click('#panic');
+    check(await at(() => dj.deckA.loop?.beats === 8 && !dj.fxUnits.get(dj.deckA).on));
+  });
+  await test('REC grava um arquivo', async () => {
+    await reset(); await page.click('.mixer .btn-rec'); await wait(1500); await page.click('.mixer .btn-rec');
+    await page.waitForFunction(() => dj.recorder.result?.blob.size > 1000, null, { timeout: 5000 });
+  });
+  await test('trocar de modo não mexe no som', async () => {
+    await reset();
+    const drift = () => at(() => dj.deckA.position - dj.ctx.currentTime);
+    const before = await drift();
+    await page.click('#to-easy'); await wait(400); await page.click('.autodj-to-pro'); await wait(200);
+    check(near(await drift(), before, 0.02) && await at(() => dj.deckA.isPlaying), await drift() - before);
+  });
+  await test('reabrir: as músicas e o histórico continuam lá', async () => {
+    const songs = await at(() => dj.library.entries.length);
+    const played = await at(() => dj.playHistory.entries.length);
+    await page.reload(); await allReady(page, songs);
+    check(played > 0 && await at(() => dj.playHistory.entries.length) === played, played);
+  });
+  await context.close();
+}
+
+async function autoDjTest(frozen) {
+  const { context, page } = await openApp({ mode: 'easy', freezable: true });
+  await page.setInputFiles('.autodj-empty .autodj-add-input', SONGS);
+  await allReady(page, 3);
+  await page.click('.btn-autodj-toggle');
+  await page.waitForFunction(() => dj.deckA.isPlaying && dj.deckB.isLoaded && !dj.deckB.isLoading, null, { timeout: 20000 });
+  await page.evaluate((freeze) => { window.frozen = freeze; dj.deckA.seek(dj.deckA.duration - 40); }, frozen);
+  // Mistura de verdade = os dois decks tocando juntos.
+  await page.waitForFunction(() => dj.deckA.isPlaying && dj.deckB.isPlaying, null, { timeout: 40000, polling: 200 });
+  await page.waitForFunction(() => dj.autoDj.current === dj.deckB && !dj.performer.isRunning, null, { timeout: 60000, polling: 200 });
+  const via = await page.evaluate(() => dj.playHistory.entries.map((e) => e.via));
+  check(via[0] === 'Auto DJ' && via.length === 2 && via[1] !== 'Auto DJ', via);
+  await context.close();
+}
+
+async function offlineTest(cutInternet) {
+  const { context, page } = await openApp();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await cutInternet(context);
+  await page.reload();   // o modo escolhido fica lembrado: abre direto nos decks
+  await page.waitForFunction(() => window.dj, null, { timeout: 15000 });
+  await page.setInputFiles('#deck-a .file-input', SONGS[0]);
+  await page.waitForFunction(() => dj.deckA.grid, null, { timeout: 20000 });
+  await page.click('#deck-a .btn-play'); await page.waitForTimeout(400);
+  const state = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return { playing: dj.deckA.position > 0.1, keylock: Boolean(dj.deckA.keylockNode), font: document.fonts.check('700 16px Archivo') };
+  });
+  check(state.playing && state.keylock && state.font, state);
+  await context.close();
+}
+
+const onlyOthers = only && ['auto dj', 'offline'].some((name) => name.includes(only) || only.includes(name));
+if (!onlyOthers) await proTests();
+await test('Auto DJ mistura sozinho', () => autoDjTest(false));
+await test('Auto DJ mistura mesmo com a tela parada', () => autoDjTest(true));
+await test('offline: abre e toca sem internet logo depois da 1ª visita', () => offlineTest((context) => context.setOffline(true)));
+await test('offline: Wi-Fi que não responde abre a cópia guardada', () => offlineTest(() => { stalled = true; }));
+stalled = false;
+await test('nenhum erro no console', async () => check(pageErrors.length === 0, pageErrors.slice(0, 3)));
+
+await browser.close();
+server.close();
+console.log(`\n${results.ok} certos, ${results.fail} com falha`);
+process.exitCode = results.fail ? 1 : 0;

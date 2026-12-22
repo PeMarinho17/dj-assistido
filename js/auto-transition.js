@@ -38,6 +38,7 @@ export class AutoTransition {
     this.scheduledDeck = null; // deck cujo play NÓS agendamos (para desfazer)
     this.decks = null;         // { from, to } da transição em andamento
     this.fxPlan = null;
+    this.lastEntry = null; // { track, label } para o histórico (como no transition-performer.js)
   }
 
   get isRunning() { return this.timer !== null; }
@@ -59,6 +60,7 @@ export class AutoTransition {
     this.fxPlan = planTransitionFx(startTime, duration, from.strip.state.low, to.strip.state.low);
     scheduleTransitionFx(from.strip, to.strip, this.fxPlan);
     this.decks = { from, to };
+    this.lastEntry = { track: to.waveform, label: 'Transição automática' };
     this.startTime = startTime;
     this.endTime = startTime + duration;
 
@@ -85,6 +87,7 @@ export class AutoTransition {
       // A música nova nem começou: desfaz tudo, como se nada tivesse acontecido.
       undoTransitionFx(from.strip, to.strip, this.fxPlan);
       if (this.scheduledDeck) this.scheduledDeck.stop();
+      this.lastEntry = null;
     } else {
       cancelTransitionFx(from.strip, to.strip, this.fxPlan, this.ctx.currentTime);
     }
