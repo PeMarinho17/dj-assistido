@@ -435,6 +435,22 @@ await test('Auto DJ mistura mesmo com a tela parada', () => autoDjTest(true));
 await test('offline: abre e toca sem internet logo depois da 1ª visita', () => offlineTest((context) => context.setOffline(true)));
 await test('offline: Wi-Fi que não responde abre a cópia guardada', () => offlineTest(() => { stalled = true; }));
 stalled = false;
+await test('exemplos: a página abre e as peças obedecem ao dedo', async () => {
+  const { context, page } = await openApp();
+  await page.goto(`${server.url}exemplos/index.html`);
+  const drag = async (selector, dy) => {
+    const box = await page.locator(selector).first().boundingBox();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + dy, { steps: 4 }); await page.mouse.up();
+    return page.locator(`${selector} input`).first().inputValue();
+  };
+  const knob = Number(await drag('.is-knob', -40));   // para cima = aumenta
+  const fader = Number(await drag('.is-fader', 60));   // para baixo = diminui
+  check(near(knob, 50, 2) && fader < 80, { knob, fader });
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  check(wide <= 0, `passa ${wide} px da tela`);
+  await context.close();
+});
 await test('nenhum erro no console', async () => check(pageErrors.length === 0, pageErrors.slice(0, 3)));
 
 await browser.close();

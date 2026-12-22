@@ -1,0 +1,97 @@
+/* Só da página de exemplos (as peças estão em ../css/ui.css). */
+html { background: #08070a; }
+body { margin: 0; background: none; overflow-x: clip; -webkit-tap-highlight-color: transparent; }
+h1, h2, h3, p, figure { margin: 0; }
+h1 { font: 700 var(--t-large)/1.12 var(--font); letter-spacing: -0.02em; }
+h2 { font: 700 var(--t-title)/1.2 var(--font); letter-spacing: -0.01em; }
+h3 { font: 600 var(--t-body)/1.3 var(--font); }
+.intro { padding: var(--s-8) max(20px, env(safe-area-inset-left)) var(--s-4); }
+.intro p, .parts section > p { color: var(--ink-2); max-width: 62ch; margin-top: var(--s-1); }
+
+/* ---------- Amostra do Modo Pro ---------- */
+.pro { padding: 0 max(12px, env(safe-area-inset-left)); display: grid; gap: var(--s-3); -webkit-user-select: none; user-select: none; }
+.pro > * { min-width: 0; }
+.pro-bar { position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 2; }
+.pro-bar .ui-seg { min-width: 148px; }
+.pro-master { flex: 1; display: grid; gap: 4px; max-width: 320px; margin: 0 auto; }
+.waves { display: grid; gap: 2px; overflow: hidden; }
+.waves canvas { display: block; width: 100%; height: 104px; }
+.pro-desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(312px, 0.72fr) minmax(0, 1fr); gap: var(--s-3); }
+.pro-pick { display: none; }
+
+.deck { display: grid; grid-template-rows: auto auto auto auto 1fr auto; gap: var(--s-3); }
+.deck .ui-pads { grid-auto-rows: 1fr; }   /* sobrou altura: os pads crescem */
+.map { display: block; width: 100%; height: 44px; border-radius: var(--r-in); }
+.deck-top { display: flex; align-items: center; gap: var(--s-3); }
+.deck-top .ui-art { width: 84px; height: 84px; border-radius: var(--r-mid); box-shadow: 0 10px 24px -6px rgb(0 0 0 / 0.7); }
+.deck-top > div { flex: 1; min-width: 0; }
+.deck-top h3, .deck-top p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-top h3 { font-size: var(--t-title); }
+.deck-top p { color: var(--ink-2); font-size: var(--t-sub); }
+.deck-line { display: flex; align-items: center; gap: var(--s-2); }
+.deck-line .bpm { font: 700 var(--t-large)/1 var(--font); letter-spacing: -0.03em; }
+.deck-line .push { margin-left: auto; }
+.deck-play { display: flex; align-items: center; gap: var(--s-3); }
+.deck-play .speed { flex: 1; min-width: 0; }
+.name { color: var(--ink-2); font: 500 var(--t-caption)/1.3 var(--font); }
+.speed .name { display: flex; justify-content: space-between; }
+
+.mixer { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto auto; gap: var(--s-3) var(--s-4); }
+.mixer-side { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--s-2); }
+.mixer-side .eq { display: grid; justify-items: center; align-content: space-between; gap: var(--s-2); }
+.mixer-side .eq > div { display: grid; justify-items: center; }
+.mixer-side .is-fader { width: 48px; }
+.mixer-side.ui-b { direction: rtl; }
+.mixer-side.ui-b > * { direction: ltr; }
+.mixer-cross { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-3); font-weight: 700; }
+.mixer-cross span { color: var(--tint-ink); }
+.mixer-cross .ui-slider { --track: 10px; }
+.mixer > .ui-btn { grid-column: 1 / -1; }
+
+/* ---------- As peças ---------- */
+.parts {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px var(--s-8);
+  max-width: 1160px; margin: 0 auto; padding: 72px 20px max(72px, env(safe-area-inset-bottom));
+}
+.parts section > h2 + *, .parts section > p + * { margin-top: var(--s-4); }
+.parts section > h2 + p { margin-top: var(--s-1); }
+.full { grid-column: 1 / -1; }
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.flush { padding: 0; overflow: hidden; }
+.swatches { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-3) var(--s-2); }
+.swatches i { display: block; height: 64px; border-radius: var(--r-mid); box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.16); }
+.swatches span { display: block; margin-top: var(--s-1); font-size: var(--t-note); color: var(--ink-2); }
+.types { display: grid; gap: var(--s-2); }
+.states figcaption, .note { margin-top: var(--s-2); color: var(--ink-2); font-size: var(--t-note); }
+.states figcaption { text-align: center; }
+.states .ui-pad { width: 100%; }
+.wide { flex: 0 1 55%; }
+.ui-row .ui-tag { flex: none; }
+.floating {
+  display: grid; justify-items: center; gap: var(--s-6); padding: 40px 20px; border-radius: var(--r-out);
+  background: linear-gradient(115deg, #2a0b52, #c21a6b 45%, #ff7a3d 80%, #ffc05c);
+}
+.floating .ui-sheet { max-width: 380px; }
+.floating h3 + p { margin: var(--s-1) 0 var(--s-6); color: var(--ink); font-size: var(--t-sub); }
+.floating .flow .ui-btn { flex: 1; }
+.say { position: fixed; z-index: 3; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); border-radius: var(--r-out); }
+.say[hidden] { display: none; }
+
+/* ---------- iPhone e iPad em pé: um deck por vez ---------- */
+@media (max-width: 960px) {
+  .pro-pick { display: grid; }
+  .pro-desk { grid-template-columns: minmax(0, 1fr); }
+  .pro-desk > * { display: none; }
+  .pro-desk[data-show="a"] > [data-deck="a"], .pro-desk[data-show="b"] > [data-deck="b"],
+  .pro-desk[data-show="mix"] > .mixer { display: grid; }
+  .mixer { min-height: 420px; }
+}
+@media (max-width: 700px) {
+  .parts { grid-template-columns: minmax(0, 1fr); padding-top: 56px; }
+  .pro-bar .long { display: none; }
+  .pro-bar .ui-seg { min-width: 116px; }
+  .pro-bar .ui-btn { padding: 0 var(--s-3); }
+  .pro-master { min-width: 24px; }
+  .waves canvas { height: 84px; }
+  .hide-phone { display: none; }
+}

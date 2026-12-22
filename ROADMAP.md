@@ -90,7 +90,17 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Sem Worker (ou se ele morrer), a página faz a conta e o resultado é igual
 - ✅ Trocar de música no meio do carregamento: vale sempre a última
 - Decisão: um Worker para os decks e outro para a biblioteca, para o deck não esperar a fila
-- Próxima: etapa 3, o design system
+
+## V10, etapa 3: peças do visual novo ✅
+- ✅ Linha da Apple: a capa dá a cor da tela (como no Apple Music), painéis escuros transparentes
+- Decisão: a 1ª versão, preta e cinza, foi recusada por ser sem graça perto do visual antigo
+- ✅ Peças em `css/ui.css`, com 6 tamanhos de letra, toque de 44 px ou mais e contraste testado
+- ✅ Página de exemplos em `/exemplos/`, com uma amostra do Modo Pro
+- Decisão: a letra é a do sistema (San Francisco) no iPad e no iPhone, e a Inter no PC,
+  porque a licença da San Francisco não deixa levar o arquivo no app
+- Decisão: vidro só na barra, nas janelas e nos avisos (é a regra da Apple, e desfocar
+  por cima de waveform em movimento pesa no iPad)
+- O app ainda usa o visual antigo. Próxima, depois do visual aprovado: etapa 4, navegação e tela Início
 
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido
