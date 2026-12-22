@@ -272,7 +272,8 @@ export function ramp(b, b0, b1, v0, v1) {
   return v0 + ((v1 - v0) * (b - b0)) / (b1 - b0);
 }
 
-const swapPlace = (p) => (p.dropLanding ? 'no drop da nova' : 'no 1 da frase');
+const swapPlace = (p) => (p.dropLanding ? 'no drop da nova' : p.buildBeats ? beforeDrop(p) : 'no 1 da frase');
+const beforeDrop = (p) => `${p.buildBeats} tempos antes do drop da nova (ele cai sozinho)`;
 
 // Fader: curva de potência constante (sobe rápido e assenta; desce sem degrau).
 const fadeIn = (b, b0, b1) => Math.sin((Math.PI / 2) * ramp(b, b0, b1, 0, 1));

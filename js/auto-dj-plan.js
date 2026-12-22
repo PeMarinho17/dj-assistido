@@ -29,6 +29,15 @@ export function entryDrop(summary) {
   return drop <= DROP_MAX_SECONDS && drop <= DROP_MAX_SHARE * duration ? drop : null;
 }
 
+// Onde a intro acaba e a batida cai pela primeira vez (s), ou null.
+// Mais atento que entryDrop: vale também a queda que não é um "drop" tão claro.
+export function firstFall(summary) {
+  const sections = summary?.sections ?? [];
+  const first = sections.findIndex((s) => s.kind === 'drop');
+  const time = first > 0 ? sections[first].start : null;
+  return time == null ? entryDrop(summary) : entryDrop({ ...summary, dropTime: time });
+}
+
 // Onde sair da música que está tocando (s), ou null = no final dela.
 // Procura o FIM DE UM DROP entre min e max segundos depois da entrada: ali a
 // música esvazia sozinha (entra o break) e abre espaço para a próxima.
@@ -43,8 +52,8 @@ export function exitTime(summary, enteredAt, lengthId = 'normal') {
   return ends.length ? ends[0].end : latest;
 }
 
-// O começo de frase (de 16) mais perto de "time".
-export function snapToPhrase(grid, time) {
+// O começo de frase (de 16, ou de "size" tempos) mais perto de "time".
+export function snapToPhrase(grid, time, size = PHRASE) {
   const index = beatIndexAt(grid, time) - grid.phraseOffset;
-  return beatTime(grid, Math.round(index / PHRASE) * PHRASE + grid.phraseOffset);
+  return beatTime(grid, Math.round(index / size) * size + grid.phraseOffset);
 }

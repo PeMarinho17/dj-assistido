@@ -81,9 +81,15 @@
 #channel-a .btn-cue::after { content: "A"; color: var(--deck-a); }
 #channel-b .btn-cue::after { content: "B"; color: var(--deck-b); }
 .btn-cue.is-on::after { color: inherit !important; }
-.knob { grid-template-columns: 46px minmax(0, 1fr); }
-.knob .fader-sm { height: var(--knob); }
-.knob-label { min-height: var(--knob); width: 100%; text-align: left; font-stretch: 84%; }
+/* As linhas do EQ têm até --knob de altura e ENCOLHEM se faltar espaço: é assim que
+   o mixer cabe em qualquer tela (com barra do Safari, com o app instalado…). */
+.mixer > .mixer-page { flex: 0 1 auto; min-height: 0; }
+.channels { grid-template-rows: minmax(0, 1fr); }
+.channel { min-height: 0; }
+.channel > :not(.knob) { flex-shrink: 0; }
+.knob { grid-template: minmax(0, 1fr) / 46px minmax(0, 1fr); flex: 0 1 var(--knob); min-height: 24px; }
+.knob .fader-sm { height: 100%; }
+.knob-label { min-height: 0; height: 100%; width: 100%; text-align: left; font-stretch: 84%; }
 .mixer-row { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 .mixer-row .btn { min-height: var(--touch); padding: 0 5px; gap: 5px; font-size: 0.8rem; line-height: 1.05; white-space: normal; }
 .crossfader .fader { height: 56px; }
@@ -94,6 +100,8 @@
 .cue-panel { gap: 3px; }
 .cue-field { gap: 0; }
 .cue-field-label { line-height: 1; padding-top: 3px; }
+/* Efeitos e Extras usam o lugar dos ajustes do fone (eles ficam na página Mixer) */
+.mixer:not(:has(.channels:not([hidden]))) .cue-settings { display: none; }
 /* Fone ligado: aperta um pouco o resto para caberem os ajustes dele */
 @media (min-height: 501px) {
   .mixer:has(.cue-settings:not([hidden])) { --knob: 32px; }
@@ -109,6 +117,8 @@
 /* ---------- Telas mais baixas ---------- */
 /* iPad com as barras do Safari, notebook */
 @media (max-height: 800px) { .app { --knob: 40px; } }
+/* Extras tem muitos botões: não encolhe como o EQ, então aperta antes */
+@media (max-height: 860px) { .extras-page { --touch: 41px; gap: 3px; padding: 6px 10px; } }
 @media (max-height: 735px) {
   .app { --gap: 7px; --pad: 8px; --bar: 42px; --waves: 112px; --touch: 38px; --knob: 34px; }
   .deck, .mixer { gap: 5px; }

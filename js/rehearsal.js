@@ -21,6 +21,7 @@ const FLAT = { low: 0, mid: 0, high: 0, filter: 0 };
 const OK_DIP_DB = 3.5;
 const OK_BAND_DIP_DB = 5;
 const OK_BUMP_DB = 2.5;
+const BUILD_DIP_DB = 6;         // a intro que prepara o drop pode ser mais vazia (é a tensão)
 const cache = new WeakMap();   // grade → energia por meio tempo
 
 // Energia (potência) de cada banda em cada meio tempo da música.
@@ -49,7 +50,7 @@ export function beatEnergy(deck) {
 }
 
 // Nota (0 a 1) da opção. option: { style, outPoint, toOffset, lengthBeats, swapBeat,
-// anchor, dropLanding, busy, clash }; fold = tempos da nova por tempo da que sai.
+// anchor, dropLanding, buildBeats, busy, clash }; fold = tempos da nova por tempo da que sai.
 export function rehearse(from, to, option, fold = 1) {
   const a = beatEnergy(from);
   const b = beatEnergy(to);
@@ -99,7 +100,11 @@ function cost(a, b, from, to, option, fold) {
   for (const band of BANDS) for (let i = 0; i < steps; i++) all[i] += levels[band][i];
   const refA = BANDS.reduce((sum, band) => sum + a[`${band}Ref`] * gainA, 0);
   const refB = BANDS.reduce((sum, band) => sum + b[`${band}Ref`] * gainB, 0);
-  const dips = windows(all, 4).map((p) => db(Math.min(refA, refB)) - db(p));
+  // Entre a troca e o drop da nova, a pista espera o drop: vazio ali é de propósito.
+  const swap = (option.swapBeat ?? option.anchor) / STEP;
+  const drop = swap + (option.buildBeats ?? 0) / STEP / fold;
+  const waiting = (window, size) => (window + size > swap && window < drop ? BUILD_DIP_DB : 0);
+  const dips = windows(all, 4).map((p, i) => db(Math.min(refA, refB)) - db(p) - waiting(i, 4));
   quietest = Math.max(...dips);
   loudest = Math.max(...windows(all, 8).map((p) => db(p) - db(Math.max(refA, refB))));
   total += 0.09 * Math.max(0, quietest - OK_DIP_DB);
@@ -107,7 +112,7 @@ function cost(a, b, from, to, option, fold) {
   total += 0.12 * Math.max(0, loudest - OK_BUMP_DB);
   for (const band of ['mid', 'high']) {
     const ref = db(Math.min(a[`${band}Ref`] * gainA, b[`${band}Ref`] * gainB));
-    const worst = Math.max(...windows(levels[band], 8).map((p) => ref - db(p)));
+    const worst = Math.max(...windows(levels[band], 8).map((p, i) => ref - db(p) - waiting(i, 8)));
     total += 0.05 * Math.max(0, worst - OK_BAND_DIP_DB);
   }
   return total + (0.5 * clash) / steps;

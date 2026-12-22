@@ -101,6 +101,8 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ iPad em pé: decks lado a lado e mixer embaixo. iPhone: as ondas aparecem em todas as abas
 - ✅ 9.6: o Auto DJ não repete música. Cópia conta como a mesma, a memória dura 8 h e sobrevive a fechar o app,
   o que foi tocado na mão também conta e, quando a lista acaba, voltam as mais antigas
+- ✅ 9.6: em funk, trap e sertanejo a nova não entra mais em cima do drop: entra pela intro e o drop cai sozinho.
+  Troca no drop só com batida reta (house). O mixer encolhe até caber com o app instalado no iPad
 - Próxima: etapa 4, menu e tela Início
 
 ## Mais tarde / limites

@@ -471,6 +471,26 @@ if (!onlyOthers) await proTests();
 if (!onlyOthers || 'análise'.includes(only)) await analysisTests();
 await test('Auto DJ mistura sozinho', () => autoDjTest(false));
 await test('Auto DJ mistura mesmo com a tela parada', () => autoDjTest(true));
+// Instalado na Tela de Início, o iPad desconta a barra de status e a de baixo.
+await test('tela: mixer inteiro à vista com o app instalado (área segura do iPad)', async () => {
+  for (const [width, height, top, bottom] of [[1210, 834, 24, 20], [1180, 820, 24, 20], [1133, 744, 24, 20], [1376, 1032, 24, 20], [834, 1210, 24, 20], [1210, 834, 40, 34]]) {
+    const { context, page } = await openApp({ mode: 'pro', viewport: { width, height } });
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom, left: 0, right: 0 } });
+    for (const phones of [false, true]) {
+      for (const tab of ['mixer', 'fx', 'extras']) {
+        const over = await page.evaluate(([hidden, name]) => {
+          document.querySelector('.cue-settings').hidden = hidden;
+          document.querySelector(`.mixer-tab[data-page="${name}"]`).click();
+          return [...document.querySelectorAll('.mixer, .mixer-page, .channel')].filter((e) => e.offsetParent)
+            .map((e) => e.scrollHeight - e.clientHeight).filter((extra) => extra > 1);
+        }, [!phones, tab]);
+        check(!over.length, `${width}x${height} ${tab} fone ${phones}: passa ${over} px`);
+      }
+    }
+    await context.close();
+  }
+});
 await test('Auto DJ não repete música (nem cópia, nem depois de reabrir)', autoDjRepeatTest);
 await test('offline: abre e toca sem internet logo depois da 1ª visita', () => offlineTest((context) => context.setOffline(true)));
 await test('offline: Wi-Fi que não responde abre a cópia guardada', () => offlineTest(() => { stalled = true; }));

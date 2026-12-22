@@ -11,12 +11,16 @@
 // Tempos (b = batidas da música que sai, contadas do começo da transição):
 //   MISTURA: começa no ponto de saída. swapBeat = o "1" em que o GRAVE troca de
 //            dono (no drop da nova, se der). Depois a que sai some em 8 tempos.
+//   A nova chega no DROP só quando a batida dela é reta (house). Em funk, trap e
+//   sertanejo (groove.js) ela entra pela intro: a troca é antes do drop
+//   (buildBeats) e ele cai sozinho, com a preparação que o produtor fez.
 //   CORTE:   o corte ("o 1") cai no ponto de saída; a preparação (eco, roll…)
 //            vem antes. A nova entra na velocidade original dela.
 
-import { entryDrop, snapToPhrase } from './auto-dj-plan.js';
+import { entryDrop, firstFall, snapToPhrase } from './auto-dj-plan.js';
 import { firstPhraseStart, nextPhraseStart } from './beatgrid.js';
 import { MIX_LIMIT } from './compatibility.js';
+import { isSteadyBeat } from './groove.js';
 import { isBusy, rehearse } from './rehearsal.js';
 import { STYLES, rankStyles } from './transition-styles.js';
 import { syncRate } from './tempo-sync.js';
@@ -32,6 +36,8 @@ const PHRASES_AFTER = 2;       // …ou 2 depois, se soar melhor
 const ENTRY_PHRASES = 8;       // entradas testadas: as 8 primeiras frases da nova…
 const ENTRY_MAX_SHARE = 0.35;  // …sem pular mais de 35% dela
 const COST = { early: 0.03, late: 0.05, shorter: 0.05, quick: 0.15, noDrop: 0.12, entry: 0.03 };
+const BUILD_BEATS = [16, 32, 8, 4];   // espera entre a troca e o drop da nova (batida quebrada)
+const BUILD_MIXES = [16, 32, 8];   // tempos juntas antes disso: a voz da nova sobre a batida da outra
 const CLOSE_ENOUGH = 0.5;      // técnicas com menos de metade da nota da melhor nem são ensaiadas
 
 // options: { immediate, history, forcedStyle, keyLabel,
@@ -45,8 +51,9 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
 
   const rate = from.currentBpm && to.bpm ? syncRate(from.currentBpm, to.bpm) : 1;
   const period = from.grid.period;
-  const dropTime = entryDrop(toSummary);
-  const drop = to.grid && dropTime != null ? snapToPhrase(to.grid, dropTime) : null;
+  const steady = isSteadyBeat(to);
+  const dropTime = steady ? entryDrop(toSummary) : firstFall(toSummary);
+  const drop = to.grid && dropTime != null ? snapToPhrase(to.grid, dropTime, steady ? PHRASE : 4) : null;
   const energyDelta = (toSummary?.energy ?? 5) - (fromSummary?.energy ?? 5);
   const mixOut = exitAt ?? outroStart(from, fromSummary);
   // Dá para misturar? Vale a diferença entre as velocidades ORIGINAIS: até a
@@ -65,10 +72,10 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
   }, history, styleWeight).filter((option) => option.possible);
 
   const forced = forcedStyle && ranking.find((option) => option.id === forcedStyle);
-  const context = { from, to, position, rate, drop, mixOut, immediate, energyDelta, clash: keyLabel === 'tom choca' };
-  const choice = rehearseAll(forced ? [forced] : ranking, context);
+  const context = { from, to, position, rate, drop, steady, mixOut, immediate, energyDelta, clash: keyLabel === 'tom choca' };
+  const choice = (forced && rehearseAll([forced], context)) ?? rehearseAll(ranking, context);
   const style = STYLES[choice.id];
-  const { anchor, outPoint, toOffset, swapBeat, lengthBeats, dropLanding, busy, clash } = choice.option;
+  const { anchor, outPoint, toOffset, swapBeat, lengthBeats, dropLanding, buildBeats = 0, busy, clash } = choice.option;
   const toStartBeat = anchor;
   const toRate = style.kind === 'mix' ? rate : 1;   // no corte ela entra sozinha: velocidade (e tom) original
 
@@ -100,11 +107,13 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
     swapBeat,
     dropTime: dropLanding ? startTime + (style.kind === 'cut' ? anchor : swapBeat) * beatClock : null,
     dropLanding,
+    buildBeats,              // tempos entre a troca e o drop da nova (0 = não se aplica)
     busy,
     clash,
     quality: choice.quality,   // nota do ensaio (0 a 1)
     onPhrase: true,
-    describe: style.describe({ lengthBeats, swapBeat, dropLanding }),
+    describe: style.describe({ lengthBeats, swapBeat, dropLanding, buildBeats })
+      + (style.kind === 'cut' && buildBeats ? `, ${buildBeats} tempos antes do drop dela` : ''),
   };
 }
 
@@ -153,7 +162,7 @@ function rehearseAll(ranking, context) {
 
 // Todas as opções de uma técnica: ponto de saída × entrada da nova.
 function optionsFor(id, context) {
-  const { from, to, rate, drop, energyDelta, clash } = context;
+  const { from, to, rate, drop, steady, energyDelta, clash } = context;
   const style = STYLES[id];
   const anchor = style.kind === 'cut' ? style.anchor : 0;
   const list = [];
@@ -165,6 +174,10 @@ function optionsFor(id, context) {
     if (style.kind === 'cut') {
       const fold = to.bpm && from.currentBpm ? to.bpm / from.currentBpm : 1;
       const lengthBeats = anchor + style.tail;
+      if (drop != null && !steady) {
+        for (const build of builds(to, drop)) add({ toOffset: build.time, dropLanding: false, buildBeats: build.beats, lengthBeats, fold }, build.cost);
+        continue;
+      }
       if (drop != null) add({ toOffset: drop, dropLanding: true, lengthBeats, fold }, 0);
       // Quando a energia desce, entrar pelo começo da música é até melhor.
       const noDrop = energyDelta <= -2 && (id === 'reverb' || id === 'echo') ? -0.1 : COST.noDrop;
@@ -172,14 +185,21 @@ function optionsFor(id, context) {
       continue;
     }
     const fold = to.bpm * rate > from.currentBpm * 1.5 ? 2 : to.bpm * rate < from.currentBpm * 0.75 ? 0.5 : 1;
-    const addMix = (toOffset, swapBeat, dropLanding, cost) => {
+    const addMix = (toOffset, swapBeat, dropLanding, cost, buildBeats = 0) => {
       const tail = Math.min(TAIL_BEATS, Math.floor(musicLeft - swapBeat));
       if (tail < 1) return;
       add({
-        toOffset, swapBeat, dropLanding, fold, lengthBeats: swapBeat + tail,
+        toOffset, swapBeat, dropLanding, buildBeats, fold, lengthBeats: swapBeat + tail,
         busy: isBusy(from, to, out.time, toOffset, swapBeat, fold),
-      }, cost);
+      }, cost + (buildBeats ? leaveCost(out, swapBeat) - out.cost : 0));
     };
+    if (drop != null && !steady) {
+      BUILD_MIXES.forEach((L, index) => {
+        if (clash && L > 16) return;
+        for (const build of builds(to, drop, L * fold)) addMix(build.time, L, false, build.cost + index * COST.shorter, build.beats);
+      });
+      continue;
+    }
     const lengths = MIX_LENGTHS[id].filter((L) => (L !== 64 || Math.abs(energyDelta) <= 1) && (L <= 16 || !clash));
     lengths.forEach((L, index) => {
       const toOffset = drop - L * fold * to.grid.period;
@@ -207,6 +227,25 @@ function entries(to) {
   return list;
 }
 
+// Entrando pela intro, a voz da nova vai POR CIMA da batida da que sai. Então o
+// certo é a troca (e não o começo) cair no fim da parte cheia dela.
+function leaveCost(out, swapBeat) {
+  if (out.k == null) return out.cost;
+  const away = out.k + swapBeat / PHRASE;
+  return away < 0 ? -away * COST.early : away * COST.late;
+}
+
+// Batida quebrada: entradas pela intro, contadas de trás para frente a partir do
+// drop. "together" = tempos em que as duas tocam juntas (0 no corte).
+function builds(to, drop, together = 0) {
+  const list = BUILD_BEATS
+    .map((beats, index) => ({ beats, time: drop - (beats + together) * to.grid.period, cost: index * COST.shorter }))
+    .filter((build) => build.time >= 0);
+  // Intro menor que isso: no corte, a nova entra do comecinho.
+  if (!list.length && together === 0) list.push({ beats: Math.round(drop / to.grid.period), time: 0, cost: 0 });
+  return list;
+}
+
 // Pontos de saída possíveis (s da música que sai), sempre em começo de frase.
 // "anchor" = tempos de preparação que vêm ANTES dele (precisam caber no futuro).
 function outPoints({ from, position, mixOut, immediate }, anchor) {
@@ -218,7 +257,7 @@ function outPoints({ from, position, mixOut, immediate }, anchor) {
     const list = [];
     for (let k = -PHRASES_BEFORE; k <= PHRASES_AFTER; k++) {
       const time = planned + k * PHRASE * grid.period;
-      if (time >= earliest && near(time)) list.push({ time, cost: k < 0 ? -k * COST.early : k * COST.late });
+      if (time >= earliest && near(time)) list.push({ time, k, cost: k < 0 ? -k * COST.early : k * COST.late });
     }
     if (list.length) return list.sort((x, y) => x.cost - y.cost);
   }
