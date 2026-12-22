@@ -6,72 +6,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#0b0a0e">
+  <meta name="theme-color" content="#120e17">
   <title>DJ Assistido</title>
-  <meta name="claude:search" content="App de DJ no navegador com Modo Fácil (o Auto DJ discoteca sozinho, botões grandes e dicas que mudam conforme o momento) e Modo Pro (dois decks completos, com dicas ao tocar em cada controle), trocando de modo sem parar o som; dois decks, crossfader equal-power, volume por canal e transição automática de 8 segundos com detecção de BPM, sync e entrada no começo da frase (beatgrid), troca de graves e filtro automáticos, mixer com EQ de 3 bandas e sliders multitoque (vários dedos ao mesmo tempo), pads de performance em cada deck (8 hot cues com cues automáticos de início, entrada, drop e saída; loops de ¼ a 32 tempos com slip; beat jump; quantize), pitch fino de ±8/16/50% com nudge e keylock (muda a velocidade sem mudar o tom), jog arrastando a waveform, waveform colorida por frequência (grave vermelho, médio verde, agudo azul) e partes da música marcadas (intro, drop, break, outro), página de efeitos sincronizados com a batida (eco, reverb, flanger, trans) por deck, botão SOS de emergência que põe a música num loop, medidores de volume (VU) do master e dos canais, limitador no master e auto-ganho que deixa as músicas no mesmo volume, pré-escuta no fone com botão CUE por canal (som dividido: esquerda = festa, direita = fone, ou placa de som de 4 saídas), mistura cue/master e volume do fone, biblioteca que analisa várias músicas (BPM, tom Camelot, energia, drop) e ordena pelas que combinam com a que está tocando, Auto DJ que toca a lista sozinho e escolhe entre 8 técnicas de transição (mistura longa com EQ, troca de grave, filtro cruzado, eco, loop roll, freio de vinil, reverb, corte no 1) conforme BPM, tom e energia, explicando o porquê, com botões Pular, Segurar e escolher a próxima, waveform rolando estilo CDJ e visão geral da faixa. Auto DJ com energia do set (noite toda, aquecer, manter, subir, descer), motivos de cada escolha e notas que ensinam o seu gosto; medidor de encaixe das batidas em milissegundos, troca de grave num toque, contagem até o drop, aba Extras com subida, impacto, sirene, buzina, freio, rebobinar, duplicar deck e curva do crossfader, treino de batida com nota, checagem antes da festa, ordem de set pronta e músicas guardadas no aparelho. Você carrega músicas do aparelho em cada deck, toca, pausa e deixa o app mixar de um deck para o outro, podendo cancelar no meio. Funciona também no iPhone (em pé ou deitado, com abas Deck A, Mixer e Deck B). Tem uma tela Visual só para olhar enquanto toca (capa grande pulsando na batida, cores da capa no fundo, nome e artista, sem controles). Grava o set em arquivo, guarda o histórico (tracklist) do que tocou e pode ser instalado na Tela de Início. Visual escuro de controladora de DJ em paisagem, com pratos azul (A) e coral (B), capa (arte) de cada música nos decks, na biblioteca e no Auto DJ, ícones desenhados, botões grandes para toque no iPad e tela inicial ilustrada.">
+  <meta name="claude:search" content="App de DJ no navegador, em português, para iPad, iPhone e PC. No Modo Fácil o Auto DJ escolhe a ordem e mistura sozinho as músicas do aparelho; no Modo Pro há dois decks, mixer, pads, efeitos, sync e gravação do set. Visual escuro iluminado pelas cores da capa de cada música, com letras grandes de cartaz, deck A azul e deck B coral, parecido com uma controladora ou um CDJ.">
   <!-- PWA: ícone e "app" na Tela de Início (ver manifest.json e sw.js) -->
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <meta name="apple-mobile-web-app-title" content="DJ">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..100,500..900&family=Inter:wght@400..800&display=swap">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/stage.css">
   <link rel="stylesheet" href="css/icons.css">
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
+  <!-- A luz das capas, atrás de tudo (stage-light.js) -->
+  <div class="stage-light" aria-hidden="true"><div class="light" data-light="A"></div><div class="light" data-light="B"></div></div>
+
   <!-- O Safari só libera áudio depois de um toque: esta tela pede esse toque. -->
   <div id="start-overlay" class="overlay">
-    <!-- Desenho: dois pratos (A azul, B coral) e o crossfader -->
-    <svg class="overlay-art" viewBox="0 0 560 220" aria-hidden="true">
-      <defs>
-        <radialGradient id="vinyl" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#2b2a33"/><stop offset="1" stop-color="#0f0e13"/></radialGradient>
-        <linearGradient id="deckbody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26252d"/><stop offset="1" stop-color="#16151b"/></linearGradient>
-      </defs>
-      <ellipse cx="280" cy="206" rx="250" ry="10" fill="#000" opacity="0.45"/>
-      <rect x="12" y="12" width="536" height="190" rx="30" fill="url(#deckbody)"/>
-      <rect x="12.5" y="12.5" width="535" height="189" rx="29.5" fill="none" stroke="#fff" stroke-opacity="0.08"/>
-      <g class="platter platter-a">
-        <circle cx="120" cy="107" r="80" fill="#0a090d"/>
-        <circle cx="120" cy="107" r="74" fill="url(#vinyl)"/>
-        <circle cx="120" cy="107" r="62" fill="none" stroke="#fff" stroke-opacity="0.06"/>
-        <circle cx="120" cy="107" r="50" fill="none" stroke="#fff" stroke-opacity="0.06"/>
-        <circle cx="120" cy="107" r="38" fill="none" stroke="#fff" stroke-opacity="0.06"/>
-        <path d="M120 33a74 74 0 0 1 64 37" fill="none" stroke="#fff" stroke-opacity="0.18" stroke-width="6" stroke-linecap="round"/>
-        <circle cx="120" cy="107" r="24" fill="#46b4ff"/>
-        <circle cx="120" cy="107" r="4" fill="#0a090d"/>
-      </g>
-      <g class="platter platter-b">
-        <circle cx="440" cy="107" r="80" fill="#0a090d"/>
-        <circle cx="440" cy="107" r="74" fill="url(#vinyl)"/>
-        <circle cx="440" cy="107" r="62" fill="none" stroke="#fff" stroke-opacity="0.06"/>
-        <circle cx="440" cy="107" r="50" fill="none" stroke="#fff" stroke-opacity="0.06"/>
-        <circle cx="440" cy="107" r="38" fill="none" stroke="#fff" stroke-opacity="0.06"/>
-        <path d="M440 33a74 74 0 0 1 64 37" fill="none" stroke="#fff" stroke-opacity="0.18" stroke-width="6" stroke-linecap="round"/>
-        <circle cx="440" cy="107" r="24" fill="#ff6a4d"/>
-        <circle cx="440" cy="107" r="4" fill="#0a090d"/>
-      </g>
-      <g>
-        <rect x="236" y="44" width="10" height="86" rx="5" fill="#0a090d"/>
-        <rect x="275" y="44" width="10" height="86" rx="5" fill="#0a090d"/>
-        <rect x="314" y="44" width="10" height="86" rx="5" fill="#0a090d"/>
-        <rect x="228" y="62" width="26" height="16" rx="4" fill="#46b4ff"/>
-        <rect x="267" y="92" width="26" height="16" rx="4" fill="#e9e7f0"/>
-        <rect x="306" y="74" width="26" height="16" rx="4" fill="#ff6a4d"/>
-        <rect x="222" y="160" width="116" height="10" rx="5" fill="#0a090d"/>
-        <rect x="266" y="150" width="28" height="30" rx="6" fill="#e9e7f0"/>
-        <rect x="279" y="154" width="2" height="22" fill="#0a090d"/>
-      </g>
-    </svg>
-    <h1 class="overlay-title">DJ Assistido</h1>
+    <!-- Dois discos saindo da tela; o selo vira a capa das suas músicas (stage-light.js) -->
+    <div class="record record-a" aria-hidden="true"><span class="record-label"></span></div>
+    <div class="record record-b" aria-hidden="true"><span class="record-label"></span></div>
+    <h1 class="overlay-title">DJ<br>Assistido</h1>
     <p class="overlay-sub">Como você quer tocar hoje?</p>
     <div class="overlay-modes">
       <button id="start-easy" class="btn btn-big btn-mode-easy" type="button" data-mode="easy">
         <span class="mode-icon" data-icon="sparkle"></span>
         <span class="mode-name">Modo Fácil</span>
-        <small>O app discoteca para você. Só escolher as músicas.</small>
+        <small>Você escolhe as músicas, o app discoteca.</small>
       </button>
       <button id="start-pro" class="btn btn-big btn-mode-pro" type="button" data-mode="pro">
         <span class="mode-icon" data-icon="sliders"></span>
@@ -80,7 +43,7 @@
       </button>
     </div>
     <p class="overlay-hint">Dá para trocar de modo depois, sem parar o som. O navegador só libera o som depois de um toque.</p>
-    <p class="app-version">Versão 22/12 · 8</p>
+    <p class="app-version">Versão 22/12, nº 9</p>
   </div>
 
   <p class="rotate-hint">Gire o aparelho para a horizontal</p>
@@ -280,17 +243,23 @@
     <div class="autodj-body">
       <div class="autodj-main">
         <p class="autodj-message" role="status"></p>
-        <p class="autodj-tip" data-icon="bulb"></p>
-        <p class="autodj-label">Tocando agora</p>
         <div class="autodj-now">
           <span class="autodj-cover is-blank" data-icon="music"></span>
           <div class="autodj-now-text">
-            <h3 class="autodj-title">—</h3>
+            <h3 class="autodj-title"></h3>
+            <p class="autodj-artist"></p>
             <p class="autodj-meta"></p>
           </div>
         </div>
-        <div class="autodj-progress"><span class="autodj-progress-bar"></span><span class="autodj-mark" hidden></span></div>
-        <p class="autodj-time"></p>
+        <div class="autodj-song" hidden>
+          <div class="autodj-progress">
+            <canvas class="song-strip"></canvas>
+            <span class="autodj-mark" hidden><span class="autodj-mark-cover"></span></span>
+          </div>
+          <p class="autodj-time"><span class="autodj-pos"></span><span class="autodj-left"></span></p>
+        </div>
+        <p class="autodj-plan" role="status"></p>
+        <p class="autodj-tip" data-icon="bulb"></p>
         <div class="autodj-rate" hidden>
           <p class="autodj-rate-text"></p>
           <button class="btn" type="button" data-rate="up" data-icon="like" aria-label="Gostei desta transição">Curti</button>
@@ -298,10 +267,9 @@
         </div>
         <p class="autodj-label">Para onde levar a pista</p>
         <div class="autodj-styles autodj-intents" aria-label="Energia do set"></div>
-        <p class="autodj-label">Plano</p>
-        <p class="autodj-plan" role="status"></p>
         <details class="autodj-more">
-          <summary>Ajustes finos: tempo de cada música e técnica</summary>
+          <summary>Por que assim, e ajustes finos</summary>
+          <p class="autodj-why"></p>
           <p class="autodj-label">Quanto tocar de cada música</p>
           <div class="autodj-styles autodj-lengths" aria-label="Quanto tocar de cada música"></div>
           <p class="autodj-label">Técnica de transição</p>
@@ -309,10 +277,10 @@
         </details>
       </div>
       <div class="autodj-side">
-        <p class="autodj-label">Depois desta (toque para escolher)</p>
+        <p class="autodj-label">A seguir: toque para escolher</p>
         <ol class="autodj-options"></ol>
         <div class="autodj-empty">
-          <p>Adicione pelo menos 2 músicas. O app analisa e escolhe a ordem.</p>
+          <p>Marque várias de uma vez; duas já bastam. O app analisa cada uma, escolhe a ordem e mistura.</p>
           <label class="btn btn-add" data-icon="plus">
             Adicionar músicas
             <input class="file-input autodj-add-input" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.mp4,.wav,.aif,.aiff,.flac,.caf,.ogg,.oga,.opus,.webm">

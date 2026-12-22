@@ -51,7 +51,7 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 ## Etapa 11 — Extras ✅
 - ✅ Gravar o set (MediaRecorder) e salvar o arquivo (.m4a no Safari, .webm no Chrome)
 - ✅ Instalar na Tela de Início (manifest + service worker; offline só em endereço próprio)
-- ⚠️ Keylock próprio (AudioWorklet leve, sem biblioteca) — experimental; se tremer demais, trocar por WSOLA
+- ✅ Keylock próprio (AudioWorklet leve): emenda onde a onda é mais parecida (estilo WSOLA)
 - ✅ Histórico do que tocou + tracklist em .txt
 
 ## Etapa 12 — Visual ✅
@@ -69,6 +69,15 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Stop protegido no ar; contagem até o drop; aviso "entre tons"
 - ⚠️ Falta ouvir em caixa de som; alguns pares ainda ficam com ~30 ms de diferença no bumbo
 - ❌ Detector de voz: testado e descartado (errava mais do que chutar)
+
+## Etapa 14 — Mixagem mais natural ✅
+- ✅ O app ensaia as opções de mistura e fica com a que soa melhor; efeitos viraram exceção
+- ✅ Bumbo com bumbo (medido em milésimos), encontro de BPM no meio do caminho, reverb de sala e trava de tom novos
+- ⚠️ Medido com 16 músicas no computador; falta o ouvido em caixa de som
+
+## Etapa 15 — A capa ilumina a cabine ✅
+- ✅ Luz da tela com as cores das capas, seguindo o som na mistura
+- ✅ Auto DJ redesenhado, letra de cartaz, waveform na cor do deck, menos caixas e cores
 
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido

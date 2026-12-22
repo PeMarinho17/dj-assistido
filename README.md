@@ -77,6 +77,9 @@ Abra http://localhost:8000
 | `js/cover-art.js` | Capa (arte) que vem dentro do arquivo: MP3 (ID3), M4A e FLAC. Mostra nos decks, na biblioteca e no Auto DJ |
 | `js/phone-tabs.js` | No iPhone: abas embaixo (Deck A / Mixer / Deck B) que mostram uma parte por vez |
 | `js/now-playing-view.js` | Tela Visual: capa grande pulsando na batida, cores da capa no fundo, nome, artista e a próxima, sem controles |
+| `css/stage.css` | A luz das capas, a tela inicial e o Auto DJ |
+| `js/stage-light.js` | Luz de fundo com as cores das capas; na mistura ela acompanha o som |
+| `js/song-strip.js` | A música inteira em barrinhas (tela do Auto DJ) |
 | `css/icons.css` | Ícones desenhados (SVG). Num botão, basta `data-icon="play"`; a cor vem do texto |
 | `tools/make-icons.py` | Gera o `css/icons.css` (para mudar ou criar um ícone, edite e rode `python3 tools/make-icons.py css/icons.css`) |
 | `js/tips.js` | Dicas 💡: tocar num controle mostra o que ele faz |
@@ -178,7 +181,7 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
 - **SLIP** (aba LOOP): ao sair do loop, a música volta para onde estaria se nunca tivesse entrado nele.
 - **Pitch** fino com faixa de ±8, ±16 ou ±50%, e **nudge** (◀◀ ▶▶): segure para frear ou acelerar 4%.
 - **Jog**: arraste a waveform com zoom. Tocando, o arraste empurra a batida; pausado, move a agulha.
-- **Waveform colorida**: vermelho = grave, verde = médio, azul = agudo.
+- **Waveform em três faixas**, na cor do deck: cor cheia = grave (bumbo), clara = médio (voz, synth), branca = agudo.
 - **Partes da música**: faixa colorida (INTRO, DROP, BREAK, OUTRO) embaixo da visão geral e etiqueta da parte atual.
 - Com o Auto DJ ligado ou durante uma transição, pads, pitch, nudge e jog ficam travados.
 
@@ -214,7 +217,8 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
 - Tema "controladora à noite": fundo grafite, deck A **azul**, deck B **coral**, faders com tampa clara.
 - Cores com significado no app todo: **verde** = tocar/adicionar, **azul→coral** = transição,
   **vermelho** = parar/emergência/gravando, **amarelo** = atenção/dicas.
-- Fontes: Archivo (números e títulos) e Inter (texto), do Google Fonts; sem internet, usa a fonte do sistema.
+- Botão ou aba **branca** = o que está escolhido.
+- Fonte: Archivo, guardada em `fonts/` (funciona sem internet).
 - Ícones desenhados no lugar de emojis (ficam iguais no iPad e no PC).
 - Capa da música (se o arquivo tiver): no deck (com um brilho das cores dela no fundo), na biblioteca e no Auto DJ.
 - Endereço próprio (instalável na Tela de Início): https://pemarinho17.github.io/dj-assistido/

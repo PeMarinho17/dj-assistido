@@ -9,6 +9,7 @@ import { setupAudioUnlock } from './audio-unlock.js';
 import { Crossfader, curveGains } from './crossfader.js';
 import { makeMultiTouch } from './touch-slider.js';
 import { Deck } from './deck.js';
+import { createStageLight, createStartRecords } from './stage-light.js';
 import { createDeckView } from './deck-view.js';
 import { createPadsView } from './pads-view.js';
 import { createPitchView } from './pitch-view.js';
@@ -605,6 +606,12 @@ function rememberGrid(deck) {
   deck.gridCheckedFor = deck.waveform;
 }
 
+const stageLight = createStageLight($('.stage-light'), [deckA, deckB], (deck) => {
+  const { a, b } = curveGains(crossfader.curve, crossfader.position);
+  return deck.isPlaying ? deck.volume * (deck === deckA ? a : b) : 0;
+});
+const startRecords = createStartRecords(overlay, library);
+
 function renderLoop() {
   for (const deck of [deckA, deckB]) rememberGrid(deck);
   autoDj.tick();
@@ -630,9 +637,9 @@ function renderLoop() {
   }
   autoDjView.update();
   nowPlaying.render();
+  stageLight.render();
+  startRecords.render();
   phoneTabs.render();
-  const autoLabel = autoDj.enabled ? 'Auto DJ ligado' : 'Auto DJ';
-  if (autoDjButton.textContent !== autoLabel) autoDjButton.textContent = autoLabel;
   autoDjButton.classList.toggle('is-on', autoDj.enabled);
   libraryView.update();
   const pending = library.pendingCount;
@@ -655,7 +662,7 @@ function renderLoop() {
   autoButton.classList.toggle('is-running', running && !waiting);
   autoButton.classList.toggle('is-waiting', waiting);
   if (waiting) {
-    autoButton.textContent = `Entra na frase em ${formatDecimal(active.secondsToStart)} s — cancelar`;
+    autoButton.textContent = `Cancelar (entra em ${formatDecimal(active.secondsToStart)} s)`;
   } else if (running) {
     autoButton.textContent = `Cancelar transição (${Math.ceil(active.secondsLeft)} s)`;
   } else {

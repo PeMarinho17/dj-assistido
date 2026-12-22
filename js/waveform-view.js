@@ -16,9 +16,9 @@ const VISIBLE_SECONDS = 6;      // quanto da música o zoom mostra
 const SEEK_INTERVAL_MS = 80;    // ao arrastar, no máximo um pulo a cada 80 ms
 const PLAYHEAD_COLOR = '#ffffff';
 const PLAYED_SHADE = 'rgba(0, 0, 0, 0.5)';
-const PHRASE_COLOR = '#ffd54f';
-const BAR_COLOR = 'rgba(255, 255, 255, 0.55)';
-const BEAT_COLOR = 'rgba(255, 255, 255, 0.2)';
+const PHRASE_COLOR = '#ffc845';
+const BAR_COLOR = 'rgba(255, 255, 255, 0.4)';
+const BEAT_COLOR = 'rgba(255, 255, 255, 0.14)';
 const LOOP_FILL = 'rgba(67, 160, 71, 0.28)';
 const LOOP_EDGE = '#66bb6a';
 
@@ -67,8 +67,9 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
       const middle = height / 2;
       const xOf = (bin) => (bin / waveform.binsPerSecond - startTime) * pixelsPerSecond;
 
-      drawBars(zoomCtx, waveform, waveform.peaks, firstBin, lastBin, xOf, binWidth, middle, 0.45);
-      drawBars(zoomCtx, waveform, waveform.rms, firstBin, lastBin, xOf, binWidth, middle, 1);
+      for (const { values, fill, alpha, height: share } of layersOf(waveform, color)) {
+        drawBars(values, fill, alpha, middle * share, firstBin, lastBin, xOf, binWidth, middle);
+      }
       if (deck.grid) drawBeatLines(startTime, pixelsPerSecond, height);
       drawMarks(zoomCtx, (time) => (time - startTime) * pixelsPerSecond, width, height, true);
     }
@@ -99,17 +100,14 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
     }
   }
 
-  // Cada fatia com a cor da sua frequência (vermelho grave, verde médio, azul agudo).
-  function drawBars(ctx, waveform, values, firstBin, lastBin, xOf, binWidth, middle, alpha) {
-    const colors = waveform.colors;
-    ctx.fillStyle = color;
-    ctx.globalAlpha = alpha;
+  function drawBars(values, fill, alpha, size, firstBin, lastBin, xOf, binWidth, middle) {
+    zoomCtx.fillStyle = fill;
+    zoomCtx.globalAlpha = alpha;
     for (let bin = firstBin; bin <= lastBin; bin++) {
-      if (colors) ctx.fillStyle = colors[bin];
-      const barHeight = values[bin] * middle * 0.95;
-      ctx.fillRect(xOf(bin), middle - barHeight, binWidth + 0.5, barHeight * 2);
+      const barHeight = values[bin] * size;
+      zoomCtx.fillRect(xOf(bin), middle - barHeight, binWidth + 0.5, barHeight * 2);
     }
-    ctx.globalAlpha = 1;
+    zoomCtx.globalAlpha = 1;
   }
 
   function drawOverview(resized) {
@@ -202,6 +200,17 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
   return { render };
 }
 
+// As camadas da onda, de trás para a frente: contorno, grave na cor do deck,
+// médio mais claro, agudo branco. O bumbo salta aos olhos; no break ele some.
+function layersOf(waveform, color) {
+  return [
+    { values: waveform.peaks, fill: color, alpha: 0.28, height: 0.95 },
+    { values: waveform.low, fill: color, alpha: 1, height: 0.92 },
+    { values: waveform.mid, fill: `color-mix(in srgb, ${color} 45%, #fff)`, alpha: 0.9, height: 0.5 },
+    { values: waveform.high, fill: '#fff', alpha: 1, height: 0.26 },
+  ];
+}
+
 // Desenha a música inteira (uma coluna por pixel) numa imagem fora da tela.
 function renderOverviewImage(waveform, width, height, color) {
   const image = document.createElement('canvas');
@@ -210,26 +219,18 @@ function renderOverviewImage(waveform, width, height, color) {
   const ctx = image.getContext('2d');
   const middle = height / 2;
   const binsPerPixel = waveform.peaks.length / width;
-  ctx.fillStyle = color;
-
-  for (let x = 0; x < width; x++) {
-    const from = Math.floor(x * binsPerPixel);
-    const to = Math.max(from + 1, Math.floor((x + 1) * binsPerPixel));
-    let peak = 0;
-    let rms = 0;
-    let loudestBin = from;
-    for (let bin = from; bin < to && bin < waveform.peaks.length; bin++) {
-      if (waveform.peaks[bin] > peak) peak = waveform.peaks[bin];
-      if (waveform.rms[bin] > rms) {
-        rms = waveform.rms[bin];
-        loudestBin = bin;
-      }
+  for (const { values, fill, alpha, height: share } of layersOf(waveform, color)) {
+    ctx.fillStyle = fill;
+    ctx.globalAlpha = alpha;
+    for (let x = 0; x < width; x++) {
+      const from = Math.floor(x * binsPerPixel);
+      const to = Math.min(values.length, Math.max(from + 1, Math.floor((x + 1) * binsPerPixel)));
+      let sum = 0;
+      let top = 0;
+      for (let bin = from; bin < to; bin++) { sum += values[bin]; if (values[bin] > top) top = values[bin]; }
+      const size = ((sum / Math.max(1, to - from) + top) / 2) * middle * share;
+      ctx.fillRect(x, middle - size, 1, size * 2);
     }
-    if (waveform.colors) ctx.fillStyle = waveform.colors[loudestBin] || color;
-    ctx.globalAlpha = 0.45;
-    ctx.fillRect(x, middle - peak * middle, 1, peak * height);
-    ctx.globalAlpha = 1;
-    ctx.fillRect(x, middle - rms * middle, 1, rms * height);
   }
   return image;
 }

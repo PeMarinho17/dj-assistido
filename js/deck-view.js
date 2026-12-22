@@ -96,8 +96,6 @@ export function createDeckView(deck, root, showMessage, actions) {
     shownCover = cover;
     coverImg.hidden = !cover;
     if (cover) coverImg.src = cover.thumb;
-    root.style.setProperty('--cover-glow', cover?.glow ? `url("${cover.glow}")` : 'none');
-    root.classList.toggle('has-cover', Boolean(cover));
   }
 
   function render() {

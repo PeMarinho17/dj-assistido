@@ -6,9 +6,10 @@ export function formatTime(seconds) {
   return `${minutes}:${rest}`;
 }
 
-// Tira a extensão do nome do arquivo: "musica.mp3" → "musica".
+// Nome para mostrar: sem a extensão e sem os "_" que os conversores põem.
+// "Mtg_-_Vai_na_rola.mp3" → "Mtg - Vai na rola"
 export function trackNameFromFile(fileName) {
-  return fileName.replace(/\.[^.]+$/, '');
+  return fileName.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').replace(/ {2,}/g, ' ').trim();
 }
 
 // Número com vírgula (padrão brasileiro): 128.04 → "128,0".

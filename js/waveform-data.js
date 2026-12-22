@@ -7,9 +7,9 @@
 //   - rms:  o volume médio "sentido" (o corpo da onda)
 // Isso é feito UMA vez, logo depois de carregar a música.
 //
-// Cores por frequência (etapa 8b): separamos grave / médio / agudo com filtros
-// bem simples ("one-pole") e medimos cada um por fatia.
-//   vermelho = grave (bumbo, baixo) · verde = médio (voz, synth) · azul = agudo (chimbal)
+// Três faixas: separamos grave / médio / agudo com filtros bem simples
+// ("one-pole") e medimos cada um por fatia. Na tela, uma por cima da outra:
+//   cor do deck = grave (bumbo, baixo), clara = médio (voz, synth), branca = agudo
 // Assim dá para VER onde está o bumbo, onde o grave some (break) etc.
 
 const DEFAULT_BINS_PER_SECOND = 150;
@@ -76,8 +76,9 @@ export function computeWaveform(buffer, binsPerSecond = DEFAULT_BINS_PER_SECOND)
     rms,
     level: loudest, // pico real antes de normalizar (o auto-ganho usa)
     low: normalized(bands.low),
+    mid: normalized(bands.mid),
+    high: normalized(bands.high),
     bands,          // grave/médio/agudo sem normalizar (o ensaio da mistura usa)
-    colors: binColors(bands),
   };
 }
 
@@ -89,24 +90,4 @@ function normalized(values) {
   let max = 0;
   for (const v of values) if (v > max) max = v;
   return max > 0 ? values.map((v) => v / max) : values;
-}
-
-// Uma cor por fatia. Cada faixa é comparada com o máximo DELA na música
-// (o agudo tem bem menos energia que o grave; sem isso tudo ficaria vermelho).
-export function binColors(bands) {
-  const low = normalized(bands.low);
-  const mid = normalized(bands.mid);
-  const high = normalized(bands.high);
-  const colors = new Array(low.length);
-  for (let bin = 0; bin < low.length; bin++) {
-    colors[bin] = mixColor(low[bin], mid[bin], high[bin]);
-  }
-  return colors;
-}
-
-export function mixColor(low, mid, high) {
-  const top = Math.max(low, mid, high, 1e-6);
-  // O canal mais forte vai a 100%; um pouco de branco para não ficar escuro.
-  const channel = (v) => Math.round(60 + 195 * (v / top) ** 1.5);
-  return `rgb(${channel(low)},${channel(mid)},${channel(high)})`;
 }
