@@ -8,7 +8,8 @@ import { createAudioEngine } from './audio-engine.js';
 import { setupAudioUnlock } from './audio-unlock.js';
 import { Crossfader, curveGains } from './crossfader.js';
 import { makeMultiTouch } from './touch-slider.js';
-import { Deck } from './deck.js';
+import { Deck, analyzer as deckAnalyzer } from './deck.js';
+import { analyzer as libraryAnalyzer } from './track-analyzer.js';
 import { createStageLight, createStartRecords } from './stage-light.js';
 import { createDeckView } from './deck-view.js';
 import { createPadsView } from './pads-view.js';
@@ -686,4 +687,4 @@ if ('serviceWorker' in navigator) {
 
 // Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
 // Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
-window.dj = { ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, trainer, sfx, taste, bassSwap };
+window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, trainer, sfx, taste, bassSwap };

@@ -84,7 +84,13 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Abre sem internet já depois da 1ª visita, e quando o Wi-Fi não responde
 - ✅ Auto DJ mistura mesmo se a tela parar (relógio próprio)
 - ✅ Histórico mostra a técnica da transição automática do Modo Pro
-- Próxima: etapa 2, análise das músicas num Worker (sem travar a tela)
+
+## V10, etapa 2: análise fora da tela ✅
+- ✅ BPM, tom, energia e waveform calculados num Worker, com a mesma matemática
+- ✅ Sem Worker (ou se ele morrer), a página faz a conta e o resultado é igual
+- ✅ Trocar de música no meio do carregamento: vale sempre a última
+- Decisão: um Worker para os decks e outro para a biblioteca, para o deck não esperar a fila
+- Próxima: etapa 3, o design system
 
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido

@@ -106,6 +106,9 @@ Abra http://localhost:8000
 | `js/song-store.js` | Guarda as músicas no aparelho (IndexedDB) |
 | `js/grid-memory.js` | Lembra as correções de BPM e de "1" que você fez |
 | `js/auto-dj.js` | Auto DJ: carrega, sincroniza e agenda as transições sozinho (Pular, Segurar, Escolher) |
+| `js/analyzer.js` | Manda a análise das músicas para um Worker (e faz na página, se ele não existir) |
+| `js/analysis-worker.js` | O Worker: roda as contas fora da linha da tela |
+| `js/analysis-jobs.js` | Quais contas são: o resumo da biblioteca e os dados do deck |
 | `js/clock.js` | Relógio do Auto DJ e do histórico: não para se a tela parar |
 | `js/auto-dj-view.js` | Tela simples do Auto DJ (tocando agora, plano, próximas, botões grandes) |
 | `tests/` | Testes no Node com músicas sintéticas (house, trap, mandelão) |

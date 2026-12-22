@@ -2,6 +2,7 @@
 // O áudio decodificado (~100 MB por música) é jogado fora no fim: assim dá
 // para analisar dezenas de músicas no iPad sem estourar a memória.
 
+import { Analyzer } from './analyzer.js';
 import { createBeatgrid } from './beatgrid.js';
 import { detectTempo } from './bpm-detect.js';
 import { detectKey } from './key-detect.js';
@@ -16,15 +17,26 @@ export const ANALYSIS_VERSION = 4; // 3: partes, mapa de graves, volume em LUFS 
 const EDGE_SECONDS = 75;     // tom do começo e do fim: é ali que as músicas se encontram
 const EDGE_MIN_DURATION = 200; // música curta: um tom só
 
+export const analyzer = new Analyzer();   // um só para a biblioteca: os decks têm o deles
+
 export async function analyzeFile(file, ctx) {
-  const data = await file.arrayBuffer();
-  const buffer = await decode(ctx, data);
-  return summarize(buffer);
+  const buffer = await decodeFile(file, ctx);
+  try {
+    return await analyzer.run('summary', buffer, { giveAway: true });
+  } catch (error) {
+    // O Worker morreu com o áudio dentro: decodifica de novo e tenta outra vez.
+    console.warn('Análise falhou, tentando de novo', error);
+    return analyzer.run('summary', await decodeFile(file, ctx));
+  }
+}
+
+async function decodeFile(file, ctx) {
+  return decode(ctx, await file.arrayBuffer());
 }
 
 // O resumo de uma música já decodificada (separado para dar para testar no Node).
 export async function summarize(buffer) {
-  // Pausas curtas entre os passos: a tela (e os decks) não travam.
+  // Pausas curtas entre os passos: se rodar na página, a tela não trava tanto.
   await breathe();
   const tempo = detectTempo(buffer);
   await breathe();

@@ -8,9 +8,11 @@
 // do som e as manias do Safari. Isso continua sendo teste de ouvido, no iPad.
 
 import { execSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { synthSongTrack } from '../synth.mjs';
@@ -40,7 +42,7 @@ async function serve() {
   return { url: `http://localhost:${server.address().port}/`, close: () => { server.closeAllConnections(); server.close(); } };
 }
 
-// Uma música sintética como arquivo .wav (mono, 16 bits).
+// Uma música sintética como arquivo .wav (mono, 16 bits), numa pasta temporária.
 function song(name, bpm) {
   const track = synthSongTrack(bpm);
   const data = track.getChannelData(0);
@@ -50,9 +52,12 @@ function song(name, bpm) {
   wav.writeUInt32LE(track.sampleRate, 24); wav.writeUInt32LE(track.sampleRate * 2, 28);
   wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(data.length * 2, 40);
   data.forEach((v, i) => wav.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v * 0.7)) * 32767), 44 + i * 2));
-  return { name: `${name}.wav`, mimeType: 'audio/wav', buffer: wav };
+  const path = join(TEMP, `${name}.wav`);
+  writeFileSync(path, wav);
+  return path;
 }
 
+const TEMP = mkdtempSync(join(tmpdir(), 'dj-teste-'));
 const SONGS = [song('Casa 124', 124), song('Baile 128', 128), song('Pista 126', 126)];
 
 const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
@@ -81,11 +86,12 @@ const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gestur
 const pageErrors = [];
 
 // Abre o app numa sessão limpa. freezable: dá para "congelar" o desenho da tela.
-async function openApp({ mode = 'pro', viewport = IPAD, freezable = false } = {}) {
+async function openApp({ mode = 'pro', viewport = IPAD, freezable = false, setup = null } = {}) {
   const context = await browser.newContext({ viewport, hasTouch: true });
   const page = await context.newPage();
   page.on('pageerror', (e) => pageErrors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('ERR_INTERNET')) pageErrors.push(m.text()); });
+  if (setup) await page.addInitScript(setup);
   if (freezable) {
     await page.addInitScript(() => {
       const real = window.requestAnimationFrame.bind(window);
@@ -337,6 +343,58 @@ async function proTests() {
   await context.close();
 }
 
+// Carrega 2 músicas na biblioteca e 1 no deck; devolve o que o app calculou.
+async function analyze(setup, during = null) {
+  const { context, page } = await openApp({ setup });
+  await page.evaluate(() => {
+    window.longest = 0;
+    new PerformanceObserver((list) => { for (const e of list.getEntries()) window.longest = Math.max(window.longest, e.duration); }).observe({ entryTypes: ['longtask'] });
+  });
+  await page.setInputFiles('#library input[type=file]', SONGS.slice(1));   // a 3ª entra pelo deck
+  if (during) await during(page);
+  await page.setInputFiles('#deck-a .file-input', SONGS[0]);
+  await page.waitForFunction(() => dj.deckA.grid && !dj.deckA.isLoading, null, { timeout: 60000 });
+  await allReady(page, 3);
+  const result = await page.evaluate(() => ({
+    places: [dj.analyzers.deck.lastPlace, dj.analyzers.library.lastPlace],
+    longest: window.longest,
+    data: JSON.stringify([dj.library.entries.map((e) => e.summary), dj.deckA.tempo, dj.deckA.grid, dj.deckA.loudnessDb,
+      Array.from(dj.deckA.waveform.peaks), Array.from(dj.deckA.waveform.bands.low)]),
+  }));
+  await context.close();
+  return result;
+}
+
+async function analysisTests() {
+  const inWorker = await analyze();
+  await test('análise: roda no Worker, sem travar a tela', async () => {
+    check(inWorker.places.join() === 'worker,worker', inWorker.places);
+    check(inWorker.longest < 150, `travou ${Math.round(inWorker.longest)} ms`);
+  });
+  await test('análise: sem Worker, faz na página e dá o mesmo resultado', async () => {
+    const inPage = await analyze(() => { window.Worker = class { constructor() { throw new Error('bloqueado'); } }; });
+    check(inPage.places.join() === 'page,page', inPage.places);
+    check(inPage.data === inWorker.data, 'resultados diferentes');
+  });
+  await test('análise: o Worker morre no meio e a música não se perde', async () => {
+    const died = await analyze(null, async (page) => {
+      await page.waitForFunction(() => dj.analyzers.library.pending.size > 0, null, { polling: 5 });
+      await page.evaluate(() => dj.analyzers.library.worker.onerror());
+    });
+    check(died.data === inWorker.data, 'resultados diferentes');
+  });
+  await test('análise: trocar de música no meio do carregamento vale a última', async () => {
+    const { context, page } = await openApp();
+    await page.setInputFiles('#deck-a .file-input', SONGS[0]);
+    await page.setInputFiles('#deck-a .file-input', SONGS[1]);
+    await page.waitForFunction(() => dj.deckA.grid && !dj.deckA.isLoading, null, { timeout: 30000 });
+    await page.waitForTimeout(1500);
+    const deck = await page.evaluate(() => [dj.deckA.name, dj.deckA.bpm]);
+    check(deck[0] === 'Baile 128' && near(deck[1], 128, 0.1), deck);
+    await context.close();
+  });
+}
+
 async function autoDjTest(frozen) {
   const { context, page } = await openApp({ mode: 'easy', freezable: true });
   await page.setInputFiles('.autodj-empty .autodj-add-input', SONGS);
@@ -363,14 +421,15 @@ async function offlineTest(cutInternet) {
   await page.click('#deck-a .btn-play'); await page.waitForTimeout(400);
   const state = await page.evaluate(async () => {
     await document.fonts.ready;
-    return { playing: dj.deckA.position > 0.1, keylock: Boolean(dj.deckA.keylockNode), font: document.fonts.check('700 16px Archivo') };
+    return { playing: dj.deckA.position > 0.1, keylock: Boolean(dj.deckA.keylockNode), worker: dj.analyzers.deck.lastPlace === 'worker', font: document.fonts.check('700 16px Archivo') };
   });
-  check(state.playing && state.keylock && state.font, state);
+  check(state.playing && state.keylock && state.worker && state.font, state);
   await context.close();
 }
 
-const onlyOthers = only && ['auto dj', 'offline'].some((name) => name.includes(only) || only.includes(name));
+const onlyOthers = only && ['auto dj', 'offline', 'análise'].some((name) => name.includes(only) || only.includes(name));
 if (!onlyOthers) await proTests();
+if (!onlyOthers || 'análise'.includes(only)) await analysisTests();
 await test('Auto DJ mistura sozinho', () => autoDjTest(false));
 await test('Auto DJ mistura mesmo com a tela parada', () => autoDjTest(true));
 await test('offline: abre e toca sem internet logo depois da 1ª visita', () => offlineTest((context) => context.setOffline(true)));
@@ -380,5 +439,6 @@ await test('nenhum erro no console', async () => check(pageErrors.length === 0, 
 
 await browser.close();
 server.close();
+rmSync(TEMP, { recursive: true });
 console.log(`\n${results.ok} certos, ${results.fail} com falha`);
 process.exitCode = results.fail ? 1 : 0;

@@ -5,15 +5,16 @@
 // precisão. Detalhe: um AudioBufferSourceNode só pode tocar UMA vez, então
 // a cada play criamos um novo e guardamos a posição por conta própria.
 
+import { Analyzer } from './analyzer.js';
 import { smoothSetParam } from './audio-params.js';
 import { createBeatgrid, withPhraseStartAt } from './beatgrid.js';
-import { detectTempo } from './bpm-detect.js';
 import { ChannelStrip } from './channel-strip.js';
 import { trackNameFromFile } from './format.js';
-import { computeWaveform } from './waveform-data.js';
 import { HOT_CUE_COUNT, wrapInLoop } from './deck-tools.js';
 import { detectSections, lowLevelsFrom } from './track-sections.js';
-import { measureLoudness } from './loudness.js';
+
+// Separado do da biblioteca: carregar um deck não espera a fila de músicas.
+export const analyzer = new Analyzer();
 
 const GLIDE_PER_SECOND = 0.0008;
 const GLIDE_STEP_SECONDS = 0.1;
@@ -42,6 +43,7 @@ export class Deck {
     this.name = '';
     this.isLoading = false;
     this.isAnalyzing = false;
+    this.loadTicket = 0;         // muda a cada pedido: só o último vale
     this.tempo = null;     // resultado do detector: { bpm, confidence, ... }
     this.grid = null;      // beatgrid: batidas e frases (ver beatgrid.js)
     this.rate = 1;         // velocidade (1 = original; 1,03 = +3%)
@@ -225,38 +227,37 @@ export class Deck {
   async load(file) {
     this.stop();
     this.isLoading = true;
+    const ticket = ++this.loadTicket;
     try {
       const data = await file.arrayBuffer();
       const buffer = await decode(this.ctx, data);
-      this.waveform = computeWaveform(buffer);
-      this.loudnessDb = measureLoudness(buffer); // para o auto-ganho
+      if (ticket !== this.loadTicket) return;
+      this.isAnalyzing = true;
+      const { waveform, loudnessDb, tempo } = await analyzer.run('deck', buffer);
+      if (ticket !== this.loadTicket) return;   // outra música foi pedida no meio
+
+      // Tudo de uma vez: o deck nunca fica com pedaços de duas músicas.
       this.buffer = buffer;
+      this.waveform = waveform;
+      this.loudnessDb = loudnessDb; // para o auto-ganho
       this.name = trackNameFromFile(file.name);
       this.file = file; // para a capa (cover-art.js)
       this.offset = 0;
       this.rate = 1;
       this.glideTarget = null;
-      this.tempo = null;
-      this.grid = null;
+      this.tempo = tempo;
+      this.#updateGrid();
       this.gridTouched = false;  // você corrigiu a grade? (ver grid-memory.js)
       this.loop = null;
       this.slipAnchor = null;
       this.nudge = 1;
       this.#updateKeylock();
       this.hotCues = emptyCues();
-
-      // Dá um respiro para a tela mostrar "Analisando BPM…" antes do cálculo.
-      this.isAnalyzing = true;
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      try {
-        this.tempo = detectTempo(buffer);
-        this.#updateGrid();
-      } catch (error) {
-        console.warn('Falha ao detectar BPM', error); // a música toca mesmo assim
-      }
     } finally {
-      this.isLoading = false;
-      this.isAnalyzing = false;
+      if (ticket === this.loadTicket) {
+        this.isLoading = false;
+        this.isAnalyzing = false;
+      }
     }
   }
 
@@ -333,6 +334,9 @@ export class Deck {
   // na mesma velocidade. O áudio decodificado é compartilhado: não gasta memória.
   cloneFrom(other) {
     this.stop();
+    this.loadTicket += 1;        // se estava carregando outra, desiste dela
+    this.isLoading = false;
+    this.isAnalyzing = false;
     for (const field of ['buffer', 'waveform', 'loudnessDb', 'name', 'file', 'tempo', 'grid', 'rate', 'gridTouched']) {
       this[field] = other[field];
     }
