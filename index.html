@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/stage.css">
   <link rel="stylesheet" href="css/icons.css">
+  <link rel="stylesheet" href="css/pro.css">
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -43,12 +44,48 @@
       </button>
     </div>
     <p class="overlay-hint">Dá para trocar de modo depois, sem parar o som. O navegador só libera o som depois de um toque.</p>
-    <p class="app-version">Versão 22/12, nº 9.4</p>
+    <p class="app-version">Versão 22/12, nº 9.5</p>
   </div>
 
-  <p class="rotate-hint">Gire o aparelho para a horizontal</p>
-
   <main class="app">
+    <!-- Barra de cima: menu, encaixe das batidas, medidor, gravação e emergência -->
+    <header class="topbar">
+      <div class="mixer-nav">
+        <button id="open-autodj" class="btn btn-autodj" type="button" data-icon="infinity">Auto DJ</button>
+        <button id="open-library" class="btn btn-library" type="button" data-icon="music">Biblioteca</button>
+        <button class="btn open-visual" type="button" data-icon="visual" aria-label="Tela Visual: só a capa e o nome, sem controles">Visual</button>
+        <button id="to-easy" class="btn btn-to-easy" type="button" data-icon="sparkle">Fácil</button>
+      </div>
+      <!-- Encaixe das batidas (phase-meter.js) -->
+      <div class="phase-meter">
+        <span class="phase-label">Encaixe das batidas</span>
+        <span class="phase-track"><span class="phase-needle" hidden></span></span>
+      </div>
+      <!-- Master: medidor (esquerda/direita), luz do limitador e gravação (ver meters.js) -->
+      <div class="master-meter">
+        <button id="tips-toggle" class="btn btn-tips" type="button" data-icon="bulb" aria-label="Dicas: toque num controle para saber o que ele faz"></button>
+        <p id="audio-status" class="audio-status">Som: aguardando toque</p>
+        <div class="master-bars">
+          <div class="meter" id="meter-left"><div class="meter-fill"></div></div>
+          <div class="meter" id="meter-right"><div class="meter-fill"></div></div>
+        </div>
+        <span id="limit-light" class="limit-light">LIMIT</span>
+        <button class="btn btn-rec btn-rec-small" type="button" data-icon="rec" aria-label="Gravar o set">REC</button>
+      </div>
+      <button id="panic" class="btn btn-panic" type="button" data-icon="sos" aria-label="Emergência: loop na música que está tocando">SOS</button>
+    </header>
+
+    <!-- As duas waveforms juntas, na largura toda: dá para comparar as batidas (waveform-view.js) -->
+    <section class="waves" aria-label="Waveforms dos dois decks">
+      <canvas id="wave-a" class="wave-zoom" aria-label="Waveform do deck A"></canvas>
+      <canvas id="wave-b" class="wave-zoom" aria-label="Waveform do deck B"></canvas>
+      <!-- Avisos e dicas dividem o mesmo espaço (o aviso cobre a dica) -->
+      <div class="notice">
+        <p id="tip" class="tip" data-icon="bulb" hidden></p>
+        <p id="message" class="message" role="status"></p>
+      </div>
+    </section>
+
     <section class="deck" id="deck-a">
       <header class="deck-header">
         <span class="deck-letter">A</span>
@@ -64,7 +101,6 @@
         <span class="deck-key"></span>
         <span class="deck-section"></span>
       </p>
-      <canvas class="wave-zoom" aria-label="Waveform com zoom"></canvas>
       <canvas class="wave-overview" aria-label="Música inteira: toque para pular"></canvas>
       <div class="tempo-buttons">
         <button class="btn btn-small btn-sync" type="button" disabled>SYNC</button>
@@ -94,26 +130,10 @@
     </section>
 
     <section class="mixer">
-      <!-- Topo: abas + emergência -->
-      <div class="mixer-top">
-        <div class="mixer-tabs">
-          <button class="btn mixer-tab is-on" type="button" data-page="mixer">Mixer</button>
-          <button class="btn mixer-tab" type="button" data-page="fx">Efeitos</button>
-          <button class="btn mixer-tab" type="button" data-page="extras">Extras</button>
-        </div>
-        <button id="panic" class="btn btn-panic" type="button" data-icon="sos" aria-label="Emergência: loop na música que está tocando">SOS</button>
-      </div>
-
-      <!-- Master: medidor (esquerda/direita), luz do limitador e gravação (ver meters.js) -->
-      <div class="master-meter">
-        <button id="tips-toggle" class="btn btn-tips" type="button" data-icon="bulb" aria-label="Dicas: toque num controle para saber o que ele faz"></button>
-        <p id="audio-status" class="audio-status">Som: aguardando toque</p>
-        <div class="master-bars">
-          <div class="meter" id="meter-left"><div class="meter-fill"></div></div>
-          <div class="meter" id="meter-right"><div class="meter-fill"></div></div>
-        </div>
-        <span id="limit-light" class="limit-light">LIMIT</span>
-        <button class="btn btn-rec btn-rec-small" type="button" data-icon="rec" aria-label="Gravar o set">REC</button>
+      <div class="mixer-tabs">
+        <button class="btn mixer-tab is-on" type="button" data-page="mixer">Mixer</button>
+        <button class="btn mixer-tab" type="button" data-page="fx">Efeitos</button>
+        <button class="btn mixer-tab" type="button" data-page="extras">Extras</button>
       </div>
 
       <!-- Página MIXER: canais A e B (controles criados pelo mixer-view.js) -->
@@ -128,15 +148,6 @@
       <!-- Página EXTRAS: sons, truques, treino (criados pelo extras-page.js) -->
       <div class="extras-page mixer-page" data-page="extras" hidden></div>
 
-      <!-- Encaixe das batidas (phase-meter.js) + troca de grave num toque (bass-swap.js) -->
-      <div class="beat-row">
-        <div class="phase-meter">
-          <span class="phase-label">Encaixe das batidas</span>
-          <span class="phase-track"><span class="phase-needle" hidden></span></span>
-        </div>
-        <button id="bass-swap" class="btn btn-bass-swap" type="button" data-icon="swap">Trocar grave</button>
-      </div>
-
       <div class="crossfader">
         <span class="crossfader-label">A</span>
         <input id="crossfader" class="fader" type="range" min="0" max="1000" step="1" value="500" aria-label="Crossfader">
@@ -150,6 +161,7 @@
         <div class="mixer-row">
           <button id="cue-mode" class="btn btn-cue-mode" type="button" data-icon="headphones">Fone: desligado</button>
           <button id="phrase-length" class="btn btn-phrase-length" type="button" data-icon="phrase">Frase de 16 tempos</button>
+          <button id="bass-swap" class="btn btn-bass-swap" type="button" data-icon="swap">Trocar grave</button>
         </div>
         <div class="cue-settings" hidden>
           <label class="cue-field">
@@ -161,18 +173,6 @@
             <input id="cue-volume" class="fader fader-sm" type="range" min="0" max="100" step="1" value="100" aria-label="Volume do fone">
           </label>
         </div>
-      </div>
-
-      <div class="mixer-nav">
-        <button id="open-autodj" class="btn btn-autodj" type="button" data-icon="infinity">Auto DJ</button>
-        <button id="open-library" class="btn btn-library" type="button" data-icon="music">Biblioteca</button>
-        <button class="btn open-visual" type="button" data-icon="visual" aria-label="Tela Visual: só a capa e o nome, sem controles">Visual</button>
-        <button id="to-easy" class="btn btn-to-easy" type="button" data-icon="sparkle">Fácil</button>
-      </div>
-      <!-- Avisos e dicas dividem o mesmo espaço (o aviso cobre a dica) -->
-      <div class="notice">
-        <p id="tip" class="tip" data-icon="bulb" hidden></p>
-        <p id="message" class="message" role="status"></p>
       </div>
     </section>
 
@@ -191,7 +191,6 @@
         <span class="deck-key"></span>
         <span class="deck-section"></span>
       </p>
-      <canvas class="wave-zoom" aria-label="Waveform com zoom"></canvas>
       <canvas class="wave-overview" aria-label="Música inteira: toque para pular"></canvas>
       <div class="tempo-buttons">
         <button class="btn btn-small btn-sync" type="button" disabled>SYNC</button>

@@ -17,7 +17,7 @@ export function createDeckView(deck, root, showMessage, actions) {
   const color = getComputedStyle(root).getPropertyValue('--deck-color').trim();
   const waveform = createWaveformView(
     deck,
-    root.querySelector('.wave-zoom'),
+    document.querySelector(`#wave-${deck.label.toLowerCase()}`),   // na faixa de cima, junto com a do outro deck
     root.querySelector('.wave-overview'),
     color,
     actions.phraseBeats,

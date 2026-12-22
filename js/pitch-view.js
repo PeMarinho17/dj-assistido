@@ -10,6 +10,7 @@ import { makeMultiTouch } from './touch-slider.js';
 
 const RANGES = [8, 16, 50];      // ±% da faixa do pitch
 const NUDGE_AMOUNT = 0.04;
+const TRAVEL_PX = 320;           // arraste do mínimo ao máximo (mais que o trilho: ajuste fino)
 const SLIDER_STEPS = 1000;       // slider vai de -1000 a +1000
 
 export function createPitchView(deck, root, showMessage, actions) {
@@ -22,6 +23,7 @@ export function createPitchView(deck, root, showMessage, actions) {
   slider.max = String(SLIDER_STEPS);
   slider.step = '1';
   slider.value = '0';
+  slider.dataset.travel = String(TRAVEL_PX);
   makeMultiTouch(slider);
 
   const range = () => RANGES[rangeIndex] / 100;

@@ -80,6 +80,7 @@ Abra http://localhost:8000
 | `css/stage.css` | A luz das capas, a tela inicial e o Auto DJ |
 | `js/stage-light.js` | Luz de fundo com as cores das capas; na mistura ela acompanha o som |
 | `js/song-strip.js` | A música inteira em barrinhas (tela do Auto DJ) |
+| `css/pro.css` | Arrumação do Modo Pro em cada tela: barra de cima, as duas ondas, decks e mixer (só tamanho e lugar) |
 | `css/icons.css` | Ícones desenhados (SVG). Num botão, basta `data-icon="play"`; a cor vem do texto |
 | `tools/make-icons.py` | Gera o `css/icons.css` (para mudar ou criar um ícone, edite e rode `python3 tools/make-icons.py css/icons.css`) |
 | `js/tips.js` | Dicas 💡: tocar num controle mostra o que ele faz |
@@ -109,9 +110,6 @@ Abra http://localhost:8000
 | `js/analyzer.js` | Manda a análise das músicas para um Worker (e faz na página, se ele não existir) |
 | `js/analysis-worker.js` | O Worker: roda as contas fora da linha da tela |
 | `js/analysis-jobs.js` | Quais contas são: o resumo da biblioteca e os dados do deck |
-| `css/tokens.css` | Visual novo: cores, letras, espaços e tamanhos de toque |
-| `css/ui.css` e `js/ui.js` | Visual novo: as peças (botões, abas, faders, pads, medidores…) |
-| `exemplos/` | Página para ver e mexer nas peças novas (não toca som) |
 | `js/clock.js` | Relógio do Auto DJ e do histórico: não para se a tela parar |
 | `js/auto-dj-view.js` | Tela simples do Auto DJ (tocando agora, plano, próximas, botões grandes) |
 | `tests/` | Testes no Node com músicas sintéticas (house, trap, mandelão) |

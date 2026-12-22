@@ -324,7 +324,7 @@ async function proTests() {
     check(await at(() => dj.deckA.loop?.beats === 8 && !dj.fxUnits.get(dj.deckA).on));
   });
   await test('REC grava um arquivo', async () => {
-    await reset(); await page.click('.mixer .btn-rec'); await wait(1500); await page.click('.mixer .btn-rec');
+    await reset(); await page.click('.topbar .btn-rec'); await wait(1500); await page.click('.topbar .btn-rec');
     await page.waitForFunction(() => dj.recorder.result?.blob.size > 1000, null, { timeout: 5000 });
   });
   await test('trocar de modo não mexe no som', async () => {
@@ -435,20 +435,37 @@ await test('Auto DJ mistura mesmo com a tela parada', () => autoDjTest(true));
 await test('offline: abre e toca sem internet logo depois da 1ª visita', () => offlineTest((context) => context.setOffline(true)));
 await test('offline: Wi-Fi que não responde abre a cópia guardada', () => offlineTest(() => { stalled = true; }));
 stalled = false;
-await test('exemplos: a página abre e as peças obedecem ao dedo', async () => {
+await test('tela: tudo cabe, alvos de 44 px no iPad e ondas na largura toda', async () => {
+  for (const [width, height, panel] of [[1194, 834], [1180, 745], [1080, 810], [1366, 650], [834, 1194], [390, 844, 'mixer'], [390, 844, 'deck-a'], [844, 390, 'mixer'], [844, 390, 'deck-a']]) {
+    const { context, page } = await openApp({ viewport: { width, height } });
+    if (panel) await page.click(`.phone-tab[data-panel=${panel}]`);
+    const found = await page.evaluate(() => {
+      const visible = (selector) => [...document.querySelectorAll(selector)].filter((e) => e.checkVisibility());
+      const wave = document.querySelector('#wave-a').getBoundingClientRect();
+      return {
+        cut: visible('.topbar, .waves, .deck, .mixer, .channels').filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map((e) => e.className),
+        outside: visible('.app button, .app label.btn, .app input').filter((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.bottom > innerHeight + 1; }).length,
+        small: visible('.app button, .app label.btn, .app input[type=range]').filter((e) => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height) < 43.5; }).map((e) => e.textContent || e.className),
+        wave: wave.width / innerWidth,
+      };
+    });
+    check(!found.cut.length && !found.outside && found.wave > 0.9 && (height !== 834 || !found.small.length), { width, height, panel, ...found });
+    // As outras páginas do mixer também cabem, sem rolar (menos no iPhone deitado).
+    for (const step of height > 500 && panel !== 'deck-a' ? ['[data-page=fx]', '[data-page=extras]', '[data-page=mixer]', '#cue-mode'] : []) {
+      await page.click(`.mixer ${step}`);
+      const extra = await page.evaluate(() => { const m = document.querySelector('.mixer'); return m.scrollHeight - m.clientHeight; });
+      check(extra <= 1, `${width}x${height} ${step}: passa ${extra} px`);
+    }
+    await context.close();
+  }
+});
+await test('EQ: o dedo anda 180 px do mínimo ao máximo, mais que o trilho', async () => {
   const { context, page } = await openApp();
-  await page.goto(`${server.url}exemplos/index.html`);
-  const drag = async (selector, dy) => {
-    const box = await page.locator(selector).first().boundingBox();
-    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + dy, { steps: 4 }); await page.mouse.up();
-    return page.locator(`${selector} input`).first().inputValue();
-  };
-  const knob = Number(await drag('.is-knob', -40));   // para cima = aumenta
-  const fader = Number(await drag('.is-fader', 60));   // para baixo = diminui
-  check(near(knob, 50, 2) && fader < 80, { knob, fader });
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  check(wide <= 0, `passa ${wide} px da tela`);
+  const box = await page.locator('#channel-a .fader').nth(2).boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - 45, y, { steps: 5 }); await page.mouse.up();
+  const value = Number(await page.locator('#channel-a .fader').nth(2).inputValue());
+  check(near(value, -50, 2) && box.width < 180, { value, width: box.width });
   await context.close();
 });
 await test('nenhum erro no console', async () => check(pageErrors.length === 0, pageErrors.slice(0, 3)));

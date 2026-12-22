@@ -1,0 +1,252 @@
+/* Arrumação do Modo Pro: barra | as duas waveforms | Deck A, Mixer, Deck B.
+   Aqui só tem TAMANHO e LUGAR. Cor e desenho das peças continuam no style.css.
+   Os tamanhos mudam por estas variáveis, conforme a tela: */
+.app {
+  --gap: 10px;
+  --pad: 12px;
+  --bar: 46px;                                      /* barra de cima */
+  --waves: clamp(132px, 100dvh - 640px, 260px);     /* faixa das ondas */
+  --touch: 44px;                                    /* menor alvo de toque */
+  --knob: 44px;                                     /* linha do EQ */
+  display: grid; gap: var(--gap); height: 100dvh;
+  grid-template: var(--bar) var(--waves) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "bar bar bar" "waves waves waves" "a mix b";
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+           max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+.topbar { grid-area: bar; }
+.waves { grid-area: waves; }
+#deck-a { grid-area: a; }
+#deck-b { grid-area: b; }
+.mixer { grid-area: mix; }
+
+/* ---------- Barra de cima ---------- */
+.topbar { display: flex; align-items: stretch; gap: 10px; min-width: 0; }
+.topbar .btn { min-height: 0; border-radius: 13px; }
+.mixer-nav { display: flex; gap: 6px; }
+.mixer-nav .btn { flex-direction: row; gap: 6px; padding: 0 12px; font-size: 0.88rem; }
+.mixer-nav .btn::before { width: 1.25em; height: 1.25em; }
+.phase-meter { flex: 1 1 150px; padding: 4px 14px; }
+.master-meter { flex: 1 1 260px; padding: 0; gap: 8px; overflow: hidden; align-items: stretch; }
+.master-meter > :not(.btn) { align-self: center; }
+.master-meter .btn-tips { min-height: 0; width: 46px; }
+.master-meter .btn-rec-small { min-height: 0; min-width: 84px; font-size: 0.85rem; }
+
+/* ---------- As duas ondas ---------- */
+.waves { display: flex; flex-direction: column; gap: 3px; min-height: 0; }
+.wave-zoom { flex: 1 1 0; min-height: 0; height: 0; border-radius: 5px; background: rgba(8, 5, 12, 0.66); }
+#wave-a { border-radius: 14px 14px 5px 5px; }
+#wave-b { border-radius: 5px 5px 14px 14px; }
+.waves .tip {
+  box-sizing: border-box; height: 26px; margin-top: 3px; padding: 0 12px 0 32px; border: 0; border-radius: 9px;
+  font-size: 0.82rem; line-height: 26px; -webkit-line-clamp: 1;
+}
+.waves .tip::before { top: 5px; }
+
+/* Aviso: só na largura do mixer, para não tapar Play e Stop */
+@media (min-width: 961px) { .notice > .message:not(:empty) { max-width: 32vw; } }
+
+/* ---------- Decks ---------- */
+.deck, .mixer { padding: var(--pad) 14px; gap: 7px; justify-content: space-between; overflow-y: auto; scrollbar-width: none; }
+.deck::-webkit-scrollbar, .mixer::-webkit-scrollbar { display: none; }
+.deck > *, .mixer > * { flex-shrink: 0; }
+.deck-letter { height: 44px; }
+.deck-cover { width: 44px; height: 44px; }
+/* BPM à esquerda; as etiquetas em duas linhas de altura fixa (nada pula quando elas mudam).
+   A ordem é a da importância: o que não couber fica de fora. */
+.deck-tempo { position: relative; height: 52px; padding-left: 140px; gap: 4px 6px; align-content: flex-start; overflow: hidden; }
+.deck-bpm { position: absolute; left: 0; top: 0; line-height: 52px; font-size: 1.7rem; }
+.deck-tempo > :not(.deck-bpm) { font-size: 0.78rem; line-height: 16px; padding: 4px 8px; }
+.deck-section { order: 1; } .deck-key { order: 2; } .deck-phrase { order: 3; } .deck-rate { order: 4; } .deck-confidence { order: 5; }
+.deck-confidence:not(.is-alta) { order: 0; }        /* BPM duvidoso: vem primeiro */
+.wave-overview { height: 46px; }
+.tempo-buttons { gap: 6px; }
+.btn-small { min-height: 46px; }
+.pads { flex: 1 0 auto; }
+.pad-tab, .pad { min-height: var(--touch); }
+.pad-tabs { padding: 0; }
+.pad-grid { flex: 1; grid-auto-rows: 1fr; }
+.pitch-row .btn, .pitch-row .fader { min-height: var(--touch); height: var(--touch); }
+.deck-buttons { margin-top: 0; gap: 8px; }
+.deck-buttons .btn { min-height: 54px; padding: 0 8px; }
+.deck-buttons .btn-load, .deck-buttons .btn-stop { font-size: 0.95rem; gap: 0.35em; }
+
+/* ---------- Mixer ---------- */
+.mixer-tabs { padding: 0; }
+.mixer-tab { min-height: var(--touch); font-size: 0.92rem; }
+.channels { gap: 8px; }
+.channel { gap: 0; padding: 7px 8px 2px; border-top: 3px solid var(--deck-color); }
+.channel-title { display: none; }
+.btn-cue { min-height: var(--touch); }
+#channel-a .btn-cue::after { content: "A"; color: var(--deck-a); }
+#channel-b .btn-cue::after { content: "B"; color: var(--deck-b); }
+.btn-cue.is-on::after { color: inherit !important; }
+.knob { grid-template-columns: 46px minmax(0, 1fr); }
+.knob .fader-sm { height: var(--knob); }
+.knob-label { min-height: var(--knob); width: 100%; text-align: left; font-stretch: 84%; }
+.mixer-row { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.mixer-row .btn { min-height: var(--touch); padding: 0 5px; gap: 5px; font-size: 0.8rem; line-height: 1.05; white-space: normal; }
+.crossfader .fader { height: 56px; }
+.crossfader .fader::-webkit-slider-thumb { height: 52px; margin-top: -21px; }
+.crossfader .fader::-moz-range-thumb { height: 52px; }
+.btn-auto { min-height: 50px; }
+.cue-settings .fader-sm { flex: none; height: 36px; }
+.cue-panel { gap: 3px; }
+.cue-field { gap: 0; }
+.cue-field-label { line-height: 1; padding-top: 3px; }
+/* Fone ligado: aperta um pouco o resto para caberem os ajustes dele */
+@media (min-height: 501px) {
+  .mixer:has(.cue-settings:not([hidden])) { --knob: 32px; }
+  .mixer:has(.cue-settings:not([hidden])) .btn-auto { min-height: 44px; }
+  .mixer:has(.cue-settings:not([hidden])) .btn-cue { min-height: 38px; }
+}
+@media (min-height: 801px) and (min-width: 701px) { .mixer:has(.cue-settings:not([hidden])) { --knob: 35px; } }
+/* Extras: ícone ao lado do nome, para a página caber sem rolar */
+.extras-page { gap: 5px; padding: 8px 10px; }
+.extra-btn, .extra-btn[data-icon] { flex-direction: row; gap: 5px; min-height: var(--touch); font-size: 0.82rem; }
+.extra-group .fx-label { margin-bottom: 2px; font-size: 0.75rem; line-height: 1.2; }
+
+/* ---------- Telas mais baixas ---------- */
+/* iPad com as barras do Safari, notebook */
+@media (max-height: 800px) { .app { --knob: 40px; } }
+@media (max-height: 735px) {
+  .app { --gap: 7px; --pad: 8px; --bar: 42px; --waves: 112px; --touch: 38px; --knob: 34px; }
+  .deck, .mixer { gap: 5px; }
+  .btn-small { min-height: 40px; }
+  .wave-overview { height: 38px; }
+  .deck-buttons .btn { min-height: 46px; }
+  .crossfader .fader { height: 48px; }
+  .crossfader .fader::-webkit-slider-thumb { height: 44px; margin-top: -17px; }
+  .btn-auto { min-height: 44px; }
+  .extras-page { gap: 3px; padding: 5px 8px; }
+  .fx-page { gap: 6px; }
+}
+@media (max-height: 735px) and (min-height: 501px) {
+  .mixer:has(.cue-settings:not([hidden])) { --knob: 27px; }
+  .mixer:has(.cue-settings:not([hidden])) .btn-auto { min-height: 40px; }
+}
+
+/* ---------- Mais estreito (iPad menor) ---------- */
+@media (max-width: 1130px) {
+  .topbar { gap: 7px; }
+  .mixer-nav .btn { padding: 0 9px; gap: 4px; font-size: 0.82rem; }
+  .btn-panic { padding: 0 11px; }
+  .btn-load::before { display: none; }
+  .deck-tempo { padding-left: 128px; }
+  .deck-bpm { font-size: 1.5rem; }
+}
+
+/* ---------- Mixer em duas colunas (iPad em pé e iPhone deitado) ---------- */
+@media (orientation: portrait) and (min-width: 701px), (max-height: 500px) {
+  .mixer {
+    display: grid; gap: 7px 14px; align-content: center;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: repeat(4, auto);
+    grid-template-areas: "page tabs" "page xf" "page auto" "page cue";
+  }
+  .mixer-page { grid-area: page; min-height: 0; overflow-y: auto; }
+  .mixer-tabs { grid-area: tabs; }
+  .crossfader { grid-area: xf; }
+  .mixer > .btn-auto { grid-area: auto; }
+  .cue-panel { grid-area: cue; }
+}
+/* iPad em pé: decks lado a lado, mixer embaixo na largura toda */
+@media (orientation: portrait) and (min-width: 701px) {
+  .app {
+    --waves: clamp(140px, 100dvh - 990px, 260px);
+    grid-template: var(--bar) var(--waves) minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "bar bar" "waves waves" "a b" "mix mix";
+  }
+  .mixer-nav .btn { padding: 0 8px; font-size: 0.78rem; }
+  .mixer-nav .btn::before, .limit-light, .btn-panic::before { display: none; }
+}
+
+/* ---------- iPhone: um painel por vez, com as ondas sempre à vista ---------- */
+@media (max-width: 700px), (max-height: 500px) {
+  .app {
+    --gap: 6px; --pad: 8px; --bar: 82px; --waves: 86px; --knob: 40px;
+    height: calc(100dvh - var(--tabbar));
+    grid-template: var(--bar) var(--waves) minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template-areas: "bar" "waves" "panel";
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
+  }
+  #deck-a, #deck-b, .mixer { grid-area: panel; }
+  body[data-panel="mixer"] .app > .deck,
+  body[data-panel="deck-a"] .app > :is(#deck-b, .mixer),
+  body[data-panel="deck-b"] .app > :is(#deck-a, .mixer) { display: none; }
+  .deck, .mixer { padding: var(--pad) 10px; gap: 6px; }
+
+  /* Barra em duas linhas: botões em cima, medidores embaixo */
+  .topbar { flex-wrap: wrap; gap: 4px 6px; }
+  .master-meter { display: contents; }
+  .topbar .btn { height: 46px; }
+  .mixer-nav { flex: 1 1 160px; min-width: 0; gap: 4px; }
+  .mixer-nav .btn { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 3px; padding: 0 1px; font-size: 0.72rem; font-stretch: 66%; overflow: hidden; }
+  .mixer-nav .btn::before { width: 1.3rem; height: 1.3rem; }
+  .master-meter .btn-tips { order: 1; width: 44px; }
+  .master-meter .btn-rec-small { order: 2; min-width: 56px; padding: 0 6px; font-size: 0.8rem; gap: 4px; }
+  .btn-panic { order: 3; padding: 0 10px; }
+  .btn-panic::before { display: none; }
+  .phase-meter { order: 4; flex: 1 1 180px; height: 32px; padding: 2px 10px; gap: 4px; }
+  .phase-label { font-size: 0.75rem; }
+  .master-bars { order: 5; flex: 0 1 100px; align-self: center; }
+  .limit-light { order: 6; align-self: center; }
+  .audio-status { display: none; }
+
+  /* Dica: balão que some sozinho */
+  .waves .tip { display: none; }
+  .waves .tip.is-fresh:not([hidden]) {
+    display: block; position: fixed; z-index: 35; pointer-events: none;
+    left: 10px; right: 10px; bottom: calc(var(--tabbar) + 8px); margin: 0;
+    height: auto; padding: 10px 14px 10px 38px; border-radius: 14px; line-height: 1.3;
+    background: #2b2615; box-shadow: 0 18px 50px -12px #000;
+  }
+  .waves .tip::before { left: 14px; top: 11px; }
+
+  .deck-letter { width: 32px; height: 38px; font-size: 1.4rem; }
+  .deck-cover { width: 38px; height: 38px; border-radius: 10px; }
+  .deck-title { font-size: 1.3rem; }
+  .deck-time { font-size: 1.15rem; }
+  .deck-buttons .btn { font-size: 0.95rem; gap: 0.35em; }
+}
+
+/* iPhone deitado */
+@media (max-height: 500px) {
+  .app { --bar: 38px; --waves: 54px; --gap: 5px; --touch: 38px; --knob: 30px; }
+  body:not([data-panel="mixer"]) .topbar { display: none; }
+  body:not([data-panel="mixer"]) .app { --waves: 66px; grid-template: var(--waves) minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "waves" "panel"; }
+  .topbar { flex-wrap: nowrap; }
+  .topbar .btn { height: 38px; }
+  .mixer-nav { flex: 0 0 auto; }
+  .mixer-nav .btn { flex: none; padding: 0 9px; }
+  .mixer-nav .btn::before { display: none; }
+  .phase-meter { flex: 1 1 100px; height: auto; }
+  .master-bars { flex: 1 1 60px; }
+
+  .deck {
+    display: grid; gap: 5px 14px; align-content: space-between;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-rows: 40px auto auto 1fr;
+    grid-template-areas: "head tb" "info pads" "over pads" "btns pitch";
+  }
+  .deck-header { grid-area: head; }
+  .deck-tempo { grid-area: info; }
+  .deck .wave-overview { grid-area: over; height: 40px; align-self: center; }
+  .tempo-buttons { grid-area: tb; }
+  .tempo-buttons .btn-small { min-height: 0; }
+  .pads { grid-area: pads; }
+  .pad-grid { gap: 4px; }
+  .pitch-row { grid-area: pitch; align-self: end; }
+  .deck-buttons { grid-area: btns; align-self: end; }
+  .deck-buttons .btn { min-height: 44px; }
+
+  .channel { padding: 4px 8px 0; }
+  .channel-meter { margin: 0; }
+  .btn-cue { min-height: 34px; }
+  .knob .fader-sm::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -11px; border-radius: 7px; }
+  .knob .fader-sm::-moz-range-thumb { width: 28px; height: 28px; border-radius: 7px; }
+  .crossfader .fader { height: 48px; }
+  .crossfader .fader::-webkit-slider-thumb { height: 44px; margin-top: -17px; }
+  .btn-auto { min-height: 42px; }
+  .extra-btn, .extra-btn[data-icon] { min-height: 36px; font-size: 0.72rem; }
+}

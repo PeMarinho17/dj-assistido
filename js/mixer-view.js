@@ -1,9 +1,13 @@
 // Monta e liga os controles de um canal do mixer (EQ, filtro, volume).
 // Os controles são gerados a partir da lista CONTROLS para não repetir HTML.
 // Tocar no nome de um controle volta ele ao neutro.
+// O dedo anda mais que o trilho (TRAVEL_PX), para dar ajuste fino mesmo com
+// pouco espaço: pode arrastar para fora do controle sem soltar.
 
 import { eqDbFromSlider, sliderFromEqDb } from './channel-strip.js';
 import { makeMultiTouch } from './touch-slider.js';
+
+const TRAVEL_PX = 180;   // arraste do mínimo ao máximo
 
 const CONTROLS = [
   { key: 'high', label: 'Agudo' },
@@ -32,6 +36,7 @@ export function createChannelView(deck, root) {
     slider.step = '1';
     slider.value = String(neutralValue(key));
 
+    slider.dataset.travel = String(TRAVEL_PX);
     makeMultiTouch(slider);
     slider.addEventListener('input', () => applyControl(deck, key, Number(slider.value)));
     reset.addEventListener('click', () => {

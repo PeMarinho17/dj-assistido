@@ -1,5 +1,6 @@
 // Desenha as duas waveforms de um deck em <canvas>:
-//   - zoom: rola com a música, agulha fixa no centro (como no CDJ)
+//   - zoom: rola com a música, agulha fixa no centro (como no CDJ). As dos dois
+//     decks ficam uma em cima da outra: batida alinhada na tela = no ouvido
 //   - visão geral: a música inteira; tocar/arrastar pula para aquele ponto
 //
 // Por cima da onda vem o beatgrid: linha fina = tempo, média = compasso
@@ -12,7 +13,9 @@ import { beatIndexAt, beatTime, isBarStart, isPhraseStart } from './beatgrid.js'
 import { CUE_COLORS } from './deck-tools.js';
 import { SECTION_COLORS, SECTION_NAMES } from './track-sections.js';
 
-const VISIBLE_SECONDS = 6;      // quanto da música o zoom mostra
+const ZOOM_PX_PER_SECOND = 100;  // tela larga mostra mais tempo, não ondas mais gordas
+const ZOOM_SECONDS = [5, 12];    // mínimo e máximo de tempo visível
+const MIN_BAR_PX = 1.5;          // barra mais fina que isso não se vê: junta as vizinhas
 const SEEK_INTERVAL_MS = 80;    // ao arrastar, no máximo um pulo a cada 80 ms
 const PLAYHEAD_COLOR = '#ffffff';
 const PLAYED_SHADE = 'rgba(0, 0, 0, 0.5)';
@@ -42,11 +45,11 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
 
   function render() {
     // Painel escondido (abas do iPhone): não há onde desenhar.
-    if (!zoomCanvas.clientWidth || !overviewCanvas.clientWidth) return;
-    fitToScreen(zoomCanvas);
-    const overviewResized = fitToScreen(overviewCanvas);
-    drawZoom();
-    drawOverview(overviewResized);
+    if (zoomCanvas.clientWidth) {
+      fitToScreen(zoomCanvas);
+      drawZoom();
+    }
+    if (overviewCanvas.clientWidth) drawOverview(fitToScreen(overviewCanvas));
   }
 
   function drawZoom() {
@@ -56,13 +59,14 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
 
     const waveform = deck.waveform;
     if (waveform) {
-      const pixelsPerSecond = width / VISIBLE_SECONDS;
+      const seconds = visibleSeconds(deck, zoomCanvas);
+      const pixelsPerSecond = width / seconds;
       const binWidth = pixelsPerSecond / waveform.binsPerSecond;
-      const startTime = deck.position - VISIBLE_SECONDS / 2;
+      const startTime = deck.position - seconds / 2;
       const firstBin = Math.max(0, Math.floor(startTime * waveform.binsPerSecond));
       const lastBin = Math.min(
         waveform.peaks.length - 1,
-        Math.ceil((startTime + VISIBLE_SECONDS) * waveform.binsPerSecond),
+        Math.ceil((startTime + seconds) * waveform.binsPerSecond),
       );
       const middle = height / 2;
       const xOf = (bin) => (bin / waveform.binsPerSecond - startTime) * pixelsPerSecond;
@@ -70,7 +74,7 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
       for (const { values, fill, alpha, height: share } of layersOf(waveform, color)) {
         drawBars(values, fill, alpha, middle * share, firstBin, lastBin, xOf, binWidth, middle);
       }
-      if (deck.grid) drawBeatLines(startTime, pixelsPerSecond, height);
+      if (deck.grid) drawBeatLines(startTime, seconds, pixelsPerSecond, height);
       drawMarks(zoomCtx, (time) => (time - startTime) * pixelsPerSecond, width, height, true);
     }
 
@@ -79,11 +83,11 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
     zoomCtx.fillRect(width / 2 - 1.5 * dpr(), 0, 3 * dpr(), height);
   }
 
-  function drawBeatLines(startTime, pixelsPerSecond, height) {
+  function drawBeatLines(startTime, seconds, pixelsPerSecond, height) {
     const grid = deck.grid;
     const phraseBeats = getPhraseBeats();
     const first = Math.ceil(beatIndexAt(grid, startTime));
-    const last = Math.floor(beatIndexAt(grid, startTime + VISIBLE_SECONDS));
+    const last = Math.floor(beatIndexAt(grid, startTime + seconds));
     for (let index = first; index <= last; index++) {
       const x = (beatTime(grid, index) - startTime) * pixelsPerSecond;
       let lineWidth = 1;
@@ -103,9 +107,12 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
   function drawBars(values, fill, alpha, size, firstBin, lastBin, xOf, binWidth, middle) {
     zoomCtx.fillStyle = fill;
     zoomCtx.globalAlpha = alpha;
-    for (let bin = firstBin; bin <= lastBin; bin++) {
-      const barHeight = values[bin] * size;
-      zoomCtx.fillRect(xOf(bin), middle - barHeight, binWidth + 0.5, barHeight * 2);
+    // Os grupos começam sempre nos mesmos pontos da música: a onda rola sem tremer.
+    const step = Math.max(1, Math.ceil((MIN_BAR_PX * dpr()) / binWidth));
+    for (let bin = firstBin - (firstBin % step); bin <= lastBin; bin += step) {
+      let top = 0;
+      for (let i = bin; i < bin + step && i < values.length; i++) if (values[i] > top) top = values[i];
+      zoomCtx.fillRect(xOf(bin), middle - top * size, binWidth * step + 0.5, top * size * 2);
     }
     zoomCtx.globalAlpha = 1;
   }
@@ -200,6 +207,14 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
   return { render };
 }
 
+// Quanto da música o zoom mostra. Multiplica pela velocidade do deck: assim o
+// mesmo tanto de tela vale o mesmo tempo REAL nos dois, e com SYNC as batidas
+// de um caem embaixo das do outro.
+function visibleSeconds(deck, canvas) {
+  const [min, max] = ZOOM_SECONDS;
+  return Math.min(max, Math.max(min, canvas.clientWidth / ZOOM_PX_PER_SECOND)) * deck.rate;
+}
+
 // As camadas da onda, de trás para a frente: contorno, grave na cor do deck,
 // médio mais claro, agudo branco. O bumbo salta aos olhos; no break ele some.
 function layersOf(waveform, color) {
@@ -272,7 +287,7 @@ function setupJog(deck, canvas, isLocked) {
       clearTimeout(idleTimer);
       idleTimer = setTimeout(() => deck.setNudge(1), JOG_IDLE_MS);
     } else {
-      const secondsPerPixel = VISIBLE_SECONDS / canvas.clientWidth;
+      const secondsPerPixel = visibleSeconds(deck, canvas) / canvas.clientWidth;
       deck.seek(deck.position - dx * secondsPerPixel);
     }
   });

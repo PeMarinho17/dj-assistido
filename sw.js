@@ -9,18 +9,16 @@
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const VERSION = '51416413de77';
+const VERSION = '29519afe8502';
 const FILES = [
   './',
   'index.html',
   'manifest.json',
   'css/icons.css',
+  'css/pro.css',
   'css/stage.css',
   'css/style.css',
-  'css/tokens.css',
-  'css/ui.css',
   'fonts/archivo.woff2',
-  'fonts/inter.woff2',
   'icons/icon-180.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -99,7 +97,6 @@ const FILES = [
   'js/transition-performer.js',
   'js/transition-planner.js',
   'js/transition-styles.js',
-  'js/ui.js',
   'js/wake-lock.js',
   'js/waveform-data.js',
   'js/waveform-view.js',

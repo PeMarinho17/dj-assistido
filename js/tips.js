@@ -49,11 +49,18 @@ export const TIPS = [
 // Liga as dicas: escuta toques no app (sem atrapalhar) e mostra a frase.
 // Usa pointerup (dedo saindo), não pointerdown: se a tela mudasse enquanto o
 // dedo ainda está encostado, o toque podia cair fora do botão.
+const FRESH_MS = 6000;   // no iPhone a dica é um balão, que some sozinho
+
 export function setupTips(root, tipElement, isOn) {
+  let timer = 0;
   root.addEventListener('pointerup', (event) => {
     if (!isOn()) return;
     const tip = tipFor(event.target);
-    if (tip) tipElement.textContent = tip;
+    if (!tip) return;
+    tipElement.textContent = tip;
+    tipElement.classList.add('is-fresh');
+    clearTimeout(timer);
+    timer = setTimeout(() => tipElement.classList.remove('is-fresh'), FRESH_MS);
   }, { capture: true, passive: true });
 }
 

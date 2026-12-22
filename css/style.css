@@ -48,18 +48,6 @@ html, body {
 }
 button, input { font-family: inherit; }
 
-/* ---------- Layout em paisagem: Deck A | Mixer | Deck B ---------- */
-.app {
-  display: grid;
-  grid-template-columns: 1fr minmax(272px, 0.8fr) 1fr;
-  /* minmax(0, 1fr): a linha não cresce além da tela; quem encolhe é a waveform. */
-  grid-template-rows: minmax(0, 1fr);
-  gap: 14px;
-  height: 100dvh;
-  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
-           max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
-}
-
 .deck, .mixer {
   position: relative;
   display: flex;
@@ -277,8 +265,6 @@ button, input { font-family: inherit; }
 .crossfader .fader::-moz-range-track { background: linear-gradient(90deg, color-mix(in srgb, var(--deck-a) 40%, #000), #050507 50%, color-mix(in srgb, var(--deck-b) 40%, #000)); }
 
 /* ---------- Mixer ---------- */
-.mixer-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.mixer-top .btn { white-space: nowrap; }
 .mixer-tabs {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
   padding: 4px; border-radius: 14px; background: var(--well);
@@ -461,13 +447,6 @@ button, input { font-family: inherit; }
 .btn-rec-small { min-height: 34px; min-width: 76px; padding: 0 10px; font-size: 0.78rem; border-radius: 10px; }
 @keyframes rec-pulse { 50% { box-shadow: 0 0 0 4px rgba(255, 71, 87, 0.3); } }
 
-/* Em retrato o app empilha e mostra um aviso para girar. */
-.rotate-hint { display: none; }
-@media (orientation: portrait) {
-  .app { grid-template-columns: 1fr; height: auto; }
-  .rotate-hint { display: block; margin: 12px; text-align: center; color: var(--warn); }
-}
-
 /* ---------- Painéis por cima (Biblioteca, Histórico, Auto DJ) ---------- */
 .library, .autodj {
   position: fixed; inset: 0; z-index: 40;
@@ -571,18 +550,6 @@ button, input { font-family: inherit; }
   .btn { transition: none; }
 }
 
-/* Telas mais baixas (notebook, iPad menor): o mixer fica mais compacto. */
-@media (max-height: 760px) {
-  .knob .fader-sm { height: 31px; }
-  .btn-cue { min-height: 36px; }
-  .mixer-row .btn { min-height: 44px; }
-  .mixer-nav .btn { flex-direction: row; min-height: 46px; }
-  .mixer-nav .btn::before { width: 1.15em; height: 1.15em; }
-  .crossfader .fader { height: 54px; }
-  .crossfader .fader::-webkit-slider-thumb { height: 50px; margin-top: -20px; }
-  .btn-auto { min-height: 50px; }
-  .message { min-height: 0; }
-}
 .autodj-main > *, .autodj-side > * { flex-shrink: 0; }
 
 /* ---------- Capas das músicas (arte que vem no arquivo) ---------- */
@@ -708,18 +675,6 @@ button, input { font-family: inherit; }
 .phone-tabs { display: none; }
 @media (max-width: 700px), (max-height: 500px) {
   :root { --tabbar: calc(60px + env(safe-area-inset-bottom)); }
-  .rotate-hint { display: none !important; }
-  .app {
-    grid-template-columns: minmax(0, 1fr);
-    height: calc(100dvh - var(--tabbar));
-    gap: 0;
-    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
-  }
-  body[data-panel="mixer"] .app > .deck,
-  body[data-panel="deck-a"] .app > :not(#deck-a),
-  body[data-panel="deck-b"] .app > :not(#deck-b) { display: none; }
-  .deck, .mixer { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px; gap: 8px; }
-
   /* Barra de abas */
   .phone-tabs {
     display: grid; grid-template-columns: 1fr 0.8fr 1fr; gap: 6px;
@@ -749,22 +704,6 @@ button, input { font-family: inherit; }
     content: ""; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%;
     background: var(--go); box-shadow: 0 0 0 2px var(--solid);
   }
-
-  /* Controles um pouco mais compactos (continuam ≥ 40 px para o dedo) */
-  .deck-letter { width: 38px; height: 38px; font-size: 1.4rem; border-radius: 11px; }
-  .deck-cover { width: 38px; height: 38px; border-radius: 10px; }
-  .deck-title { font-size: 1.3rem; }
-  .deck-time { font-size: 1.15rem; }
-  .deck-bpm { font-size: 1.35rem; }
-  .deck-tempo { min-height: 0; gap: 6px; }
-  .btn-small { min-height: 46px; font-size: 0.92rem; }
-  .pad { min-height: 44px; font-size: 0.82rem; }
-  .pad-tab { min-height: 34px; }
-  .deck-buttons .btn { min-height: 54px; }
-  .deck-buttons .btn-play { font-size: 1.15rem; }
-  .wave-zoom { min-height: 90px; }
-
-  /* Tela inicial: cartões um embaixo do outro quando estreita */
 
   /* Painéis por cima (Auto DJ, Biblioteca, Histórico) */
   .library, .autodj { gap: 8px; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
@@ -796,99 +735,13 @@ button, input { font-family: inherit; }
   .history-row { grid-template-columns: 52px 1fr; }
   .history-details { grid-column: 2; }
 }
-
-/* iPhone em pé */
-@media (max-width: 700px) {
-}
-
-/* iPhone deitado: deck e mixer em duas colunas para caber na altura */
 @media (max-height: 500px) {
-  .deck {
-    display: grid; column-gap: 14px; row-gap: 8px;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(40px, 1fr) auto auto;
-    grid-template-areas: "head tb" "info pads" "zoom pads" "over pitch" "btns btns";
-  }
-  .deck-header { grid-area: head; }
-  .deck-tempo { grid-area: info; }
-  .deck .wave-zoom { grid-area: zoom; min-height: 0; height: 100%; }
-  .deck .wave-overview { grid-area: over; height: 40px; align-self: center; }
-  .tempo-buttons { grid-area: tb; }
-  .tempo-buttons .btn-small { min-height: 42px; }
-  .pads { grid-area: pads; }
-  .pad { min-height: 40px; }
-  .pitch-row { grid-area: pitch; }
-  .deck-buttons { grid-area: btns; margin-top: 0; }
-  .deck-buttons .btn { min-height: 48px; }
-
-  .knob .fader-sm { height: 30px; }
-  .btn-cue { min-height: 36px; }
-  .channel-title { width: 26px; height: 26px; margin-bottom: 2px; }
-  .mixer-top .btn, .btn-tips { min-height: 44px; }
-  .mixer-tab { min-height: 36px; }
-  .crossfader .fader { height: 52px; }
-  .crossfader .fader::-webkit-slider-thumb { height: 48px; margin-top: -19px; }
-  .btn-auto { min-height: 46px; }
-  .mixer-row .btn { min-height: 42px; }
-  .mixer-nav .btn { flex-direction: row; min-height: 44px; }
-  .mixer-nav .btn::before { width: 1.1em; height: 1.1em; }
-  .message { min-height: 0; }
-
+  :root { --tabbar: calc(50px + env(safe-area-inset-bottom)); }
+  .phone-tab { font-size: 0.85rem; }
   .visual-cover { width: min(70vh, 40vw); height: min(70vh, 40vw); }
   .visual-title { font-size: clamp(1.8rem, 4.5vw, 2.6rem); }
   .visual-progress { margin-top: 8px; }
   .visual-next { margin-top: 10px; }
-}
-
-/* Ajustes finos do iPhone */
-@media (max-width: 700px), (max-height: 500px) {
-  .deck-buttons .btn { font-size: 0.95rem; padding: 0 8px; gap: 0.35em; }
-}
-@media (max-height: 500px) {
-  :root { --tabbar: calc(50px + env(safe-area-inset-bottom)); }
-  .phone-tab { font-size: 0.85rem; }
-  .mixer-nav .btn { min-height: 40px; font-size: 0.74rem; padding: 0 4px; }
-  .mixer-nav .btn::before { display: none; }
-  .knob .fader-sm { height: 28px; }
-  .knob .fader-sm::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -10px; border-radius: 7px; }
-  .knob .fader-sm::-moz-range-thumb { width: 26px; height: 26px; border-radius: 7px; }
-  .channel { padding: 6px 8px 2px; }
-  .channel-meter { margin: 0 0 2px; }
-  .mixer-top .btn, .btn-tips { min-height: 42px; }
-  .master-meter { padding: 4px 4px 4px 10px; }
-  .btn-rec-small { min-height: 32px; }
-}
-@media (max-height: 500px) {
-  /* Mixer deitado: canais (e efeitos) à esquerda, o resto à direita, em linhas de altura fixa. */
-  .mixer {
-    display: grid; column-gap: 14px; row-gap: 6px;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    grid-template-rows: 42px 38px 50px 44px auto minmax(0, 1fr);
-    grid-template-areas: "ch top" "ch meter" "ch xf" "ch auto" "nav cue" "msg tip";
-  }
-  .mixer > .channels, .mixer > .fx-page { grid-area: ch; min-height: 0; overflow-y: auto; }
-  .mixer > .mixer-top { grid-area: top; }
-  .mixer > .mixer-top .btn, .mixer > .mixer-top .mixer-tabs { min-height: 0; height: 100%; }
-  .mixer-tab { min-height: 0; }
-  .mixer > .master-meter { grid-area: meter; padding-block: 0; }
-  .mixer > .crossfader { grid-area: xf; }
-  .mixer > .crossfader .fader { height: 50px; }
-  .crossfader .fader::-webkit-slider-thumb { height: 44px; margin-top: -17px; }
-  .mixer > .btn-auto { grid-area: auto; min-height: 0; }
-  .mixer > .cue-panel { grid-area: cue; }
-  .mixer > .mixer-nav { grid-area: nav; align-self: center; }
-  .mixer > .tip { grid-area: tip; }
-  .mixer > .message { grid-area: msg; min-height: 0; text-align: left; font-size: 0.8rem; }
-  .channel-title { display: none; }
-  .channel { border-top: 3px solid var(--deck-color); }
-}
-@media (max-height: 500px) {
-  .mixer {
-    grid-template-rows: 42px 38px 50px 44px auto auto auto;
-    grid-template-areas: "ch top" "ch meter" "ch xf" "ch auto" "ch cue" "nav tip" "msg msg";
-  }
-  .mixer > .mixer-nav { align-self: start; }
-  .mixer > .message:empty { display: none; }
 }
 
 /* =====================================================================
@@ -896,7 +749,6 @@ button, input { font-family: inherit; }
    ===================================================================== */
 
 /* Medidor de encaixe + troca de grave */
-.beat-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
 .phase-meter {
   display: flex; flex-direction: column; justify-content: center; gap: 6px;
   min-width: 0; padding: 6px 12px; border-radius: 12px; background: var(--well);
@@ -989,18 +841,8 @@ button, input { font-family: inherit; }
 @media (max-width: 700px), (max-height: 500px) {
   .trainer { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 12px; }
   .trainer-buttons .btn { flex: 1; min-height: 44px; }
-  .btn-bass-swap { min-height: 44px; }
   .extra-btn { font-size: 0.74rem; }
 }
-@media (max-height: 500px) {
-  .mixer > .extras-page { grid-area: ch; min-height: 0; overflow-y: auto; }
-  .mixer { grid-template-rows: 42px 38px 50px 40px 40px auto auto auto; grid-template-areas: "ch top" "ch meter" "ch xf" "ch beat" "ch auto" "ch cue" "nav tip"; }
-  .mixer > .beat-row { grid-area: beat; }
-  .btn-bass-swap { min-height: 0; }
-  .phase-meter { padding: 2px 10px; gap: 3px; }
-  .trainer { grid-template-columns: minmax(0, 1fr) auto; }
-}
-
 /* Avisos: balão embaixo, por cima de qualquer painel (não bloqueia toques) */
 .notice > .message { min-height: 0; }
 .notice > .message:not(:empty) {
@@ -1015,54 +857,6 @@ button, input { font-family: inherit; }
 .audio-status.is-running { font-size: 0; gap: 0; }
 .mixer-tab { font-size: 0.82rem; }
 .btn-panic { padding: 0 11px; }
-@media (max-height: 500px) {
-  .mixer { grid-template-rows: 38px 34px 44px 38px 38px auto auto; row-gap: 5px; }
-  .mixer > .notice { grid-area: tip; min-height: 0; }
-  .master-meter .btn-tips { min-height: 28px; }
-  .extra-group .fx-label { margin-bottom: 2px; font-size: 0.7rem; }
-  .extra-btn, .extra-btn[data-icon] { flex-direction: row; min-height: 38px; font-size: 0.7rem; }
-  .extras-page { gap: 4px; padding: 8px; }
-}
-/* iPad com pouca altura (Safari com barras) ou mais estreito */
-@media (max-height: 830px) and (min-width: 701px) and (min-height: 501px) {
-  .mixer:has(.extras-page:not([hidden])) .notice { min-height: 0; }
-  .mixer:has(.extras-page:not([hidden])) .tip { display: none; }
-  .mixer { gap: 6px; padding-block: 10px; }
-  .mixer-top .btn-panic { min-height: 44px; }
-  .mixer-tab { min-height: 34px; }
-  .channel { padding-block: 5px 2px; }
-  .channel-title { display: none; }
-  .channel { border-top: 3px solid var(--deck-color); }
-  .btn-cue { min-height: 38px; }
-  .knob .fader-sm { height: 34px; }
-  .btn-auto, .mixer-nav .btn { min-height: 48px; }
-  .mixer-row .btn { min-height: 42px; }
-  .crossfader .fader { height: 52px; }
-  .extra-btn, .extra-btn[data-icon] { min-height: 40px; }
-}
-@media (max-width: 1100px) and (min-width: 701px) {
-  .deck-buttons .btn { font-size: 0.9rem; gap: 0.3em; padding: 0 4px; }
-  .btn-load::before { display: none; }
-  .mixer-nav .btn { font-size: 0.72rem; }
-  .btn-panic { padding: 0 8px; font-size: 0.88rem; }
-  .btn-panic::before { display: none; }
-  .mixer-tab { font-size: 0.74rem; padding: 0 2px; }
-  .limit-light { display: none; }
-}
-@media (max-height: 860px) and (min-width: 701px) {
-  .extra-btn[data-icon] { min-height: 50px; }
-  .extra-btn { min-height: 42px; }
-  .extras-page { gap: 5px; }
-}
-@media (max-height: 830px) and (min-width: 701px) {
-  .mixer-nav .btn::before { display: none; }
-  .mixer-nav .btn { font-size: 0.78rem; }
-}
-@media (max-height: 740px) and (max-width: 1100px) and (min-width: 701px) and (min-height: 501px) {
-  .deck-rate { display: none; }   /* o pitch já mostra a velocidade */
-  .deck-tempo { gap: 4px; }
-}
-
 /* Botões pequenos: letra condensada, para o texto caber sem encolher */
 .btn-small, .fx-page .btn, .mixer-nav .btn, .mixer-row .btn, .extra-btn, .btn-keylock, .mixer-tab, .phase-label, .btn-auto { font-stretch: 84%; }
 .track-row { flex: none; }
