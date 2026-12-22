@@ -6,13 +6,12 @@ import { createBeatgrid } from './beatgrid.js';
 import { detectTempo } from './bpm-detect.js';
 import { detectKey } from './key-detect.js';
 import { measureLoudness } from './loudness.js';
-import { buildPhraseMap } from './phrase-map.js';
 import { analyzeFeatures } from './track-features.js';
 import { detectSections, lowLevelsFrom } from './track-sections.js';
 import { computeWaveform } from './waveform-data.js';
 
 // Mudou o jeito de analisar? Suba o número: o cache antigo é ignorado.
-export const ANALYSIS_VERSION = 3; // 3: partes, mapa de graves, volume em LUFS e tom do começo/fim
+export const ANALYSIS_VERSION = 4; // 3: partes, mapa de graves, volume em LUFS e tom do começo/fim
 
 const EDGE_SECONDS = 75;     // tom do começo e do fim: é ali que as músicas se encontram
 const EDGE_MIN_DURATION = 200; // música curta: um tom só
@@ -53,7 +52,6 @@ export async function summarize(buffer) {
     mixInTime: features.mixInTime,
     mixOutTime: features.mixOutTime,
     sections: detectSections(grid, buffer.duration, lowLevelsFrom(waveform)),
-    phrases: buildPhraseMap(grid, waveform, buffer.duration),
     loudness,
   };
 }

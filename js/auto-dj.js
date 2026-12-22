@@ -20,10 +20,12 @@ import { entryDrop, exitTime } from './auto-dj-plan.js';
 import { alignPlan, alignText } from './beat-align.js';
 import { compatibility } from './compatibility.js';
 import { rankNext, wantedEnergy } from './set-brain.js';
+import { meetingRate } from './tempo-sync.js';
 import { planStyled } from './transition-planner.js';
 
 const SCHEDULE_AHEAD_SECONDS = 12;  // agenda a transição só perto da hora (dá para mudar de ideia)
-const GLIDE_STOP_SECONDS = 20;      // perto da transição a velocidade para de mudar
+const GLIDE_STOP_SECONDS = 14;      // perto da transição a velocidade para de mudar
+const MEET_SECONDS = 80;            // a partir daqui, anda até o ponto de encontro com a próxima
 
 export class AutoDj {
   // env: { ctx, decks: [A, B], crossfader, performer, library,
@@ -284,7 +286,7 @@ export class AutoDj {
     });
     plan.report = { match, change: plan.toRate - 1 };
     this.preview = { ...plan, name: next.name };
-    this.#glideHome(plan.startTime - ctx.currentTime);
+    this.#glide(plan.startTime - ctx.currentTime, plan.kind === 'mix' ? meetingRate(this.current.bpm, next.bpm) : 1);
     if (this.held) return;
     if (!this.skipRequested && plan.startTime - ctx.currentTime > SCHEDULE_AHEAD_SECONDS) return;
 
@@ -301,12 +303,14 @@ export class AutoDj {
 
   // --- internos ---
 
-  // Volta a velocidade ao original aos poucos (o "glide" é do Deck).
-  // Perto da próxima transição ela para onde estiver, para as contas não mudarem.
-  #glideHome(secondsToPlan) {
+  // Velocidade da que toca (o "glide" é do Deck, devagar demais para perceber):
+  // volta ao original e, perto da troca, anda até encontrar a próxima no meio
+  // do caminho. Nos últimos segundos para, para as contas não mudarem.
+  #glide(secondsToPlan, meeting) {
     const deck = this.current;
+    const goal = secondsToPlan < MEET_SECONDS ? meeting : 1;
     if (secondsToPlan < GLIDE_STOP_SECONDS) deck.glideTo(null);
-    else if (deck.rate !== 1 && deck.glideTarget === null) deck.glideTo(1);
+    else if (deck.rate !== goal && deck.glideTarget !== goal) deck.glideTo(goal);
     deck.updateGlide();
   }
 

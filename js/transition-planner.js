@@ -1,31 +1,46 @@
 // Planeja a próxima transição do Auto DJ: QUAL técnica e QUANDO (sem áudio:
 // testável no Node). O executor é o transition-performer.js.
 //
+// Como decide:
+//   1. dá nota para as técnicas neste contexto (transition-styles.js);
+//   2. lista as opções: onde sair (algumas frases antes ou depois do previsto),
+//      onde a nova entra (casando o drop, ou por um começo de frase) e por
+//      quantos tempos as duas ficam juntas;
+//   3. ENSAIA cada opção (rehearsal.js) e fica com a que vai soar melhor.
+//
 // Tempos (b = batidas da música que sai, contadas do começo da transição):
-//   MISTURA: começa no ponto de saída. As duas tocam juntas por 64/32/16 tempos.
-//            swapBeat = o "1" em que o GRAVE troca de dono:
-//              - a nova tem drop? O grave troca NO DROP dela, e a que sai some
-//                nos 8 tempos seguintes (a pista nunca fica sem peso);
-//              - sem drop? Troca na frase em que o grave da nova entra.
-//   CORTE:   o corte ("o 1") cai no ponto de saída; a preparação (eco, roll,
-//            filtro…) vem antes. A nova entra no corte, direto no drop (ou na
-//            intro, quando a energia desce), na velocidade original dela.
+//   MISTURA: começa no ponto de saída. swapBeat = o "1" em que o GRAVE troca de
+//            dono (no drop da nova, se der). Depois a que sai some em 8 tempos.
+//   CORTE:   o corte ("o 1") cai no ponto de saída; a preparação (eco, roll…)
+//            vem antes. A nova entra na velocidade original dela.
 
 import { entryDrop, snapToPhrase } from './auto-dj-plan.js';
 import { firstPhraseStart, nextPhraseStart } from './beatgrid.js';
-import { bassAt, beatsUntilBass, isFullBass, isQuietAt, liveExit } from './phrase-map.js';
+import { MIX_LIMIT } from './compatibility.js';
+import { isBusy, rehearse } from './rehearsal.js';
 import { STYLES, rankStyles } from './transition-styles.js';
 import { syncRate } from './tempo-sync.js';
 
 const LEAD_SECONDS = 0.5;
 const FADE_SECONDS = 4;
+const HURRY_LIMIT = 0.06;      // "Pular": sem tempo de encontrar no meio, a nova só anda até 6%
 const MIX_LENGTHS = { blend: [64, 32, 16], bassSwap: [32, 16], filter: [16, 32] };
-const TAIL_BEATS = 8;          // depois da troca no drop, a que sai some em 8 tempos
+const TAIL_BEATS = 8;          // depois da troca, a que sai some em 8 tempos
+const PHRASE = 16;
+const PHRASES_BEFORE = 6;      // sai até 6 frases antes do previsto…
+const PHRASES_AFTER = 2;       // …ou 2 depois, se soar melhor
+const ENTRY_PHRASES = 8;       // entradas testadas: as 8 primeiras frases da nova…
+const ENTRY_MAX_SHARE = 0.35;  // …sem pular mais de 35% dela
+const COST = { early: 0.03, late: 0.05, shorter: 0.05, quick: 0.15, noDrop: 0.12, entry: 0.03 };
+const CLOSE_ENOUGH = 0.5;      // técnicas com menos de metade da nota da melhor nem são ensaiadas
 
 // options: { immediate, history, forcedStyle, keyLabel,
 //            exitAt (s: sair antes do final), styleWeight(id) (gosto aprendido) }
 export function planStyled(from, to, fromSummary, toSummary, now, options = {}) {
   const { immediate = false, history = [], forcedStyle = null, keyLabel = 'tom ?', exitAt = null, styleWeight } = options;
+  // Relógio e posição têm que ser do MESMO instante. O ensaio leva dezenas de
+  // milésimos e o áudio não espera: ler a posição depois atrasaria a entrada.
+  const position = from.position;
   if (!from.grid) return planFade(from, to, fromSummary, now, immediate);
 
   const rate = from.currentBpm && to.bpm ? syncRate(from.currentBpm, to.bpm) : 1;
@@ -34,73 +49,32 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
   const drop = to.grid && dropTime != null ? snapToPhrase(to.grid, dropTime) : null;
   const energyDelta = (toSummary?.energy ?? 5) - (fromSummary?.energy ?? 5);
   const mixOut = exitAt ?? outroStart(from, fromSummary);
+  // Dá para misturar? Vale a diferença entre as velocidades ORIGINAIS: até a
+  // hora, a que toca já andou metade do caminho (ver meetingRate).
+  const gap = immediate || !from.bpm || !to.bpm ? Math.abs(rate - 1) : Math.abs(syncRate(from.bpm, to.bpm) - 1);
+  const tooFast = immediate && gap > HURRY_LIMIT;
 
   const ranking = rankStyles({
-    gap: Math.abs(rate - 1),
+    gap: tooFast ? MIX_LIMIT + gap : gap,
     hasGrids: Boolean(to.grid),
     keyLabel,
     energyDelta,
     hasDrop: drop != null,
     outroBeats: mixOut != null ? (from.duration - mixOut) / period : 0,
     introBeats: drop != null ? drop / to.grid.period : 0,
-    // Bumbo cheio dos dois lados? A troca tem que ser curta e seca.
-    denseExit: mixOut != null && isFullBass(bassAt(fromSummary?.phrases, mixOut + period)),
   }, history, styleWeight).filter((option) => option.possible);
 
   const forced = forcedStyle && ranking.find((option) => option.id === forcedStyle);
-  const choice = forced || ranking[0];
+  const context = { from, to, position, rate, drop, mixOut, immediate, energyDelta, clash: keyLabel === 'tom choca' };
+  const choice = rehearseAll(forced ? [forced] : ranking, context);
   const style = STYLES[choice.id];
-  const anchor = style.kind === 'cut' ? style.anchor : 0;
-  const earliest = from.position + LEAD_SECONDS * from.rate + anchor * period;
-  const alive = (time, needBeats) => (immediate ? time : liveExit(fromSummary?.phrases, time, needBeats, earliest));
-  let outPoint = chooseOutPoint(from, mixOut, immediate, anchor);
-
-  let lengthBeats;
-  let toOffset;
-  let toStartBeat;
-  let toRate;
-  let swapBeat = null;
-  let dropLanding = false;
-  if (style.kind === 'mix') {
-    let musicLeft = (from.duration - outPoint) / period;
-    const lengths = MIX_LENGTHS[choice.id].filter((L) => L !== 64 || Math.abs(energyDelta) <= 1);
-    const lands = (L) => drop != null && drop - L * to.grid.period >= 0;
-    // Mistura longa só se a nova tem INTRO desse tamanho (antes do drop).
-    // Sem intro conhecida, 32–64 tempos juntas = duas vozes cantando por cima
-    // uma da outra. Aí a passagem é curta.
-    const together = lengths.find((L) => musicLeft >= L && lands(L)) ?? 16;
-    dropLanding = lands(together);
-    // A que sai precisa estar viva até a troca: se for preciso, começa antes.
-    outPoint = alive(outPoint, together);
-    musicLeft = (from.duration - outPoint) / period;
-    toOffset = dropLanding ? drop - together * to.grid.period : firstPhraseStart(to.grid, 16);
-    toStartBeat = 0;
-    toRate = rate;
-    if (dropLanding) {
-      swapBeat = together;
-      lengthBeats = together + Math.max(0, Math.min(TAIL_BEATS, Math.floor(musicLeft - together)));
-    } else {
-      // Grave da nova já na entrada: troca no meio. Só entra depois: troca lá.
-      const bassIn = beatsUntilBass(toSummary?.phrases, toOffset + to.grid.period, 16);
-      swapBeat = bassIn === 16 && musicLeft >= 16 + TAIL_BEATS ? 16 : 8;
-      lengthBeats = swapBeat === 16 ? 16 + TAIL_BEATS : 16;
-    }
-  } else {
-    lengthBeats = anchor + style.tail;
-    outPoint = alive(outPoint, 0);
-    // Entrar pela intro só se ela tiver corpo: senão a pista esvazia no corte.
-    const introAt = to.grid ? firstPhraseStart(to.grid, 16) : 0;
-    const intro = choice.id === 'reverb'
-      || (choice.id === 'echo' && energyDelta <= -2 && !isQuietAt(toSummary?.phrases, introAt));
-    dropLanding = !intro && drop != null;
-    toOffset = dropLanding ? drop : (to.grid ? firstPhraseStart(to.grid, 16) : 0);
-    toStartBeat = anchor;
-    toRate = 1;   // entra sozinha: toca na velocidade (e no tom) original
-  }
+  const { anchor, outPoint, toOffset, swapBeat, lengthBeats, dropLanding, busy, clash } = choice.option;
+  const toStartBeat = anchor;
+  const toRate = style.kind === 'mix' ? rate : 1;   // no corte ela entra sozinha: velocidade (e tom) original
 
   const beatClock = period / from.rate;
   const musicStart = outPoint - anchor * period;
-  const startTime = now + (musicStart - from.position) / from.rate;
+  const startTime = now + (musicStart - position) / from.rate;
   return {
     style: choice.id,
     label: style.label,
@@ -126,6 +100,9 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
     swapBeat,
     dropTime: dropLanding ? startTime + (style.kind === 'cut' ? anchor : swapBeat) * beatClock : null,
     dropLanding,
+    busy,
+    clash,
+    quality: choice.quality,   // nota do ensaio (0 a 1)
     onPhrase: true,
     describe: style.describe({ lengthBeats, swapBeat, dropLanding }),
   };
@@ -158,14 +135,97 @@ function outroStart(from, summary) {
   return Math.max(0, from.duration - OUTRO_BEATS * from.grid.period);
 }
 
-// Ponto de saída em segundos da música que sai. "anchor" = quantos tempos de
-// preparação vêm ANTES dele (precisam caber no futuro).
-function chooseOutPoint(from, mixOut, immediate, anchor) {
-  const earliest = from.position + LEAD_SECONDS * from.rate + anchor * from.grid.period;
+// Ensaia as técnicas mais bem cotadas em todos os pontos possíveis e devolve a
+// melhor: { ...técnica, option, quality }.
+function rehearseAll(ranking, context) {
+  const top = ranking[0].score;
+  let best = null;
+  for (const candidate of ranking) {
+    if (best && candidate.score < top * CLOSE_ENOUGH) break;
+    for (const option of optionsFor(candidate.id, context)) {
+      const quality = rehearse(context.from, context.to, option, option.fold);
+      const total = candidate.score * quality * Math.exp(-option.cost);
+      if (!best || total > best.total + 1e-9) best = { ...candidate, option, quality, total };
+    }
+  }
+  return best;
+}
+
+// Todas as opções de uma técnica: ponto de saída × entrada da nova.
+function optionsFor(id, context) {
+  const { from, to, rate, drop, energyDelta, clash } = context;
+  const style = STYLES[id];
+  const anchor = style.kind === 'cut' ? style.anchor : 0;
+  const list = [];
+  for (const out of outPoints(context, anchor)) {
+    const musicLeft = (from.duration - out.time) / from.grid.period;
+    const add = (option, cost) => list.push({
+      style: id, anchor, outPoint: out.time, clash, busy: false, swapBeat: null, cost: out.cost + cost, ...option,
+    });
+    if (style.kind === 'cut') {
+      const fold = to.bpm && from.currentBpm ? to.bpm / from.currentBpm : 1;
+      const lengthBeats = anchor + style.tail;
+      if (drop != null) add({ toOffset: drop, dropLanding: true, lengthBeats, fold }, 0);
+      // Quando a energia desce, entrar pelo começo da música é até melhor.
+      const noDrop = energyDelta <= -2 && (id === 'reverb' || id === 'echo') ? -0.1 : COST.noDrop;
+      for (const entry of entries(to)) add({ toOffset: entry.time, dropLanding: false, lengthBeats, fold }, noDrop + entry.cost);
+      continue;
+    }
+    const fold = to.bpm * rate > from.currentBpm * 1.5 ? 2 : to.bpm * rate < from.currentBpm * 0.75 ? 0.5 : 1;
+    const addMix = (toOffset, swapBeat, dropLanding, cost) => {
+      const tail = Math.min(TAIL_BEATS, Math.floor(musicLeft - swapBeat));
+      if (tail < 1) return;
+      add({
+        toOffset, swapBeat, dropLanding, fold, lengthBeats: swapBeat + tail,
+        busy: isBusy(from, to, out.time, toOffset, swapBeat, fold),
+      }, cost);
+    };
+    const lengths = MIX_LENGTHS[id].filter((L) => (L !== 64 || Math.abs(energyDelta) <= 1) && (L <= 16 || !clash));
+    lengths.forEach((L, index) => {
+      const toOffset = drop - L * fold * to.grid.period;
+      if (drop != null && toOffset >= 0) addMix(toOffset, L, true, index * COST.shorter);
+    });
+    for (const entry of entries(to)) {
+      for (const L of id === 'blend' ? [32, 16] : [16, 8]) {
+        addMix(entry.time, L, false, COST.noDrop + entry.cost + (L === 8 ? COST.quick : 0));
+      }
+    }
+  }
+  return list;
+}
+
+// Começos de frase por onde a nova pode entrar.
+function entries(to) {
+  if (!to.grid) return [{ time: 0, cost: 0 }];
+  const first = firstPhraseStart(to.grid, PHRASE);
+  const list = [{ time: first, cost: 0 }];
+  for (let k = 1; k < ENTRY_PHRASES; k++) {
+    const time = first + k * PHRASE * to.grid.period;
+    if (time > ENTRY_MAX_SHARE * to.duration) break;
+    list.push({ time, cost: k * COST.entry });
+  }
+  return list;
+}
+
+// Pontos de saída possíveis (s da música que sai), sempre em começo de frase.
+// "anchor" = tempos de preparação que vêm ANTES dele (precisam caber no futuro).
+function outPoints({ from, position, mixOut, immediate }, anchor) {
+  const { grid } = from;
+  const earliest = position + LEAD_SECONDS * from.rate + anchor * grid.period;
+  const near = (time) => time < from.duration - grid.period;
   if (!immediate && mixOut != null) {
-    const planned = snapToPhrase(from.grid, mixOut);
-    if (planned >= earliest) return planned;
+    const planned = snapToPhrase(grid, mixOut);
+    const list = [];
+    for (let k = -PHRASES_BEFORE; k <= PHRASES_AFTER; k++) {
+      const time = planned + k * PHRASE * grid.period;
+      if (time >= earliest && near(time)) list.push({ time, cost: k < 0 ? -k * COST.early : k * COST.late });
+    }
+    if (list.length) return list.sort((x, y) => x.cost - y.cost);
   }
   // "Pular": a cada 8 tempos (resposta rápida). Ponto já passou: próxima frase de 16.
-  return nextPhraseStart(from.grid, earliest, immediate ? 8 : 16);
+  const size = immediate ? 8 : PHRASE;
+  const first = nextPhraseStart(grid, earliest, size);
+  return [0, 1, 2, 3]
+    .map((k) => ({ time: first + k * size * grid.period, cost: k * COST.late }))
+    .filter((point, k) => k === 0 || near(point.time));
 }

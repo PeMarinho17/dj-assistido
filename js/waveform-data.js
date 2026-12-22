@@ -76,6 +76,7 @@ export function computeWaveform(buffer, binsPerSecond = DEFAULT_BINS_PER_SECOND)
     rms,
     level: loudest, // pico real antes de normalizar (o auto-ganho usa)
     low: normalized(bands.low),
+    bands,          // grave/médio/agudo sem normalizar (o ensaio da mistura usa)
     colors: binColors(bands),
   };
 }

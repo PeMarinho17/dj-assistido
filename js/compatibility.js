@@ -16,7 +16,7 @@ import { semitones, syncRate } from './tempo-sync.js';
 
 const MIX_WEIGHTS = { bpm: 0.42, key: 0.38, energy: 0.2 };
 const CUT_WEIGHTS = { bpm: 0.45, key: 0.1, energy: 0.45 };
-export const MIX_LIMIT = 0.06;    // acima de 6% de mudança, misturar soa mal
+export const MIX_LIMIT = 0.08;    // até 8%: cada uma anda metade (ver meetingRate)
 const BPM_RANGE = 0.12;           // com 12% de mudança a nota do BPM zera…
 const BPM_FLOOR = 0.2;            // …mas nunca chega a 0: dá para cortar
 const FOLD_PENALTY = 0.93;        // dobro/metade: encaixa, mas o clima muda

@@ -88,9 +88,10 @@ Abra http://localhost:8000
 | `js/cue-bus.js` | Pré-escuta no fone: divide o som (esquerda = festa, direita = fone) ou usa placa de 4 saídas |
 | `js/cue-view.js` | Botões 🎧 CUE dos canais e controles do fone (modo, mistura, volume) |
 | `js/set-brain.js` | Cérebro do set: arco de energia da noite, a melhor próxima (olhando também a seguinte) e o "Set pronto" |
-| `js/phrase-map.js` | Mapa da música frase a frase: onde há grave, onde está vazia, até onde ela aguenta sair |
+| `js/rehearsal.js` | Ensaio: prevê como cada opção de mistura vai soar (buraco, som oco, vozes brigando) e dá nota |
+| `js/kick-phase.js` | Acha onde o bumbo bate, com precisão de ~1 ms |
 | `js/taste.js` | Aprende com as notas (Curti / Não curti) das transições |
-| `js/beat-phase.js`, `js/beat-align.js` | Alinham o bumbo da nova com o da que toca, medindo o áudio |
+| `js/beat-phase.js`, `js/beat-align.js` | Põem a grade em cima do bumbo e o bumbo da nova em cima do da que toca |
 | `js/phase-meter.js` | Medidor de encaixe das batidas, em milissegundos |
 | `js/bass-swap.js` | Botão "Trocar grave": troca no próximo compasso |
 | `js/bass-mono.js` | Subgrave no centro (melhor em caixa de som de festa) |
@@ -140,14 +141,18 @@ com tamborzão 3-3-2 e ruído) para conferir BPM e confiança sem arquivos reais
 
 | Técnica | Quando o Auto DJ usa |
 |---|---|
-| Mistura longa (EQ em etapas) | mesmo BPM, tons que combinam, energia parecida |
+| Mistura longa (fader devagar) | mesmo BPM, tons que combinam, energia parecida |
 | Troca de grave | mesmo BPM (o clássico de clube) |
-| Filtro cruzado | mesmo BPM, para variar |
-| Eco (echo out) | BPM muito diferente, tons que chocam, ou energia descendo |
-| Loop roll | energia subindo, nova com drop |
-| Freio de vinil | troca de clima / BPM muito diferente |
+| Filtro cruzado | mesmo BPM, tons que chocam ou para variar |
+| Eco (echo out) | BPM muito diferente (mais de 8%) |
+| Loop roll | raro: energia subindo, nova com drop |
+| Freio de vinil | raro: troca de clima |
 | Lavagem de reverb | energia descendo bastante |
-| Corte no 1 | BPM muito diferente ou energia subindo muito |
+| Corte no 1 | BPM muito diferente |
+
+Com até 8% de diferença as duas se encontram no meio: a que toca anda metade do
+caminho, devagar, antes da troca. Antes de cada transição o app **ensaia** as opções
+(onde sair, onde entrar, por quanto tempo) e fica com a que vai soar melhor.
 
 Ele evita repetir a mesma técnica seguida. Referências: [Native Instruments](https://blog.native-instruments.com/dj-transitions/),
 [Digital DJ Tips](https://www.digitaldjtips.com/the-only-five-dj-transitions-youll-ever-need/),

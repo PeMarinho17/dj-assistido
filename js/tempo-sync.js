@@ -23,6 +23,19 @@ export function syncRate(targetBpm, trackBpm) {
   return rate;
 }
 
+const MEET_FROM = 0.02;   // diferença menor que 2%: só a nova se ajusta
+const MEET_MAX = 0.08;
+
+// ENCONTRO NO MEIO: em vez de a nova entrar 7% acelerada (voz fina), a que está
+// tocando anda metade do caminho, devagar, antes da mistura; a nova faz a outra
+// metade. Devolve a velocidade em que a atual deve estar na hora da troca.
+export function meetingRate(currentBpm, nextBpm) {
+  if (!currentBpm || !nextBpm) return 1;
+  const rate = syncRate(currentBpm, nextBpm);
+  const gap = Math.abs(rate - 1);
+  return gap < MEET_FROM || gap > MEET_MAX ? 1 : 1 / Math.sqrt(rate);
+}
+
 export function semitones(rate) {
   return 12 * Math.log2(rate);
 }

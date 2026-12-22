@@ -15,6 +15,7 @@
 // Sem tela e sem áudio ao vivo: testável no Node.
 
 import { fft, hann } from './key-detect.js';
+import { songKickOffset } from './kick-phase.js';
 
 const RATE_DIVISOR = 2;        // 44,1 kHz → 22 kHz (chimbal ainda cabe)
 const FRAME = 1024;            // ~46 ms
@@ -30,7 +31,8 @@ const KICK_WINS = 1.3;         // bumbo na meia batida precisa ser 30% mais fort
 export function kickAlignedFirstBeat(buffer, period, firstBeat) {
   const check = offbeatCheck(buffer, period, firstBeat);
   if (!check) return firstBeat;
-  return check.onHalf ? firstBeat + period / 2 : firstBeat;
+  const beat = check.onHalf ? firstBeat + period / 2 : firstBeat;
+  return beat + songKickOffset(buffer, beat, period);   // ajuste fino: em cima do bumbo
 }
 
 // Os números do teste (também usados nos testes automáticos).

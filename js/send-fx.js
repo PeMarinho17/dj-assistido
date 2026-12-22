@@ -77,17 +77,33 @@ export class SendFx {
   }
 }
 
+// "Sala" gerada aqui. O que faz soar como sala e não como chiado:
+//   - os primeiros 20 ms são silêncio (o som ainda não bateu na parede);
+//   - os agudos morrem antes dos graves (o ar e as paredes comem agudo): um
+//     passa-baixas que vai fechando de 9 kHz até 1,2 kHz;
+//   - a queda é exponencial, como numa sala de verdade.
+const PREDELAY_SECONDS = 0.02;
+const BRIGHT_START_HZ = 9000;
+const BRIGHT_END_HZ = 1200;
+
 export function getReverbImpulse(ctx) {
   if (reverbImpulse && reverbImpulse.sampleRate === ctx.sampleRate) return reverbImpulse;
-  const length = Math.floor(REVERB_SECONDS * ctx.sampleRate);
-  const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+  const rate = ctx.sampleRate;
+  const length = Math.floor(REVERB_SECONDS * rate);
+  const buffer = ctx.createBuffer(2, length, rate);
+  const silent = Math.floor(PREDELAY_SECONDS * rate);
   let seed = 7;
   for (let channel = 0; channel < 2; channel++) {
     const data = buffer.getChannelData(channel);
-    for (let i = 0; i < length; i++) {
+    let smooth = 0;
+    for (let i = silent; i < length; i++) {
+      const t = (i - silent) / (length - silent);
       seed = (seed * 16807) % 2147483647;
       const noise = (seed / 2147483647) * 2 - 1;
-      data[i] = noise * (1 - i / length) ** 2.5 * 0.5; // some aos poucos
+      const cutoff = BRIGHT_START_HZ * (BRIGHT_END_HZ / BRIGHT_START_HZ) ** t;
+      smooth += (1 - Math.exp((-2 * Math.PI * cutoff) / rate)) * (noise - smooth);
+      const attack = Math.min(1, (i - silent) / (0.012 * rate));
+      data[i] = smooth * attack * 10 ** (-3 * t) * (1 - t) * 0.8;   // −60 dB no fim
     }
   }
   reverbImpulse = buffer;

@@ -16,6 +16,7 @@ const SAMPLE_SECONDS = 0.01;
 const MAX_POINTS = 8192;
 const NEUTRAL = { low: 0, mid: 0, high: 0, filter: 0 };
 const BRAKE_END_RATE = 0.03;
+const EDGE_SECONDS = 0.004;
 
 export class TransitionPerformer {
   // fxOf(deck) → SendFx do deck (eco / reverb)
@@ -48,8 +49,8 @@ export class TransitionPerformer {
     to.strip.cancelAutomation();
     to.strip.apply(NEUTRAL);
     fx.cancelAutomation();
-    // Eco no tempo da música NOVA (o rabo já pulsa no tempo de quem entra).
-    fx.setEchoTime(plan.style === 'echo' && to.bpm ? 60 / to.bpm : plan.beatClock / 2);
+    // Eco de ¾ de tempo: o balanço clássico de dub, menos "metralhadora" que ½.
+    fx.setEchoTime(plan.beatClock * (plan.style === 'roll' ? 0.5 : 0.75));
 
     this.#scheduleCurves(plan, stateAt, from, to, fx, xfToPosition);
 
@@ -161,7 +162,13 @@ export class TransitionPerformer {
       source.loopStart = loopStart;
       source.loopEnd = loopStart + size * plan.period;
       source.playbackRate.value = from.rate;
-      source.connect(from.sourceInput);
+      // Entra e sai em 4 ms: pedaço cortado a seco estala.
+      const edge = this.ctx.createGain();
+      edge.gain.setValueAtTime(0, clock(b0));
+      edge.gain.linearRampToValueAtTime(1, clock(b0) + EDGE_SECONDS);
+      edge.gain.setValueAtTime(1, clock(b1) - EDGE_SECONDS);
+      edge.gain.linearRampToValueAtTime(0, clock(b1));
+      source.connect(edge).connect(from.sourceInput);
       source.start(clock(b0), loopStart);
       source.stop(clock(b1));
       return source;
