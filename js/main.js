@@ -40,6 +40,7 @@ import { loopRange } from './deck-tools.js';
 import { beatIndexAt, beatTime, nextPhraseStart } from './beatgrid.js';
 import { createModes } from './modes.js';
 import { setupTips } from './tips.js';
+import { NightMemory } from './night-memory.js';
 import { SetRecorder } from './set-recorder.js';
 import { PlayHistory } from './play-history.js';
 import { createExtrasView } from './extras-view.js';
@@ -222,6 +223,7 @@ const sendFx = new Map([deckA, deckB].map((deck) => {
   return [deck, fx];
 }));
 const performer = new TransitionPerformer(ctx, crossfader, (deck) => sendFx.get(deck));
+const nightMemory = new NightMemory();   // o que a pista já ouviu hoje
 const autoDj = new AutoDj({
   ctx,
   decks: [deckA, deckB],
@@ -233,6 +235,7 @@ const autoDj = new AutoDj({
   reference: referenceInfo,
   onMessage: showMessage,
   taste,
+  memory: nightMemory,
 });
 const autoDjView = createAutoDjView(autoDj, $('#autodj'), {
   keyText: deckKeyText,
@@ -500,6 +503,17 @@ function observeHistory() {
     via,
   });
 }
+// Tocou na mão por 30 s para a pista? Também conta como tocada para o Auto DJ.
+const HEARD_SECONDS = 30;
+const heard = { track: null, since: 0, done: false };
+function rememberHeard() {
+  const deck = referenceDeck();
+  const track = deck && isOnAir(deck) ? deck.waveform : null;
+  if (track !== heard.track) Object.assign(heard, { track, since: ctx.currentTime, done: false });
+  if (!track || heard.done || ctx.currentTime - heard.since < HEARD_SECONDS) return;
+  heard.done = true;
+  if (!autoDj.enabled && entryOf(deck)) nightMemory.mark(entryOf(deck));   // o Auto DJ marca as dele
+}
 createCueView(cueBus, [deckA, deckB], $('.mixer'), showMessage);
 
 // --- Crossfader manual ---
@@ -618,6 +632,7 @@ startClock(CLOCK_MS, () => {
   for (const deck of [deckA, deckB]) rememberGrid(deck);
   autoDj.tick();
   observeHistory();
+  rememberHeard();
 });
 
 function renderLoop() {
@@ -687,4 +702,4 @@ if ('serviceWorker' in navigator) {
 
 // Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
 // Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
-window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, trainer, sfx, taste, bassSwap };
+window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, nightMemory, trainer, sfx, taste, bassSwap };

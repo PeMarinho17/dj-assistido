@@ -10,7 +10,8 @@
 //      Se ela entrou acelerada (ou freada) para casar com a outra, a velocidade
 //      volta aos poucos ao original: ninguém percebe e a voz não fica alterada.
 //
-// Quem pensa: set-brain.js (qual música, energia da noite), auto-dj-plan.js
+// Quem pensa: set-brain.js (qual música, energia da noite), night-memory.js (o que
+// já tocou hoje, para não repetir), auto-dj-plan.js
 // (onde sair) e transition-planner.js (como misturar).
 //
 // Você pode: Pular (troca na próxima frase), Segurar (não troca até soltar),
@@ -19,6 +20,7 @@
 import { entryDrop, exitTime } from './auto-dj-plan.js';
 import { alignPlan, alignText } from './beat-align.js';
 import { compatibility } from './compatibility.js';
+import { playable } from './night-memory.js';
 import { rankNext, wantedEnergy } from './set-brain.js';
 import { meetingRate } from './tempo-sync.js';
 import { planStyled } from './transition-planner.js';
@@ -29,14 +31,17 @@ const MEET_SECONDS = 80;            // a partir daqui, anda até o ponto de enco
 
 export class AutoDj {
   // env: { ctx, decks: [A, B], crossfader, performer, library,
-  //        loadIntoDeck(entry, label), entryIdOf(label), reference(), onMessage(text), taste }
+  //        loadIntoDeck(entry, label), entryIdOf(label), reference(), onMessage(text), taste, memory }
   constructor(env) {
     this.env = env;
     this.enabled = false;
     this.held = false;
     this.current = null;         // deck que o público está ouvindo
-    this.played = new Set();     // ids já tocados (não repetir)
+    this.roundCount = 0;         // quantas já tocaram nesta volta da lista (arco da noite)
+    this.broken = new Set();     // ids que não abriram: não insistir
+    this.warnedRepeat = false;   // já avisou que a lista acabou?
     this.pinnedId = null;        // próxima escolhida por você
+    this.chosenId = null;        // a sua escolha, já carregada: vale mesmo se for repetida
     this.skipRequested = false;
     this.busy = false;           // carregando algo
     this.ourTransition = null;   // { from, to, plan, name } quando a transição é nossa
@@ -73,28 +78,33 @@ export class AutoDj {
       intent: this.intent,
       current: this.env.reference()?.energy ?? 5,
       energies,
-      playedCount: this.played.size,
+      playedCount: this.roundCount,
     });
   }
 
   // Músicas sugeridas para depois da atual (melhor primeiro).
   // A tela pergunta a cada quadro: só refaz a conta quando algo mudou.
   candidates() {
-    const { library, reference, entryIdOf, taste } = this.env;
+    const { library, reference, entryIdOf, taste, memory } = this.env;
     const currentId = this.current && entryIdOf(this.current.label);
     const ref = reference();
     const ready = library.entries.filter((e) => e.status === 'ready').length;
-    const key = [currentId, ref?.bpm.toFixed(1), ref?.camelot, this.played.size, ready, this.intent, this.votes ?? 0].join('|');
+    const key = [currentId, ref?.bpm.toFixed(1), ref?.camelot, memory.version, this.broken.size, ready, this.intent, this.votes ?? 0].join('|');
     if (key !== this.rankCache.key) {
-      const exclude = new Set(this.played);
-      if (currentId) exclude.add(currentId);
-      const list = rankNext(library.entries, ref, exclude, {
+      const { entries, repeating } = this.#playable();
+      const list = rankNext(entries, ref, this.broken, {
         wanted: this.wanted(),
         bonus: (entry) => taste?.pairWeight(currentId, entry.id) ?? 1,
       });
-      this.rankCache = { key, list };
+      this.rankCache = { key, list, repeating };
     }
     return this.rankCache.list;
+  }
+
+  #playable() {
+    const { library, entryIdOf, memory } = this.env;
+    const current = this.current && library.find(entryIdOf(this.current.label));
+    return playable(library.entries.filter((e) => !this.broken.has(e.id)), memory, current);
   }
 
   // Você gostou (ou não) da última transição: fica de lição para as próximas.
@@ -107,16 +117,17 @@ export class AutoDj {
   }
 
   // A escolhida por você, se já foi analisada; senão a que mais combina.
-  // Se todas já tocaram, recomeça a lista (menos a atual).
+  // Se todas já tocaram hoje, voltam as mais antigas (ver night-memory.js).
   #pickNext() {
     const pinned = this.pinnedId && this.env.library.find(this.pinnedId);
     if (pinned?.status === 'ready') return pinned;
-    let list = this.candidates();
-    if (list.length === 0 && this.played.size > 0) {
-      const currentId = this.current && this.env.entryIdOf(this.current.label);
-      this.played = new Set(currentId ? [currentId] : []);
-      list = this.candidates();
+    const list = this.candidates();
+    const { repeating } = this.rankCache;
+    if (repeating && !this.warnedRepeat) {
+      this.roundCount = 1;
+      this.env.onMessage('Todas as suas músicas já tocaram hoje: voltando pelas mais antigas. Adicione mais para não repetir.');
     }
+    this.warnedRepeat = repeating;
     return list[0]?.entry || null;
   }
 
@@ -265,14 +276,14 @@ export class AutoDj {
     const nextId = this.env.entryIdOf(next.label);
     const currentId = this.env.entryIdOf(this.current.label);
     const pinnedReady = this.pinnedId && this.env.library.find(this.pinnedId)?.status === 'ready';
-    const wrong = !next.isLoaded || !nextId || nextId === currentId || this.played.has(nextId)
-      || (pinnedReady && this.pinnedId !== nextId) || this.repick;
+    const wrong = !next.isLoaded || !nextId || nextId === currentId || this.broken.has(nextId)
+      || (pinnedReady ? this.pinnedId !== nextId : this.#isRepeat(nextId)) || this.repick;
     this.repick = false;
     if (wrong) {
       this.#loadNext(next);
       return;
     }
-    if (this.pinnedId === nextId) this.pinnedId = null;
+    if (this.pinnedId === nextId) { this.pinnedId = null; this.chosenId = nextId; }
 
     const summaries = this.#summaries(next);
     const match = compatibility(this.env.reference(), summaries.to, this.wanted());
@@ -341,7 +352,7 @@ export class AutoDj {
     try {
       await this.env.loadIntoDeck(entry, deck.label);
     } catch {
-      this.played.add(entry.id); // não abriu: pula essa
+      this.broken.add(entry.id); // não abriu: pula essa
     } finally {
       this.busy = false;
     }
@@ -359,7 +370,7 @@ export class AutoDj {
   #playNextNow() {
     const next = this.nextDeck;
     const nextId = this.env.entryIdOf(next.label);
-    if (!next.isLoaded || next.isLoading || this.busy || this.played.has(nextId)) {
+    if (!next.isLoaded || next.isLoading || this.busy || this.#isRepeat(nextId)) {
       if (!this.busy && !next.isLoading) this.#loadNext(next);
       return;
     }
@@ -383,7 +394,19 @@ export class AutoDj {
   }
 
   #markPlayed(deck) {
-    const id = this.env.entryIdOf(deck.label);
-    if (id) this.played.add(id);
+    const entry = this.env.library.find(this.env.entryIdOf(deck.label));
+    if (!entry) return;
+    this.env.memory.mark(entry);
+    this.roundCount += 1;
+    this.chosenId = null;
+  }
+
+  // A que está carregada no outro deck não serve: já tocou hoje (e existe opção
+  // melhor), ou é outra cópia da que está tocando. A que você escolheu sempre vale.
+  #isRepeat(id) {
+    const entry = this.env.library.find(id);
+    if (!entry || entry.status !== 'ready' || id === this.chosenId) return false;
+    const { entries } = this.#playable();
+    return entries.length > 0 && !entries.includes(entry);
   }
 }

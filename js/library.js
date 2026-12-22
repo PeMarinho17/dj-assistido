@@ -35,7 +35,13 @@ export class Library {
     const files = await loadSongs();
     for (const file of files) this.savedIds.add(fileKey(file));
     if (files.length) this.addFiles(files);
-    return files.length;
+    // Cópias do mesmo arquivo, de versões antigas do app: fica uma só guardada.
+    for (const id of [...this.savedIds]) {
+      if (this.find(id)) continue;
+      this.savedIds.delete(id);
+      removeSong(id);
+    }
+    return this.entries.length;
   }
 
   remove(id) {
@@ -64,9 +70,9 @@ export class Library {
   addFiles(files) {
     const added = [];
     for (const file of files) {
-      const id = fileKey(file);
-      let entry = this.entries.find((e) => e.id === id);
+      let entry = this.#findFile(file);
       if (!entry) {
+        const id = fileKey(file);
         entry = { id, file, name: trackNameFromFile(file.name), status: 'waiting', summary: null };
         this.entries.push(entry);
         this.#save(entry);
@@ -78,6 +84,14 @@ export class Library {
     this.onChange();
     this.#work();
     return added;
+  }
+
+  // O mesmo arquivo pode voltar com outra data (o iPhone faz isso ao escolher de
+  // novo): mesmo nome e mesmo tamanho já bastam.
+  #findFile(file) {
+    const id = fileKey(file);
+    return this.entries.find((e) => e.id === id)
+      ?? this.entries.find((e) => e.file.name === file.name && e.file.size === file.size);
   }
 
   find(id) {

@@ -99,6 +99,8 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Barra de cima com menu, encaixe das batidas, medidor, REC e SOS (saíram do mixer para abrir espaço)
 - ✅ No iPad em tela cheia, todo controle tem 44 px ou mais. No EQ, no volume e no pitch o dedo anda mais que o trilho
 - ✅ iPad em pé: decks lado a lado e mixer embaixo. iPhone: as ondas aparecem em todas as abas
+- ✅ 9.6: o Auto DJ não repete música. Cópia conta como a mesma, a memória dura 8 h e sobrevive a fechar o app,
+  o que foi tocado na mão também conta e, quando a lista acaba, voltam as mais antigas
 - Próxima: etapa 4, menu e tela Início
 
 ## Mais tarde / limites

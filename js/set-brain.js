@@ -9,6 +9,7 @@
 //      para DEPOIS dela (não se enfiar num beco sem saída).
 
 import { compatibility } from './compatibility.js';
+import { isSameSong, songIdentity } from './same-song.js';
 
 export const INTENTS = [
   { id: 'auto', label: 'Noite toda', hint: 'aquece, sobe até o pico e fecha' },
@@ -108,7 +109,9 @@ export function planSet(entries, { intent = 'auto', first = null, bonus } = {}) 
   const order = [];
   while (current) {
     order.push(current);
-    used.add(current.id);
+    // Outra cópia da mesma música não entra de novo na ordem.
+    const song = songIdentity(current);
+    for (const entry of ready) if (isSameSong(songIdentity(entry), song)) used.add(entry.id);
     const wanted = wantedEnergy({ intent, current: current.summary.energy, energies, playedCount: order.length });
     current = rankNext(ready, referenceOf(current.summary), used, { wanted, bonus })[0]?.entry;
   }

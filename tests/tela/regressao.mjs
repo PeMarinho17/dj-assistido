@@ -410,6 +410,45 @@ async function autoDjTest(frozen) {
   await context.close();
 }
 
+// Cada fim de música puxa a próxima: dá para ver a ordem sem esperar as músicas inteiras.
+async function autoDjRepeatTest() {
+  const { context, page } = await openApp({ mode: 'easy' });
+  await page.setInputFiles('.autodj-empty .autodj-add-input', SONGS);
+  await allReady(page, 3);
+  // A mesma música escolhida de novo (o iPhone muda a data) e uma cópia com outro nome.
+  await page.evaluate(() => {
+    const { file } = dj.library.entries[0];
+    dj.library.addFiles([new File([file], file.name, { lastModified: 1 }), new File([file], file.name.replace('.wav', ' (1).wav'))]);
+  });
+  await allReady(page, 4);
+  const order = [];
+  const play = async (count) => {
+    await page.evaluate(() => dj.autoDj.start());
+    for (let i = 0; i < count; i++) {
+      await page.waitForFunction(() => dj.autoDj.current?.isPlaying && !dj.autoDj.busy && dj.autoDj.preview, null, { timeout: 30000 });
+      order.push(await page.evaluate(() => {
+        const { autoDj } = dj;
+        if (!autoDj.held) autoDj.toggleHold();
+        window.before = autoDj.current;
+        autoDj.current.seek(autoDj.current.duration - 0.4);
+        return autoDj.current.name.replace(' (1)', '');
+      }));
+      await page.waitForFunction(() => dj.autoDj.current !== window.before && dj.autoDj.current.isPlaying, null, { timeout: 30000 });
+      await page.evaluate(() => { dj.autoDj.preview = null; });
+    }
+  };
+  await play(6);
+  check(new Set(order.slice(0, 3)).size === 3 && order.every((name, i) => name !== order[i - 1]), order);
+  // Fechou e abriu: continua sabendo o que tocou por último.
+  const last = await page.evaluate(() => { dj.autoDj.stop(); return dj.autoDj.current.name.replace(' (1)', ''); });
+  await page.reload(); await allReady(page, 4);
+  await page.mouse.click(5, 5);
+  order.length = 0;
+  await play(1);
+  check(order[0] !== last, { last, order });
+  await context.close();
+}
+
 async function offlineTest(cutInternet) {
   const { context, page } = await openApp();
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -432,6 +471,7 @@ if (!onlyOthers) await proTests();
 if (!onlyOthers || 'análise'.includes(only)) await analysisTests();
 await test('Auto DJ mistura sozinho', () => autoDjTest(false));
 await test('Auto DJ mistura mesmo com a tela parada', () => autoDjTest(true));
+await test('Auto DJ não repete música (nem cópia, nem depois de reabrir)', autoDjRepeatTest);
 await test('offline: abre e toca sem internet logo depois da 1ª visita', () => offlineTest((context) => context.setOffline(true)));
 await test('offline: Wi-Fi que não responde abre a cópia guardada', () => offlineTest(() => { stalled = true; }));
 stalled = false;
