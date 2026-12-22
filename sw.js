@@ -9,7 +9,7 @@
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const VERSION = 'ff6d9ad6da7f';
+const VERSION = '51416413de77';
 const FILES = [
   './',
   'index.html',

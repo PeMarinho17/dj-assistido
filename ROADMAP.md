@@ -96,6 +96,8 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - Decisão: a 1ª versão, preta e cinza, foi recusada por ser sem graça perto do visual antigo
 - ✅ Peças em `css/ui.css`, com 6 tamanhos de letra, toque de 44 px ou mais e contraste testado
 - ✅ Página de exemplos em `/exemplos/`, com uma amostra do Modo Pro
+- Decisão: a 2ª versão ficou minimalista demais. A 3ª tem mais corpo: letra pesada (Archivo) no nome
+  da música e no BPM, capa tingindo o deck, botões com volume e faders com pegador de metal
 - Decisão: a letra é a do sistema (San Francisco) no iPad e no iPhone, e a Inter no PC,
   porque a licença da San Francisco não deixa levar o arquivo no app
 - Decisão: vidro só na barra, nas janelas e nos avisos (é a regra da Apple, e desfocar

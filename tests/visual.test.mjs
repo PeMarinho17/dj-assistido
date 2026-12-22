@@ -28,9 +28,9 @@ test('visual: toda letra tem contraste de 4,5 ou mais', () => {
   }
 });
 
-test('visual: tamanho de letra só o do tokens.css (6 tamanhos, o menor com 12 px)', () => {
+test('visual: tamanho de letra só o do tokens.css (7 tamanhos, o menor com 12 px)', () => {
   const sizes = [...read('css/tokens.css').matchAll(/--t-\w+:\s*([\d.]+)rem/g)].map((m) => Number(m[1]) * 16);
-  assert.equal(sizes.length, 6);
+  assert.equal(sizes.length, 7);
   assert.ok(Math.min(...sizes) >= 12);
   for (const [, value] of read('css/ui.css').matchAll(/font(?:-size)?:\s*([^;]+);/g)) assert.match(value, /var\(--t-|inherit/);
 });

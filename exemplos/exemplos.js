@@ -25,6 +25,7 @@ const CUES = [['1', 'Início', 'is-saved', '#30b46c'], ['2', 'Drop', 'is-active'
 // Partes da música: [até onde (0 a 1), cor]
 const PARTS = [[0.1, '#30b46c'], [0.26, '#8b5cf6'], [0.55, '#ff3d6e'], [0.68, '#8b5cf6'], [0.9, '#ff3d6e'], [1, '#e08a00']];
 const LOOPS = ['¼', '½', '1', '2', '4', '8', '16', '32'].map((n) => [n, 'tempos']);
+const PART_NAMES = ['Intro', 'Break', 'Drop', 'Break', 'Drop', 'Fim'];
 const JUMPS = ['−32', '−16', '−8', '−4', '+4', '+8', '+16', '+32'].map((n) => [n, 'tempos']);
 
 // Capas inventadas: [fundo (de, até), desenho]. As cores do fundo viram a luz da tela.
@@ -45,20 +46,25 @@ for (const [id, deck] of Object.entries(DECKS)) {
   root.innerHTML = `
     <header class="deck-top">
       <img class="ui-art" alt="" src="${art(deck.art)}">
-      <div><h3>${deck.title}</h3><p>${deck.artist}</p></div>
-      <button class="ui-btn is-icon" type="button" data-icon="folder" aria-label="Carregar música" data-say="Aqui você escolhe a música do deck."></button>
+      <div><h3 class="ui-title">${deck.title}</h3><p>${deck.artist}</p><span class="ui-tag">${deck.key}</span> <span class="ui-tag hide-phone">${deck.part}</span></div>
+      <div class="deck-now"><span class="bpm ui-hero">${deck.bpm},0</span><span class="ui-num time"></span></div>
     </header>
-    <div class="deck-line">
-      <span class="bpm ui-num">${deck.bpm},0</span><span class="ui-tag">${deck.key}</span><span class="ui-tag hide-phone">${deck.part}</span>
-      <button class="ui-btn is-tinted push" type="button" data-toggle aria-pressed="${id === 'b'}">SYNC</button>
-    </div>
     <canvas class="map" aria-label="Música inteira: toque para pular"></canvas>
+    <div class="keys">
+      <button class="ui-btn wide-key" type="button" data-toggle aria-pressed="${id === 'b'}">SYNC</button>
+      <button class="ui-btn" type="button" data-say="Corrige o BPM quando o app leu o dobro.">÷2</button>
+      <button class="ui-btn" type="button" data-say="Corrige o BPM quando o app leu a metade.">×2</button>
+      <button class="ui-btn" type="button" data-say="Marca aqui o começo da frase.">1 aqui</button>
+      <button class="ui-btn" type="button" data-toggle aria-pressed="true">TOM</button>
+    </div>
     <div class="ui-seg" aria-label="Pads"><button type="button" data-value="cues">Cues</button><button type="button" data-value="loops">Loops</button><button type="button" data-value="jumps">Pulos</button></div>
     <div class="ui-pads"></div>
     <div class="deck-play">
       <button class="ui-btn is-play ui-go" type="button"></button>
+      <button class="ui-btn is-icon" type="button" data-icon="stop" data-stop aria-label="Parar e voltar ao começo"></button>
+      <button class="ui-btn is-icon" type="button" data-nudge="-0.3" aria-label="Segurar para atrasar um pouco">−</button>
       <div class="speed"><span class="name"><span>Velocidade</span><output class="ui-num">0,0%</output></span><input type="range" min="-80" max="80" value="0" aria-label="Velocidade"></div>
-      <span class="ui-num time"></span>
+      <button class="ui-btn is-icon" type="button" data-nudge="0.3" aria-label="Segurar para adiantar um pouco">+</button>
     </div>`;
 
   const padBox = $('.ui-pads', root);
@@ -90,13 +96,19 @@ for (const [id, deck] of Object.entries(DECKS)) {
   };
   play.addEventListener('click', () => { deck.playing = !deck.playing; deck.showPlay(); });
   deck.showPlay();
+  $('[data-stop]', root).addEventListener('click', () => { deck.playing = false; deck.position = 0; deck.showPlay(); });
+  for (const button of all('[data-nudge]', root)) {
+    button.addEventListener('pointerdown', () => { deck.nudge = Number(button.dataset.nudge); });
+    for (const end of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(end, () => { deck.nudge = 0; });
+  }
+  root.style.setProperty('--cover', `linear-gradient(120deg, ${COVERS[deck.art].slice(0, 2).join(', ')})`);
   deck.time = $('.time', root);
   deck.map = $('.map', root);
   deck.map.addEventListener('click', (e) => { deck.position = deck.length * e.offsetX / deck.map.clientWidth; });
   document.documentElement.style.setProperty(`--light-${id}`, lightOf(deck.art, id === 'a' ? 0 : 100));
 
   const side = $(`[data-side="${id}"]`);
-  side.innerHTML = `<div class="eq">${['Agudo', 'Médio', 'Grave', 'Filtro'].map((n, i) => `<div><input type="range" min="-100" max="100" value="${id === 'b' && i === 2 ? -100 : 0}" aria-label="${n} do deck ${id.toUpperCase()}"><span class="name">${n}</span></div>`).join('')}</div>
+  side.innerHTML = `<div class="eq">${['Agudo', 'Médio', 'Grave', 'Filtro'].map((n, i) => `<div><input type="range" min="-100" max="100" value="${id === 'b' && i === 2 ? -100 : 0}"${i === 2 ? ' data-bass' : ''} aria-label="${n} do deck ${id.toUpperCase()}"><span class="name">${n}</span></div>`).join('')}</div>
     <input class="volume" type="range" min="0" max="100" value="${id === 'a' ? 86 : 72}" aria-label="Volume do deck ${id.toUpperCase()}"><div class="ui-meter is-up"></div>`;
   for (const input of all('.eq input', side)) dressSlider(input, { center: true, look: 'knob' });
   deck.volume = $('.volume', side);
@@ -121,6 +133,18 @@ $('#auto').addEventListener('click', () => {
   say(`Misturando "${next.title}"`);
 });
 cross.addEventListener('input', () => { ride = null; });   // pegou na mão: é seu
+
+// Trocar grave: o de um lado sai e o do outro entra.
+$('#bass').addEventListener('click', () => {
+  const [a, b] = ['a', 'b'].map((id) => $(`[data-side="${id}"] [data-bass]`));
+  const bassOnB = Number(b.value) > Number(a.value);
+  a.value = bassOnB ? 0 : -100;
+  b.value = bassOnB ? -100 : 0;
+});
+const tiles = (list, toggle) => list.map(([icon, name]) => `<button class="ui-btn ui-b" type="button" data-icon="${icon}" ${toggle ? 'data-toggle aria-pressed="false"' : `data-say="${name}: na amostra não sai som."`}>${name}</button>`).join('');
+$('[data-page="fx"]').innerHTML = tiles([['history', 'Eco'], ['impact', 'Reverb'], ['infinity', 'Flanger'], ['phrase', 'Trans']], true);
+$('[data-page="extras"]').innerHTML = tiles([['rise', 'Subida'], ['impact', 'Impacto'], ['horn', 'Buzina'], ['siren', 'Sirene'], ['brake', 'Freio'], ['rewind', 'Rebobinar'], ['copy', 'Duplicar'], ['ear', 'Treino']], false);
+dressTabs($('#mixer-tabs'), (name) => { for (const page of all('.mixer-page')) page.hidden = page.dataset.page !== name; });
 
 // ---------- O resto da página ----------
 dressTabs($('.pro-pick'), (view) => { $('.pro-desk').dataset.show = view; });
@@ -214,16 +238,19 @@ function drawMap(deck, main) {
   g.scale(scale, scale);
   for (let x = 0; x < width; x += 3) {
     const part = PARTS.findIndex(([end]) => x / width < end);
-    const h = [0.45, 0.6, 1, 0.55, 1, 0.4][part] * (0.62 + 0.38 * noise(x + deck.bpm)) * (height - 10);
+    const h = [0.45, 0.6, 1, 0.55, 1, 0.4][part] * (0.62 + 0.38 * noise(x + deck.bpm)) * (height - 20);
     g.globalAlpha = x < now ? 0.32 : 1;
     g.fillStyle = main;
-    g.fillRect(x, (height - 8 - h) / 2, 2, h);
+    g.fillRect(x, (height - 16 - h) / 2, 2, h);
   }
   g.globalAlpha = 1;
+  g.font = `700 10px ${css.getPropertyValue('--font')}`;
   PARTS.forEach(([end, tone], i) => {
     const start = i ? PARTS[i - 1][0] : 0;
     g.fillStyle = tone;
-    g.fillRect(start * width + (i ? 1 : 0), height - 5, (end - start) * width - 1, 5);
+    g.fillRect(start * width + (i ? 1 : 0), height - 14, (end - start) * width - 1, 14);
+    g.fillStyle = '#ffffff';
+    if ((end - start) * width > 34) g.fillText(PART_NAMES[i], start * width + 5, height - 3.5);
   });
   g.fillStyle = '#ffffff';
   g.fillRect(now - 1, 0, 2, height);
@@ -242,13 +269,13 @@ function frame(now) {
   const x = cross.value / 1000;
   let sum = 0;
   for (const [id, deck] of Object.entries(DECKS)) {
-    if (deck.playing) deck.position = (deck.position + elapsed * (deck.rate ?? 1)) % deck.length;
+    if (deck.playing) deck.position = (deck.position + elapsed * ((deck.rate ?? 1) + (deck.nudge ?? 0))) % deck.length;
     const level = deck.playing ? levels(deck, deck.position, Math.floor(deck.position * 30)) : null;
     const out = level ? deck.loud * (0.45 + 0.55 * Math.min(1, level.low)) * (deck.volume.value / 100) : 0;
     deck.shown = Math.max(out, (deck.shown ?? 0) - elapsed * 1.1);
     deck.meter.style.setProperty('--level', deck.shown.toFixed(3));
     const heard = Math.cos((id === 'a' ? x : 1 - x) * Math.PI / 2) * (deck.volume.value / 100);
-    const glow = (deck.playing ? 0.4 + 0.5 * heard : 0.4).toFixed(1);   // degraus: só repinta quando muda
+    const glow = (deck.playing ? 0.5 + 0.5 * heard : 0.5).toFixed(1);   // degraus: só repinta quando muda
     if (glow !== deck.glow) { deck.glow = glow; document.documentElement.style.setProperty(`--level-${id}`, glow); }
     drawMap(deck, color(`--${id}-ink`));
     sum += deck.shown * Math.cos((id === 'a' ? x : 1 - x) * Math.PI / 2);

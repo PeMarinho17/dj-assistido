@@ -8,6 +8,11 @@
   src: url("../fonts/inter.woff2") format("woff2");
 }
 
+@font-face {
+  font-family: "Archivo"; font-weight: 400 900; font-stretch: 62% 125%; font-display: swap;
+  src: url("../fonts/archivo.woff2") format("woff2");
+}
+
 :root {
   /* Superfícies: do fundo para a frente */
   --bg-0: #000000;
@@ -18,10 +23,12 @@
 
   /* As mesmas, transparentes: a luz da capa passa por elas (sem desfoque, que pesa) */
   --panel: rgb(16 14 20 / 0.58);
-  --key: rgb(255 255 255 / 0.13);        /* botão */
+  --key: linear-gradient(rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.1));   /* botão */
   --key-on: rgb(255 255 255 / 0.3);      /* parte escolhida das abas */
   --hole: rgb(0 0 0 / 0.38);             /* buracos: waveform, trilho */
-  --edge: inset 0 1px 0 rgb(255 255 255 / 0.12);   /* a luz batendo na beirada de cima */
+  --edge: inset 0 1px 0 rgb(255 255 255 / 0.16);   /* a luz batendo na beirada de cima */
+  --raise: inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 -2px 0 rgb(0 0 0 / 0.22), 0 3px 8px rgb(0 0 0 / 0.35);  /* botão com corpo */
+  --shine: linear-gradient(rgb(255 255 255 / 0.28), transparent 55%, rgb(0 0 0 / 0.16));   /* brilho por cima da cor */
   --hairline: rgb(255 255 255 / 0.12);
   --metal: linear-gradient(#ffffff, #c9c9d2);       /* a peça que o dedo pega */
   --lift: 0 2px 7px rgb(0 0 0 / 0.5), inset 0 1px 0 #ffffff;
@@ -41,12 +48,15 @@
   /* No iPad e no iPhone, a letra é a do próprio sistema (San Francisco). A
      licença dela não deixa levar o arquivo no app: no PC entra a Inter. */
   --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  /* Nome da música, BPM e botões principais: a letra pesada e estreita */
+  --display: "Archivo", "Arial Narrow", var(--font);
   --t-caption: 0.75rem;  /* 12 */
   --t-note: 0.8125rem;   /* 13 */
   --t-sub: 0.9375rem;    /* 15 */
   --t-body: 1.0625rem;   /* 17 */
   --t-title: 1.375rem;   /* 22 */
   --t-large: 2.125rem;   /* 34 */
+  --t-hero: 3rem;        /* 48: o BPM */
 
   /* Espaços: múltiplos de 4 */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-6: 24px; --s-8: 32px;

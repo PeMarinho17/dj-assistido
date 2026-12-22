@@ -41,10 +41,20 @@
     <div class="pro-desk" data-show="a">
       <article class="ui-panel deck ui-a" data-deck="a"></article>
       <section class="ui-panel mixer" aria-label="Mixer">
-        <div class="mixer-side ui-a" data-side="a"></div>
-        <div class="mixer-side ui-b" data-side="b"></div>
-        <div class="mixer-cross"><span class="ui-a">A</span><input type="range" id="cross" min="0" max="1000" value="180" aria-label="Crossfader"><span class="ui-b">B</span></div>
-        <button class="ui-btn is-main is-big" type="button" data-icon="mix" id="auto">Transição automática</button>
+        <div class="ui-seg" id="mixer-tabs" aria-label="Página do mixer"><button type="button" data-value="main" aria-pressed="true">Mixer</button><button type="button" data-value="fx">Efeitos</button><button type="button" data-value="extras">Extras</button></div>
+        <div class="mixer-page mixer-main" data-page="main">
+          <div class="mixer-side ui-a" data-side="a"></div>
+          <div class="mixer-side ui-b" data-side="b"></div>
+          <div class="keys">
+            <button class="ui-btn ui-a" type="button" data-icon="headphones" data-toggle aria-pressed="false" aria-label="Ouvir o deck A no fone">A</button>
+            <button class="ui-btn wide-key" type="button" data-icon="swap" id="bass">Trocar grave</button>
+            <button class="ui-btn ui-b" type="button" data-icon="headphones" data-toggle aria-pressed="true" aria-label="Ouvir o deck B no fone">B</button>
+          </div>
+          <div class="mixer-cross"><span class="ui-a">A</span><input type="range" id="cross" min="0" max="1000" value="180" aria-label="Crossfader"><span class="ui-b">B</span></div>
+          <button class="ui-btn is-main is-big" type="button" data-icon="mix" id="auto">Transição automática</button>
+        </div>
+        <div class="mixer-page tiles" data-page="fx" hidden></div>
+        <div class="mixer-page tiles" data-page="extras" hidden></div>
       </section>
       <article class="ui-panel deck ui-b" data-deck="b"></article>
     </div>
@@ -60,10 +70,11 @@
 
     <section>
       <h2>Letras</h2>
-      <p>No iPad e no iPhone é a letra do próprio sistema. No PC entra a Inter, que é parecida.</p>
+      <p>Nome da música e BPM na letra pesada. O resto usa a letra do próprio iPad e iPhone (no PC, a Inter).</p>
       <div class="types">
-        <p style="font:700 var(--t-large)/1.2 var(--font)" class="ui-num">128,0 BPM</p>
-        <p style="font:650 var(--t-title)/1.25 var(--font)">Título de tela e nome da música</p>
+        <p class="ui-hero">128,0 BPM</p>
+        <p class="ui-title">Título de tela e nome da música</p>
+        <p style="font:650 var(--t-title)/1.25 var(--font)">Subtítulo</p>
         <p style="font:400 var(--t-body)/1.35 var(--font)">Texto normal, listas e botões grandes</p>
         <p style="font:500 var(--t-sub)/1.35 var(--font)">Botões e abas</p>
         <p style="font:400 var(--t-note)/1.35 var(--font);color:var(--ink-2)">Artista, tempo e explicações curtas</p>

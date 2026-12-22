@@ -46,8 +46,8 @@
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
   min-width: var(--touch); min-height: var(--touch); padding: 0 var(--s-4);
   border: 0; border-radius: var(--r-full);
-  background: var(--key); box-shadow: var(--edge); color: var(--ink);
-  font: 600 var(--t-sub)/1 var(--font); white-space: nowrap; cursor: pointer;
+  background: var(--key); box-shadow: var(--raise); color: var(--ink);
+  font: 650 var(--t-sub)/1 var(--font); white-space: nowrap; cursor: pointer;
   touch-action: manipulation; transition: transform var(--fast), background-color var(--fast);
 }
 .ui-btn:active, .ui-pad:active { transform: scale(0.96); }
@@ -58,10 +58,12 @@
 .ui-btn.is-icon { width: var(--touch); padding: 0; font-size: var(--t-body); }
 .ui-btn.is-plain { background: transparent; box-shadow: none; }
 .ui-btn.is-plain[data-icon]::before { background: var(--tint-ink); }
-.ui-btn.is-tinted { background: color-mix(in srgb, var(--tint) 26%, transparent); color: var(--tint-ink); }
-.ui-btn.is-main, .ui-btn[aria-pressed="true"] { background: var(--tint); color: var(--ink-on); }
-.ui-btn.is-big { min-height: var(--touch-big); padding: 0 var(--s-6); font-size: var(--t-body); }
-.ui-btn.is-play { width: var(--touch-play); height: var(--touch-play); padding: 0; font-size: var(--t-title); }
+.ui-btn.is-tinted { background: var(--shine), color-mix(in srgb, var(--tint) 34%, #17131c); color: #ffffff; }
+.ui-btn.is-main, .ui-btn[aria-pressed="true"] { background: var(--shine), var(--tint); color: var(--ink-on); box-shadow: var(--raise), 0 0 18px -2px var(--tint); }
+.ui-btn.is-big { min-height: var(--touch-big); padding: 0 var(--s-6); font: 800 var(--t-title)/1 var(--display); font-stretch: 78%; }
+.ui-btn.is-play { width: var(--touch-play); height: var(--touch-play); padding: 0; font-size: var(--t-large); }
+.ui-title { font: 850 var(--t-large)/1 var(--display); font-stretch: 68%; }
+.ui-hero { font: 850 var(--t-hero)/0.9 var(--display); font-stretch: 78%; font-variant-numeric: tabular-nums; }
 .ui-btn:disabled { color: var(--ink-2); opacity: 0.45; cursor: default; transform: none; }
 
 /* ---------- Abas (a peça clara desliza até a escolhida; ver js/ui.js) ---------- */
@@ -117,10 +119,10 @@
 /* Fader de volume, em pé. A barra inteira é o fader: dá para achar sem olhar. */
 .ui-slider.is-fader { width: var(--touch-big); height: 100%; min-height: 120px; overflow: hidden; border-radius: var(--r-mid); }
 .ui-slider.is-fader .track { inset: 0; border-radius: 0; background: var(--hole); }
-.ui-slider.is-fader .fill { inset: calc((1 - var(--value)) * 100%) 0 0; height: auto; border-radius: 0; background: linear-gradient(var(--tint), color-mix(in srgb, var(--tint) 45%, #000)); }
+.ui-slider.is-fader .fill { inset: calc((1 - var(--value)) * (100% - 30px) + 15px) 0 0; height: auto; border-radius: 0; background: linear-gradient(var(--tint), color-mix(in srgb, var(--tint) 45%, #000)); box-shadow: 0 0 24px var(--tint); }
 .ui-slider.is-fader .thumb {
-  top: calc(var(--value) * -1 * (100% - 14px) + 100% - 10px); left: calc(50% - 14px); width: 28px; height: 5px;
-  background: rgb(0 0 0 / 0.55); box-shadow: none;
+  top: calc((1 - var(--value)) * (100% - 30px)); left: 3px; right: 3px; width: auto; height: 30px;
+  border-radius: 9px; background: linear-gradient(var(--tint), var(--tint)) center / 100% 3px no-repeat, var(--metal);
 }
 
 /* Botão giratório: arraste para cima e para baixo. O arco sai do zero. */
@@ -146,25 +148,29 @@
 .ui-pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); }
 .ui-pad {
   min-height: var(--touch-big); padding: var(--s-1); border: 0; border-radius: var(--r-mid);
-  background: var(--key); box-shadow: var(--edge); color: var(--ink-2);
-  font: 600 var(--t-sub)/1.15 var(--font); cursor: pointer; touch-action: manipulation;
+  background: var(--key); box-shadow: var(--raise); color: var(--ink-2);
+  font: 750 var(--t-sub)/1.15 var(--font); cursor: pointer; touch-action: manipulation;
   transition: transform var(--fast), background-color var(--fast);
 }
 .ui-pad small { display: block; font: 500 var(--t-caption)/1.3 var(--font); }
-.ui-pad.is-saved { background: color-mix(in srgb, var(--pad, var(--tint)) 78%, #000); color: #ffffff; text-shadow: 0 1px 2px rgb(0 0 0 / 0.5); }
+.ui-pad.is-saved { background: var(--shine), color-mix(in srgb, var(--pad, var(--tint)) 82%, #000); color: #ffffff; text-shadow: 0 1px 2px rgb(0 0 0 / 0.5); }
 .ui-pad.is-active { background: #ffffff; color: var(--ink-on); box-shadow: 0 0 0 3px var(--pad, var(--tint)), 0 0 24px var(--pad, var(--tint)); }
 .ui-pad:active:not(:disabled) { background: var(--ink); color: var(--ink-on); }
 .ui-pad:disabled { opacity: 0.35; transform: none; cursor: default; }
 
 /* ---------- Medidor de volume (--level de 0 a 1) ---------- */
-.ui-meter { position: relative; height: 8px; border-radius: var(--r-full); background: var(--hole); overflow: hidden; }
+.ui-meter { position: relative; height: 10px; border-radius: var(--r-full); background: var(--hole); overflow: hidden; }
 .ui-meter::before {
   content: ""; position: absolute; inset: 0;
   background: linear-gradient(90deg, var(--go) 70%, var(--warn) 82%, var(--stop) 96%);
   clip-path: inset(0 calc((1 - var(--level, 0)) * 100%) 0 0);
 }
-.ui-meter.is-up { width: 8px; height: auto; }
+.ui-meter.is-up { width: 10px; height: auto; }
 .ui-meter.is-up::before { background: linear-gradient(0deg, var(--go) 70%, var(--warn) 82%, var(--stop) 96%); clip-path: inset(calc((1 - var(--level, 0)) * 100%) 0 0 0); }
+
+/* O medidor em gominhos, como o de uma mesa de som */
+.ui-meter::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 6px, #0f0c13 6px 8px); }
+.ui-meter.is-up::after { background: repeating-linear-gradient(0deg, transparent 0 6px, #0f0c13 6px 8px); }
 
 /* ---------- Etiqueta, lista, folha e aviso ---------- */
 .ui-tag {
