@@ -137,7 +137,15 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - Decisão: os arquivos de música nunca são alterados; o que você organiza fica no aparelho (localStorage, `dj-library-meta`)
 - Decisão: tirar uma música agora pede dois toques, e "Limpar" virou Selecionar → Todas → Tirar
 - Fora: pastas (a playlist faz o mesmo papel) e cópia das playlists entre iPad e iPhone (precisaria de conta na nuvem)
-- Próxima: etapa 8, montar o set antes da festa
+
+## V10, etapa 8: Montar set (10.1) ✅
+- ✅ Criar, dar nome, adicionar, tirar, arrastar, desfazer, copiar e compartilhar a lista
+- ✅ Tempo total, horário de cada música, BPM, tom, desenho da energia com as fases
+- ✅ Aviso de passagem arriscada, sugestão de técnica, de outra música ou de uma no meio
+- ✅ "Montar para mim" pelo tempo da festa; tocar no Auto DJ ou abrir no Pro na ordem do set
+- Decisão: a mesma música não entra duas vezes no mesmo set; versões diferentes são cópias
+- Decisão: a técnica no set é só sugestão; na hora, o Auto DJ ensaia com o som e escolhe a que soa melhor
+- Próxima: etapa 9, Google Drive (precisa de uma chave do Google criada pelo dono do app)
 
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido

@@ -1,4 +1,4 @@
-// Parte de cima da biblioteca: as listas (Todas, Favoritas, playlists…) e o
+// Parte de cima da biblioteca: as listas (Todas, Favoritas, playlists, sets…) e o
 // painel de filtros. Guarda o que está escolhido; quem lista é a library-view.js.
 
 import { ask } from './ask.js';
@@ -27,13 +27,13 @@ export function createLibraryBar({ root, meta, library, getQuery, setQuery, onCh
 
   // counts: { all, favorites, duplicates, failed, [id da playlist] }
   function render(counts) {
-    if (selected !== 'all' && !meta.list(selected) && !FIXED.some((f) => f.id === selected && (!f.onlyIfAny || counts[f.id]))) selected = 'all';
+    if (selected !== 'all' && !meta.list(selected) && !meta.set(selected) && !FIXED.some((f) => f.id === selected && (!f.onlyIfAny || counts[f.id]))) selected = 'all';
     const picked = countFilters(filters);
     toggle.textContent = picked ? `Filtros (${picked})` : 'Filtros';
     toggle.classList.toggle('is-active', picked > 0);
     toggle.setAttribute('aria-expanded', String(!panel.hidden));
     const tags = meta.allTags(library.entries.map((e) => e.id));
-    const state = JSON.stringify([selected, counts, meta.lists.map((l) => l.name), filters, tags, Boolean(getQuery())]);
+    const state = JSON.stringify([selected, counts, meta.lists.map((l) => l.name), meta.sets.map((s) => s.name), filters, tags, Boolean(getQuery())]);
     if (state === drawn) return;   // não refaz os botões debaixo do dedo
     drawn = state;
     drawLists(counts);
@@ -44,7 +44,8 @@ export function createLibraryBar({ root, meta, library, getQuery, setQuery, onCh
     const scroll = lists.scrollLeft;
     const fixed = FIXED.filter((f) => !f.onlyIfAny || counts[f.id]);
     lists.replaceChildren(
-      ...[...fixed, ...meta.lists.map((l) => ({ ...l, icon: l.rule ? 'sparkle' : 'music' }))].map(({ id, name, icon }) => {
+      ...[...fixed, ...meta.lists.map((l) => ({ ...l, icon: l.rule ? 'sparkle' : 'music' })),
+        ...meta.sets.filter((s) => s.songs.length).map((s) => ({ ...s, icon: 'set' }))].map(({ id, name, icon }) => {
         const button = chip(`${name} ${counts[id] ?? 0}`, selected === id, () => pick(id));
         if (icon) button.dataset.icon = icon;
         return button;

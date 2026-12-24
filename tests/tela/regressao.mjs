@@ -542,7 +542,7 @@ await test('Início: leva a tudo e volta, sem mexer no som', async () => {
     await page.click('.autodj .open-home');
     await page.waitForFunction(() => !document.querySelector('.home-now').hidden);
     check((await page.textContent('[data-info=library]')).startsWith('3 músicas'), size + 'resumo da biblioteca');
-    for (const [go, panel, close] of [['openLibrary', '#library', '.library-close'], ['openHistory', '#history', '.history-close'], ['openCheck', '#checkup', '.library-close'], ['openVisual', '#visual', '']]) {
+    for (const [go, panel, close] of [['openSets', '#sets', '.library-close'], ['openLibrary', '#library', '.library-close'], ['openHistory', '#history', '.history-close'], ['openCheck', '#checkup', '.library-close'], ['openVisual', '#visual', '']]) {
       await page.click(`[data-go=${go}]`);
       check(await page.isVisible(panel), size + go);
       await page.click(`${panel} ${close}`);   // o toque só chega se o painel estiver por cima
@@ -675,6 +675,76 @@ await test('tela: biblioteca cabe no iPad, iPad mini e iPhone, com ficha e sele�
     check(await page.evaluate(() => document.querySelector('.library-list').clientHeight) > (height < 500 ? 40 : 200), `${width}: lista espremida`);
     await page.locator('.track-info').first().click();
     check(!(await fits()).length, `${width} ficha: ${await fits()}`);
+    await context.close();
+  }
+});
+// Montar set: a ordem é sua, e é ela que toca.
+await test('montar set: criar, arrastar, desfazer, trocar, reabrir e tocar na ordem', async () => {
+  const { context, page } = await openApp({ mode: 'pro' });
+  await page.setInputFiles('#library input[type=file]', SONGS);
+  await allReady(page, 3);
+  await page.click('.topbar .open-home'); await page.click('[data-go=openSets]');
+  const titles = () => page.locator('.set-songs .track-title').allTextContents();
+  const waitSongs = (count) => page.waitForFunction((n) => document.querySelectorAll('.set-row').length === n, count);
+  const tool = (text) => page.locator('.set-tools .btn', { hasText: text });
+  await page.locator('#sets .btn', { hasText: 'Novo set' }).click();
+  await page.fill('.ask input', 'Festa'); await page.keyboard.press('Enter');
+  await tool('Adicionar').click();
+  for (const name of ['Pista', 'Casa', 'Baile']) await page.locator('.track-row', { hasText: name }).locator('.btn-queue').click();
+  await page.waitForFunction(() => /3º no set/.test(document.querySelector('#library').textContent));
+  await page.click('#library .library-close'); await waitSongs(3);
+  check((await titles()).join() === 'Pista 126,Casa 124,Baile 128', await titles());
+  // Arrastar a 1ª para o fim, com o dedo (mouse) na alça.
+  const drag = async (from, to) => {
+    const a = await page.locator('.set-grip').nth(from).boundingBox(); const b = await page.locator('.set-grip').nth(to).boundingBox();
+    await page.mouse.move(a.x + 20, a.y + 20); await page.mouse.down();
+    await page.mouse.move(a.x + 20, b.y + 40, { steps: 8 }); await page.waitForTimeout(80); await page.mouse.up();
+  };
+  await drag(0, 2);
+  await page.waitForFunction(() => document.querySelector('.set-songs .track-title').textContent === 'Casa 124');
+  check((await titles()).join() === 'Casa 124,Baile 128,Pista 126', await titles());
+  await tool('Desfazer').click();
+  await page.waitForFunction(() => document.querySelector('.set-songs .track-title').textContent === 'Pista 126');
+  await page.locator('.set-grip').nth(2).focus(); await page.keyboard.press('ArrowUp');
+  await page.waitForFunction(() => document.querySelectorAll('.set-songs .track-title')[1].textContent === 'Baile 128');
+  // Tirar uma, e pôr de volta no meio pela sugestão da passagem.
+  await page.locator('.set-remove').nth(1).click(); await waitSongs(2);
+  await page.click('.set-passage'); await page.locator('.set-fix .btn', { hasText: 'no meio' }).click();
+  check(await page.locator('.fix-option').count() === 1, 'sugere música que já está no set');
+  await page.click('.fix-option'); await waitSongs(3);
+  check((await titles()).join() === 'Pista 126,Baile 128,Casa 124', await titles());
+  // Cópia não mexe no original; reabrir guarda tudo.
+  await tool('Copiar').click(); await page.waitForFunction(() => dj.library.meta.sets.length === 2);
+  await page.locator('.set-remove').first().click(); await waitSongs(2);
+  await page.locator('.set-list .btn', { hasText: /^Festa$/ }).click(); await waitSongs(3);
+  await page.reload(); await page.click('#start-pro'); await allReady(page, 3);
+  await page.click('.topbar .open-home');
+  await page.waitForFunction(() => /2 sets/.test(document.querySelector('[data-info=sets]').textContent));
+  await page.click('[data-go=openSets]'); await page.locator('.set-list .btn', { hasText: /^Festa$/ }).click(); await waitSongs(3);
+  // No Pro: as duas primeiras nos decks, e a biblioteca na ordem do set.
+  await tool('Abrir no Pro').click();
+  await page.waitForFunction(() => dj.deckA.name === 'Pista 126' && dj.deckB.name === 'Baile 128' && !dj.deckB.isLoading, null, { timeout: 20000 });
+  await page.click('#open-library');
+  check((await page.locator('#library .track-title').allTextContents()).join() === 'Pista 126,Baile 128,Casa 124', 'ordem na biblioteca');
+  // No Auto DJ: toca na ordem do set.
+  await page.click('.open-sets'); await tool('Tocar no Auto DJ').click();
+  await page.waitForFunction(() => dj.autoDj.current?.name === 'Pista 126' && dj.autoDj.nextDeck.name === 'Baile 128' && dj.autoDj.preview, null, { timeout: 40000 });
+  check(await page.isVisible('.btn-autodj-skip') && !await page.isVisible('#sets'), 'não foi para o Auto DJ');
+  await page.click('.btn-autodj-skip');
+  await page.waitForFunction(() => dj.autoDj.current?.name === 'Baile 128' && dj.autoDj.nextDeck.name === 'Casa 124', null, { timeout: 70000 });
+  await context.close();
+});
+await test('tela: Início e Montar set cabem no iPad, iPad mini e iPhone', async () => {
+  for (const [width, height] of [[1210, 834], [1133, 744], [834, 1210], [393, 852], [375, 667], [852, 393]]) {
+    const { context, page } = await openApp({ mode: 'pro', viewport: { width, height } });
+    await page.setInputFiles('#library input[type=file]', SONGS); await allReady(page, 3);
+    await page.locator('.open-home:visible').first().click();
+    const home = await page.evaluate(() => { const o = document.querySelector('#start-overlay'); return [o.scrollHeight - o.clientHeight, o.scrollWidth - o.clientWidth]; });
+    check(home[1] <= 0 && (home[0] <= 0 || height < 700), `${width} Início passa ${home}`);
+    await page.evaluate(() => dj.library.meta.createSet('Festa', dj.library.entries.map((e) => e.id)));
+    await page.click('[data-go=openSets]'); await page.locator('.set-list .btn', { hasText: 'Festa' }).click(); await page.locator('.set-row').nth(2).waitFor();
+    const size = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.querySelector('.set-songs').clientHeight, document.querySelector('.set-songs').scrollWidth - document.querySelector('.set-songs').clientWidth]);
+    check(size[0] <= 0 && size[2] <= 0 && size[1] > (height < 500 ? 100 : 250), `${width}: ${size}`);
     await context.close();
   }
 });

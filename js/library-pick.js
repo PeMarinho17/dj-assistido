@@ -1,6 +1,7 @@
 // Selecionar várias músicas e fazer a mesma coisa com todas (barra de baixo).
 
 import { ask } from './ask.js';
+import { songKey } from './library-meta.js';
 import { splitArtist } from './now-playing-view.js';
 import { twoTaps } from './song-sheet.js';
 
@@ -40,6 +41,14 @@ export function createLibraryPick({ bar, toggle, env }) {
       if (answer.id) meta.setInList(answer.id, ids(), true);
       else meta.createList(answer, { ids: ids() });
       done(`${amount()} em "${answer.name ?? answer}".`);
+    }),
+    button('Set', 'set', async () => {
+      const options = meta.sets.map((s) => ({ label: s.name, value: s }));
+      const answer = await ask({ title: `${amount()}: pôr em qual set?`, placeholder: 'Ou o nome de um novo', options, confirm: 'Criar' });
+      if (!answer) return;
+      if (answer.id) meta.updateSet(answer.id, { songs: [...new Set([...answer.songs, ...ids().map(songKey)])] });
+      else meta.createSet(answer, ids());
+      done(`${amount()} no set "${answer.name ?? answer}".`);
     }),
     button('Etiqueta', 'plus', async () => {
       const options = meta.allTags(library.entries.map((e) => e.id)).map((t) => ({ label: t, value: t }));

@@ -25,6 +25,7 @@ import { areInSync, semitones } from './tempo-sync.js';
 import { Library } from './library.js';
 import { LibraryMeta } from './library-meta.js';
 import { createLibraryView } from './library-view.js';
+import { createSetView } from './set-view.js';
 import { centsOff, compatibility, shiftCamelot } from './compatibility.js';
 import { hasWakeLock } from './wake-lock.js';
 import { AutoDj } from './auto-dj.js';
@@ -197,21 +198,28 @@ const libraryView = createLibraryView(library, $('#library'), {
   setOrder,
   heardToday: (entry) => nightMemory.has(entry),
   // Na ordem que combina. Repetidas e ainda sem análise ficam de fora.
-  queueSongs(ids) {
+  // keepOrder: é um set seu, a ordem é a sua.
+  queueSongs(ids, keepOrder) {
     const ready = ids.map((id) => library.find(id)).filter((e) => e?.status === 'ready');
-    return autoDj.setQueue(setOrder(ready));
+    return autoDj.setQueue(keepOrder ? ready.map((e) => e.id) : setOrder(ready));
   },
   savedInfo: () => {
     if (!library.entries.length || library.savedIds.size < library.entries.length) return '';
     return ` · guardadas no aparelho${storageUsed ? ` (${storageUsed} MB)` : ''}`;
   },
-  // Biblioteca aberta por cima do Auto DJ: em vez de A / B, o botão põe na fila.
+  // Biblioteca aberta por cima do Auto DJ ou do Montar set: em vez de A / B, o botão põe lá.
   queue: {
-    get isActive() { return autoDjView.isOpen && !home.isOpen; },
-    get ids() { return autoDj.queuedIds; },
-    isTaken: (id) => autoDj.isTaken(id),
-    toggle: (id) => (autoDj.queuedIds.includes(id) ? autoDj.unqueue(id) : autoDj.enqueue(id)),
+    get isActive() { return setView.isOpen || (autoDjView.isOpen && !home.isOpen); },
+    get where() { return setView.isOpen ? 'no set' : 'na fila'; },
+    get ids() { return setView.isOpen ? setView.songIds() : autoDj.queuedIds; },
+    isTaken: (id) => !setView.isOpen && autoDj.isTaken(id),
+    toggle: (id) => {
+      if (setView.isOpen) setView.toggleSong(id);
+      else if (autoDj.queuedIds.includes(id)) autoDj.unqueue(id);
+      else autoDj.enqueue(id);
+    },
   },
+  openSet: (id) => { libraryView.close(); setView.open(id); },
   canLoad: (label) => !decksByLabel[label].isPlaying && !decksByLabel[label].isLoading,
   async load(entry, label) {
     const deck = decksByLabel[label];
@@ -226,6 +234,41 @@ const libraryView = createLibraryView(library, $('#library'), {
     }
   },
 });
+
+// --- Montar set ---
+const setView = createSetView($('#sets'), {
+  library,
+  say: (text) => libraryView.say(text),
+  addSongs: () => { libraryView.show('all'); openLibrary(); },
+  // Na ordem do set. Se já tem música tocando, o set entra depois dela.
+  playAuto(ids) {
+    leaveSet('easy');
+    autoDj.setQueue(ids);
+    if (!autoDj.enabled) autoDj.start();
+  },
+  // As duas primeiras nos decks livres e o set aberto na biblioteca, na ordem.
+  async openPro(set) {
+    leaveSet('pro');
+    libraryView.show(set.id);
+    const loaded = Object.values(deckEntryIds);
+    const songs = setView.songIds().map((id) => library.find(id)).filter((e) => e?.status === 'ready' && !loaded.includes(e.id));
+    for (const label of ['A', 'B']) {
+      const deck = decksByLabel[label];
+      if (deck.isPlaying || deck.isLoading || !songs.length || autoDj.enabled) continue;
+      await loadIntoDeck(songs.shift(), label).catch(() => {});
+    }
+    showMessage(`Set "${set.name}": a ordem está na Biblioteca.`);
+  },
+});
+function leaveSet(mode) {
+  setView.close();
+  home.close();
+  modes.setMode(mode);
+}
+for (const button of document.querySelectorAll('.open-sets')) {
+  button.addEventListener('click', () => { libraryView.close(); setView.open(); });
+}
+
 const libraryButton = $('#open-library');
 let storageUsed = null;
 function openLibrary() {
@@ -307,6 +350,7 @@ const home = createHome($('#start-overlay'), {
   playing: referenceDeck,
   enter: (mode) => modes.setMode(mode),
   openLibrary,
+  openSets: () => setView.open(),
   openHistory: () => extrasView.openHistory(),
   openVisual: () => nowPlaying.open(),
   openCheck: () => practice.openCheck(),
@@ -693,6 +737,7 @@ function renderLoop() {
   phoneTabs.render();
   autoDjButton.classList.toggle('is-on', autoDj.enabled);
   libraryView.update();
+  setView.update();
   const pending = library.pendingCount;
   const libraryLabel = pending ? `Biblioteca (analisando ${pending})` : 'Biblioteca';
   if (libraryButton.textContent !== libraryLabel) libraryButton.textContent = libraryLabel;

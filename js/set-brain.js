@@ -39,15 +39,16 @@ export function arcAt(progress) {
 }
 
 // Quanto a energia deve mudar na próxima música (−2 a +2).
-// energies: energia de todas as prontas; playedCount: quantas já tocaram.
-export function wantedEnergy({ intent = 'auto', current = 5, energies, playedCount }) {
+// energies: energia de todas as prontas; playedCount: quantas já tocaram;
+// total: quantas o set vai ter (sem isso, a biblioteca inteira).
+export function wantedEnergy({ intent = 'auto', current = 5, energies, playedCount, total = energies.length }) {
   if (intent === 'hold') return 0;
   if (intent === 'up') return 1;
   if (intent === 'down') return -1.5;
   const sorted = [...energies].sort((a, b) => a - b);
   if (!sorted.length) return 0;
   if (intent === 'warm') return clampStep(quantile(sorted, 0.3) - current);
-  const progress = playedCount / Math.max(1, sorted.length);
+  const progress = playedCount / Math.max(1, total);
   const relief = progress > 0.4 && playedCount % RELIEF_EVERY === 0 ? RELIEF : 0;
   return clampStep(quantile(sorted, Math.max(0, arcAt(progress) - relief)) - current);
 }
@@ -101,18 +102,23 @@ export function referenceOf(summary) {
 
 // Monta a ordem do set inteiro (rascunho para a biblioteca): a cada passo,
 // a melhor próxima segundo o arco. first = música que já está tocando.
-export function planSet(entries, { intent = 'auto', first = null, bonus } = {}) {
+// seconds: quanto tempo o set deve ter (sem isso, usa todas); secondsOf(entry) = quanto cada uma toca.
+export function planSet(entries, { intent = 'auto', first = null, bonus, seconds = Infinity, secondsOf = (e) => e.summary.duration } = {}) {
   const ready = entries.filter((e) => e.status === 'ready' && e.summary);
   const energies = ready.map((e) => e.summary.energy ?? 5);
+  const average = ready.reduce((sum, e) => sum + secondsOf(e), 0) / Math.max(1, ready.length);
+  const total = seconds === Infinity ? ready.length : Math.min(ready.length, Math.max(1, Math.round(seconds / average)));
+  let filled = 0;
   const used = new Set();
   let current = first ?? rankNext(ready, null, used)[0]?.entry;
   const order = [];
-  while (current) {
+  while (current && (seconds === Infinity || filled < seconds)) {
     order.push(current);
+    filled += secondsOf(current);
     // Outra cópia da mesma música não entra de novo na ordem.
     const song = songIdentity(current);
     for (const entry of ready) if (isSameSong(songIdentity(entry), song)) used.add(entry.id);
-    const wanted = wantedEnergy({ intent, current: current.summary.energy, energies, playedCount: order.length });
+    const wanted = wantedEnergy({ intent, current: current.summary.energy, energies, playedCount: order.length, total });
     current = rankNext(ready, referenceOf(current.summary), used, { wanted, bonus })[0]?.entry;
   }
   return order;

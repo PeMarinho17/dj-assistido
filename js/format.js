@@ -6,6 +6,12 @@ export function formatTime(seconds) {
   return `${minutes}:${rest}`;
 }
 
+// Tempo comprido: 2880 → "48 min"; 3900 → "1 h 05".
+export function formatLong(seconds) {
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+}
+
 // Nome para mostrar: sem a extensão e sem os "_" que os conversores põem.
 // "Mtg_-_Vai_na_rola.mp3" → "Mtg - Vai na rola"
 export function trackNameFromFile(fileName) {

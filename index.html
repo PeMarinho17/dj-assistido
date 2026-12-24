@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="css/icons.css">
   <link rel="stylesheet" href="css/pro.css">
   <link rel="stylesheet" href="css/library.css">
+  <link rel="stylesheet" href="css/set.css">
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -51,12 +52,13 @@
       </button>
     </div>
     <div class="home-links">
+      <button class="btn home-link" type="button" data-go="openSets" data-icon="set"><span><b>Montar set</b><small data-info="sets"></small></span></button>
       <button class="btn home-link" type="button" data-go="openLibrary" data-icon="music"><span><b>Biblioteca</b><small data-info="library"></small></span></button>
-      <button class="btn home-link" type="button" data-go="openHistory" data-icon="history"><span><b>Seus sets</b><small data-info="history"></small></span></button>
+      <button class="btn home-link" type="button" data-go="openHistory" data-icon="history"><span><b>Histórico</b><small data-info="history"></small></span></button>
       <button class="btn home-link" type="button" data-go="openVisual" data-icon="visual"><span><b>Tela Visual</b><small>Só a capa, sem botões</small></span></button>
       <button class="btn home-link" type="button" data-go="openCheck" data-icon="check"><span><b>Checar a festa</b><small>O que conferir antes</small></span></button>
     </div>
-    <p class="app-version">Versão 22/12, nº 10.0</p>
+    <p class="app-version">Versão 22/12, nº 10.1</p>
   </div>
 
   <main class="app">
@@ -392,6 +394,21 @@
     <ol class="checkup-list"></ol>
   </section>
 
+  <!-- Montar set (set-view.js). Antes da biblioteca: ela abre por cima para escolher as músicas. -->
+  <section id="sets" class="library sets" hidden aria-label="Montar set">
+    <header class="library-header">
+      <h2 class="library-heading">Montar set</h2>
+      <p class="library-status"></p>
+      <button class="btn library-close" type="button" data-icon="close">Fechar</button>
+    </header>
+    <div class="library-lists set-list" aria-label="Seus sets"></div>
+    <div class="set-tools" hidden></div>
+    <div class="set-phases" hidden></div>
+    <div class="set-chart" hidden></div>
+    <ol class="set-songs" hidden></ol>
+    <p class="set-empty library-empty"></p>
+  </section>
+
   <section id="library" class="library" hidden aria-label="Biblioteca">
     <header class="library-header">
       <h2 class="library-heading">Biblioteca</h2>
@@ -400,6 +417,7 @@
         Adicionar músicas
         <input class="file-input library-add-input" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.mp4,.wav,.aif,.aiff,.flac,.caf,.ogg,.oga,.opus,.webm">
       </label>
+      <button class="btn open-sets" type="button" data-icon="set">Montar set</button>
       <button class="btn open-history" type="button" data-icon="history">Histórico</button>
       <button class="btn library-pick" type="button" data-icon="check">Selecionar</button>
       <button class="btn library-close" type="button" data-icon="close">Fechar</button>

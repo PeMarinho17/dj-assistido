@@ -71,6 +71,8 @@ export function energyScore(delta, wanted = 0) {
   return Math.max(ENERGY_FLOOR, Math.exp(-(((delta - wanted) / ENERGY_WIDTH) ** 2)));
 }
 
+export const scoreLabel = (score) => (score >= 0.8 ? 'ótima' : score >= 0.62 ? 'boa' : score >= 0.42 ? 'ok' : 'arriscada');
+
 // reference: { bpm, camelot, energy } da música tocando (bpm = o atual, com a velocidade)
 // candidate: resumo da biblioteca { bpm, key, keyIn, energy }
 // wanted: mudança de energia pedida pelo set (ver set-brain.js)
@@ -92,7 +94,7 @@ export function compatibility(reference, candidate, wanted = 0) {
   const score = Object.entries(weights).reduce((product, [name, w]) => product * parts[name] ** w, 1);
   return {
     score,
-    label: score >= 0.8 ? 'ótima' : score >= 0.62 ? 'boa' : score >= 0.42 ? 'ok' : 'arriscada',
+    label: scoreLabel(score),
     rate,
     canMix,
     shiftedKey,

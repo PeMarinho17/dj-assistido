@@ -119,8 +119,8 @@ function queueButton(entry, queue) {
   button.className = 'btn btn-small btn-queue';
   button.classList.toggle('is-active', place >= 0);
   button.disabled = playing || entry.status !== 'ready';
-  button.textContent = playing ? 'Tocando' : place >= 0 ? `${place + 1}º na fila` : 'Pôr na fila';
-  button.setAttribute('aria-label', place >= 0 ? `Tirar "${entry.name}" da fila` : `Pôr "${entry.name}" na fila`);
+  button.textContent = playing ? 'Tocando' : place >= 0 ? `${place + 1}º ${queue.where}` : `Pôr ${queue.where}`;
+  button.setAttribute('aria-label', place >= 0 ? `Tirar "${entry.name}" (${queue.where})` : `Pôr "${entry.name}" ${queue.where}`);
   return button;
 }
 

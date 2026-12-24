@@ -8,7 +8,9 @@
 //   load(entry, label)    → carrega no deck
 //   deckOf(id)            → 'A' / 'B' se a música está num deck, senão null
 //   setOrder(entries)     → ids na ordem do set planejado (ver set-brain.js)
-//   queue                 → { isActive, ids, isTaken(id), toggle(id) }: fila do Auto DJ (no lugar dos botões A / B)
+//   queue                 → { isActive, where, ids, isTaken(id), toggle(id) }: a fila do Auto DJ ou o set que você
+//                           está montando (no lugar dos botões A / B)
+//   openSet(id)           → abre a tela Montar set
 //   queueSongs(ids)       → põe todas na fila do Auto DJ; devolve quantas entraram
 //   heardToday(entry)     → já tocou hoje?
 //   savedInfo()           → texto sobre o que está guardado no aparelho
@@ -18,9 +20,11 @@ import { compatibility } from './compatibility.js';
 import { formatDecimal } from './format.js';
 import { createLibraryBar } from './library-bar.js';
 import { artistOf, countFilters, findDuplicates, matchesSearch, noFilters, passes } from './library-filter.js';
+import { songKey } from './library-meta.js';
 import { createLibraryPick } from './library-pick.js';
 import { renderRow } from './library-rows.js';
 import { splitArtist } from './now-playing-view.js';
+import { copyName } from './set-view.js';
 import { openSongSheet } from './song-sheet.js';
 
 const titleOf = ({ entry }) => splitArtist(entry.name).title;
@@ -119,8 +123,8 @@ export function createLibraryView(library, root, actions) {
   }
 
   function queueSongs(ids) {
-    const count = actions.queueSongs(ids);
-    say(count ? `${count} ${count === 1 ? 'música' : 'músicas'} na fila do Auto DJ, na ordem que combina.` : 'Nenhuma pôde entrar na fila (espere a análise).');
+    const count = actions.queueSongs(ids, Boolean(meta.set(bar.selected)));
+    say(count ? `${count} ${count === 1 ? 'música' : 'músicas'} na fila do Auto DJ${meta.set(bar.selected) ? ', na ordem do set' : ', na ordem que combina'}.` : 'Nenhuma pôde entrar na fila (espere a análise).');
   }
 
   // Chamado a cada quadro: só redesenha se algo mudou.
@@ -149,6 +153,8 @@ export function createLibraryView(library, root, actions) {
     const all = library.entries.map((entry) => ({ entry, info: { meta: meta.song(entry.id), heardToday: actions.heardToday(entry), now } }));
     const groups = findRepeated(ready);
     const belongs = (id) => {
+      const set = meta.set(id);
+      if (set) return ({ entry }) => set.songs.includes(songKey(entry.id));
       const saved = meta.list(id);
       if (saved?.rule) return (row) => inRule(row, saved.rule);
       if (saved) return ({ entry }) => meta.isInList(id, entry.id);
@@ -157,12 +163,14 @@ export function createLibraryView(library, root, actions) {
       if (id === 'failed') return ({ entry }) => entry.status === 'error';
       return () => true;
     };
-    bar.render(Object.fromEntries(['all', 'favorites', 'duplicates', 'failed', ...meta.lists.map((l) => l.id)]
+    bar.render(Object.fromEntries(['all', 'favorites', 'duplicates', 'failed', ...meta.lists.map((l) => l.id), ...meta.sets.map((s) => s.id)]
       .map((id) => [id, all.filter(belongs(id)).length])));
 
     const { selected } = bar;
     const rows = all.filter(belongs(selected)).filter((row) => inRule(row, { filters: bar.filters, query: search.value }));
-    const order = sort === 'set' ? plannedOrder(rows, ref, ready) : new Map();
+    const openSet = meta.set(selected);   // um set aberto fica sempre na ordem dele
+    const order = openSet ? new Map(rows.map(({ entry }) => [entry.id, openSet.songs.indexOf(songKey(entry.id))]))
+      : sort === 'set' ? plannedOrder(rows, ref, ready) : new Map();
     for (const row of rows) {
       const { entry } = row;
       row.inDeck = actions.deckOf(entry.id);
@@ -174,18 +182,18 @@ export function createLibraryView(library, root, actions) {
     const showCopies = selected === 'duplicates';
     rows.sort(showCopies
       ? (a, b) => groups.get(a.entry.id) - groups.get(b.entry.id) || byName(a, b)
-      : SORTS[sort === 'match' && !ref ? 'name' : sort].compare);
+      : openSet ? SORTS.set.compare : SORTS[sort === 'match' && !ref ? 'name' : sort].compare);
     shown = rows.map((row) => row.entry.id);
 
-    reference.textContent = hint(ref, showCopies);
-    reference.classList.toggle('is-tip', !ref && !showCopies && sort !== 'set');   // no iPhone, a dica some
-    for (const button of sortBar.children) button.classList.toggle('is-active', button.dataset.sort === sort && !showCopies);
+    reference.textContent = openSet ? `Seu set "${openSet.name}", na ordem que você montou.` : hint(ref, showCopies);
+    reference.classList.toggle('is-tip', !ref && !showCopies && !openSet && sort !== 'set');   // no iPhone, a dica some
+    for (const button of sortBar.children) button.classList.toggle('is-active', button.dataset.sort === sort && !showCopies && !openSet);
     renderListActions(selected, rows);
     pick.render();
     empty.hidden = library.entries.length > 0;
     nothing.hidden = !library.entries.length || rows.length > 0;
     if (!nothing.hidden) nothing.textContent = emptyText(selected);
-    const view = { ref, sort: showCopies ? '' : sort, picking: pick.isActive, showFile: showCopies, queue: actions.queue, canLoad: actions.canLoad };
+    const view = { ref, sort: showCopies ? '' : openSet ? 'set' : sort, picking: pick.isActive, showFile: showCopies, queue: actions.queue, canLoad: actions.canLoad };
     list.replaceChildren(...rows.map((row) => renderRow(row, view)));
   }
 
@@ -210,7 +218,7 @@ export function createLibraryView(library, root, actions) {
   function renderListActions(selected, rows) {
     const narrowed = !['all', 'duplicates', 'failed'].includes(selected) || countFilters(bar.filters) || search.value.trim();
     const canQueue = Boolean(narrowed) && rows.length > 0;
-    const state = [selected, canQueue, meta.list(selected)?.name].join('|');
+    const state = [selected, canQueue, (meta.set(selected) ?? meta.list(selected))?.name].join('|');
     if (state === lastActions) return;
     lastActions = state;
     const queue = document.createElement('button');
@@ -219,7 +227,17 @@ export function createLibraryView(library, root, actions) {
     queue.dataset.icon = 'infinity';
     queue.textContent = 'Pôr estas na fila do Auto DJ';
     queue.addEventListener('click', () => queueSongs(shown));
-    listActions.replaceChildren(...(canQueue ? [queue] : []), ...bar.listActions());
+    const { sets } = meta;
+    const build = document.createElement('button');
+    build.type = 'button';
+    build.className = 'btn btn-chip';
+    build.textContent = meta.set(selected) ? 'Mudar este set' : 'Montar set com estas';
+    build.addEventListener('click', () => {
+      if (meta.set(selected)) { actions.openSet(selected); return; }
+      const { name = 'Set novo' } = meta.list(selected) ?? {};
+      actions.openSet(meta.createSet(sets.some((s) => s.name === name) ? copyName(name, sets.map((s) => s.name)) : name, actions.setOrder(shown.map((id) => library.find(id)))).id);
+    });
+    listActions.replaceChildren(...(canQueue ? [queue, build] : []), ...bar.listActions());
   }
 
   function hint(ref, showCopies) {
@@ -236,7 +254,7 @@ export function createLibraryView(library, root, actions) {
     return 'Playlist vazia. Vá em Todas, toque em Selecionar, escolha as músicas e toque em Playlist.';
   }
 
-  return { open, close, update, markDirty, get isOpen() { return !root.hidden; } };
+  return { open, close, update, markDirty, say, show: (id) => bar.pick(id), get isOpen() { return !root.hidden; } };
 }
 
 function keyOrder(entry) {

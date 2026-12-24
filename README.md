@@ -65,6 +65,11 @@ Abra http://localhost:8000
 | `js/library-filter.js` | Contas da busca, dos filtros e das repetidas |
 | `js/library-meta.js` | O que você diz das músicas: nome, favorita, etiquetas, playlists, vezes tocada |
 | `js/song-sheet.js` | Ficha da música |
+| `js/set-view.js` | Tela Montar set |
+| `js/set-plan.js` | Contas do set: horário de cada música, passagens, fases e sugestões |
+| `js/set-fix.js` | Janela que sugere outra música para uma passagem |
+| `js/drag-order.js` | Arrastar para mudar a ordem (dedo, mouse ou setas) |
+| `css/set.css` | Visual da tela Montar set |
 | `js/song-tags.js` | Artista, álbum e gênero que vêm dentro do arquivo |
 | `js/ask.js` | Janelinha que pede um nome |
 | `css/library.css` | Visual da biblioteca e da ficha |
@@ -271,6 +276,10 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
   Tocar no nome ou nos "…" abre a **ficha**: corrigir nome e artista, etiquetas, analisar de novo e tirar.
   **Selecionar** faz isso com várias. "Pôr estas na fila do Auto DJ" manda a lista aberta, na ordem que combina.
   Uma música conta como tocada depois de 30 s no ar.
+- **Montar set**: escolha as músicas antes da festa e arraste pela alça para mudar a ordem. "Montar para mim" faz um
+  set do tempo que você pedir. O desenho mostra a energia (largura = tempo). Entre duas músicas aparece se a passagem é
+  boa e uma sugestão de técnica; toque nela para trocar a música ou pôr uma no meio. "Tocar no Auto DJ" segue a sua
+  ordem; "Abrir no Pro" põe as duas primeiras nos decks e deixa o set aberto na Biblioteca.
 - Capa da música (se o arquivo tiver): no deck (com um brilho das cores dela no fundo), na biblioteca e no Auto DJ.
 - Endereço próprio (instalável na Tela de Início): https://pemarinho17.github.io/dj-assistido/
 - **Tela Visual** (botão Visual no mixer ou no Auto DJ): só para olhar enquanto toca. Mostra a música que o público está ouvindo e troca sozinha na transição. Tocar na tela volta.

@@ -6,14 +6,14 @@
 //             a tela vira um aviso só, e tocar em QUALQUER lugar traz o som de volta
 
 import { coverImage, peekCover } from './cover-art.js';
-import { formatTime } from './format.js';
+import { formatLong, formatTime } from './format.js';
 import { splitArtist } from './now-playing-view.js';
 import { dayLabel, splitSets } from './play-history.js';
 
 const REFRESH_MS = 400;   // contas e textos: não precisa ser a cada quadro
 
 // env: { library, history, mode(), playing() → deck ou null,
-//        enter(mode), openLibrary(), openHistory(), openVisual(), openCheck() }
+//        enter(mode), openSets(), openLibrary(), openHistory(), openVisual(), openCheck() }
 export function createHome(root, env) {
   const $ = (selector) => root.querySelector(selector);
   const now = $('.home-now');
@@ -55,6 +55,7 @@ export function createHome(root, env) {
     if (deck) renderNow(deck);
     for (const button of root.querySelectorAll('[data-mode]')) button.classList.toggle('is-current', button.dataset.mode === env.mode());
     setText(info.library, librarySummary(env.library.entries));
+    setText(info.sets, setsSummary(env.library.meta.sets));
     setText(info.history, lastSetSummary(env.history.entries));
   }
 
@@ -78,8 +79,12 @@ export function librarySummary(entries) {
   const pending = entries.filter((e) => e.status === 'waiting' || e.status === 'analyzing').length;
   const count = `${entries.length} ${entries.length === 1 ? 'música' : 'músicas'}`;
   if (pending) return `${count}, analisando ${pending}`;
-  const minutes = Math.round(entries.reduce((sum, e) => sum + (e.summary?.duration ?? 0), 0) / 60);
-  return `${count}, ${minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`} de som`;
+  return `${count}, ${formatLong(entries.reduce((sum, e) => sum + (e.summary?.duration ?? 0), 0))} de som`;
+}
+
+export function setsSummary(sets) {
+  if (!sets.length) return 'Escolha a ordem antes da festa';
+  return sets.length === 1 ? `1 set: ${sets[0].name}` : `${sets.length} sets, o último: ${sets.at(-1).name}`;
 }
 
 export function lastSetSummary(entries, at = Date.now()) {
