@@ -243,6 +243,14 @@ export class AutoDj {
     this.queue.push(id);
   }
 
+  // Troca a fila inteira (uma playlist, por exemplo). Devolve quantas entraram.
+  setQueue(ids) {
+    this.queue = ids.filter((id) => !this.isTaken(id));
+    if (!this.isMixing) this.chosenId = null;
+    this.#cancelWaiting();
+    return this.queue.length;
+  }
+
   unqueue(id) {
     this.queue = this.queue.filter((other) => other !== id);
     if (id !== this.chosenId || this.isMixing) return;

@@ -9,12 +9,13 @@
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const VERSION = '1ccd007c8549';
+const VERSION = '99823fdd1f43';
 const FILES = [
   './',
   'index.html',
   'manifest.json',
   'css/icons.css',
+  'css/library.css',
   'css/pro.css',
   'css/stage.css',
   'css/style.css',
@@ -26,6 +27,7 @@ const FILES = [
   'js/analysis-jobs.js',
   'js/analysis-worker.js',
   'js/analyzer.js',
+  'js/ask.js',
   'js/audio-engine.js',
   'js/audio-params.js',
   'js/audio-unlock.js',
@@ -65,6 +67,11 @@ const FILES = [
   'js/key-detect.js',
   'js/keylock-worklet.js',
   'js/kick-phase.js',
+  'js/library-bar.js',
+  'js/library-filter.js',
+  'js/library-meta.js',
+  'js/library-pick.js',
+  'js/library-rows.js',
   'js/library-view.js',
   'js/library.js',
   'js/loudness.js',
@@ -90,8 +97,10 @@ const FILES = [
   'js/set-queue.js',
   'js/set-recorder.js',
   'js/sfx.js',
+  'js/song-sheet.js',
   'js/song-store.js',
   'js/song-strip.js',
+  'js/song-tags.js',
   'js/stage-light.js',
   'js/sync-deck.js',
   'js/taste.js',

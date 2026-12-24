@@ -23,6 +23,7 @@ import { syncDeck } from './sync-deck.js';
 import { alignEntry, alignPlan, alignText } from './beat-align.js';
 import { areInSync, semitones } from './tempo-sync.js';
 import { Library } from './library.js';
+import { LibraryMeta } from './library-meta.js';
 import { createLibraryView } from './library-view.js';
 import { centsOff, compatibility, shiftCamelot } from './compatibility.js';
 import { hasWakeLock } from './wake-lock.js';
@@ -95,7 +96,7 @@ const taste = new Taste();
 const library = new Library(ctx, () => libraryView?.markDirty(), (entry) => {
   const fixed = gridMemory.get(entry.id);   // BPM que você corrigiu numa outra vez
   if (fixed) entry.summary = { ...entry.summary, bpm: fixed.bpm, bpmConfidence: 'alta' };
-});
+}, new LibraryMeta());
 const entryOf = (deck) => library.find(deckEntryIds[deck.label]);
 
 // Tom que o deck está tocando AGORA: acelerar/frear muda o tom (sem keylock).
@@ -182,13 +183,23 @@ async function loadIntoDeck(entry, label) {
   await decksByLabel[label].load(entry.file);
 }
 
+// Ordem de um set com estas músicas, a partir da que está tocando (se ela for uma delas).
+function setOrder(entries) {
+  const deck = referenceDeck();
+  const first = deck && entryOf(deck);
+  return planSet(entries, { first: first?.summary && entries.includes(first) ? first : null }).map((e) => e.id);
+}
+
 const libraryView = createLibraryView(library, $('#library'), {
   reference: referenceInfo,
   deckOf: (id) => (deckEntryIds.A === id ? 'A' : deckEntryIds.B === id ? 'B' : null),
   deckSignature: () => `${deckEntryIds.A}|${deckEntryIds.B}`,
-  setOrder: () => {
-    const deck = referenceDeck();
-    return planSet(library.entries, { first: deck && entryOf(deck)?.summary ? entryOf(deck) : null }).map((e) => e.id);
+  setOrder,
+  heardToday: (entry) => nightMemory.has(entry),
+  // Na ordem que combina. Repetidas e ainda sem análise ficam de fora.
+  queueSongs(ids) {
+    const ready = ids.map((id) => library.find(id)).filter((e) => e?.status === 'ready');
+    return autoDj.setQueue(setOrder(ready));
   },
   savedInfo: () => {
     if (!library.entries.length || library.savedIds.size < library.entries.length) return '';
@@ -522,7 +533,10 @@ function rememberHeard() {
   if (track !== heard.track) Object.assign(heard, { track, since: ctx.currentTime, done: false });
   if (!track || heard.done || ctx.currentTime - heard.since < HEARD_SECONDS) return;
   heard.done = true;
-  if (!autoDj.enabled && entryOf(deck)) nightMemory.mark(entryOf(deck));   // o Auto DJ marca as dele
+  const entry = entryOf(deck);
+  if (!entry) return;
+  library.meta.played(entry.id);
+  if (!autoDj.enabled) nightMemory.mark(entry);   // o Auto DJ marca as dele
 }
 createCueView(cueBus, [deckA, deckB], $('.mixer'), showMessage);
 
@@ -614,6 +628,12 @@ const phoneTabs = setupPhoneTabs($('.phone-tabs'), [deckA, deckB]);
 // --- Atualiza a tela a cada quadro ---
 let wasRunning = false;
 
+// Você corrigiu o nome na biblioteca? O deck mostra o novo.
+function syncName(deck) {
+  const entry = entryOf(deck);
+  if (entry && !deck.isLoading && deck.file?.name === entry.file.name) deck.name = entry.name;
+}
+
 // Correções de grade: guarda as que você acabou de fazer e reaplica as antigas.
 function rememberGrid(deck) {
   const id = deckEntryIds[deck.label];
@@ -639,7 +659,7 @@ const startRecords = createStartRecords($('#start-overlay'), library);
 // --- O que não pode parar se a tela parar ---
 const CLOCK_MS = 100;
 startClock(CLOCK_MS, () => {
-  for (const deck of [deckA, deckB]) rememberGrid(deck);
+  for (const deck of [deckA, deckB]) { syncName(deck); rememberGrid(deck); }
   autoDj.tick();
   observeHistory();
   rememberHeard();

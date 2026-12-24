@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="css/stage.css">
   <link rel="stylesheet" href="css/icons.css">
   <link rel="stylesheet" href="css/pro.css">
+  <link rel="stylesheet" href="css/library.css">
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -55,7 +56,7 @@
       <button class="btn home-link" type="button" data-go="openVisual" data-icon="visual"><span><b>Tela Visual</b><small>Só a capa, sem botões</small></span></button>
       <button class="btn home-link" type="button" data-go="openCheck" data-icon="check"><span><b>Checar a festa</b><small>O que conferir antes</small></span></button>
     </div>
-    <p class="app-version">Versão 22/12, nº 9.9</p>
+    <p class="app-version">Versão 22/12, nº 10.0</p>
   </div>
 
   <main class="app">
@@ -400,16 +401,22 @@
         <input class="file-input library-add-input" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.mp4,.wav,.aif,.aiff,.flac,.caf,.ogg,.oga,.opus,.webm">
       </label>
       <button class="btn open-history" type="button" data-icon="history">Histórico</button>
-      <button class="btn library-clear" type="button" data-icon="trash" aria-label="Tirar todas as músicas da biblioteca">Limpar</button>
+      <button class="btn library-pick" type="button" data-icon="check">Selecionar</button>
       <button class="btn library-close" type="button" data-icon="close">Fechar</button>
     </header>
+    <div class="library-lists" aria-label="Listas"></div>
     <div class="library-toolbar">
-      <input class="library-search" type="search" placeholder="Buscar música" aria-label="Buscar música">
+      <input class="library-search" type="search" placeholder="Nome, artista, tom, BPM…" aria-label="Buscar música">
+      <button class="btn library-filter-toggle" type="button" data-icon="sliders" aria-expanded="false">Filtros</button>
       <div class="library-sort" aria-label="Ordenar por"></div>
     </div>
-    <p class="library-reference"></p>
+    <div class="library-filters" hidden></div>
+    <div class="library-about"><p class="library-reference"></p><div class="library-list-actions"></div></div>
     <ol class="library-list"></ol>
+    <p class="library-nothing" hidden></p>
     <p class="library-empty">Toque em <b>Adicionar músicas</b> e selecione várias de uma vez (no app Arquivos, toque em "Selecionar"). O app descobre o BPM, o tom e a energia de cada uma, e guarda tudo neste aparelho para a próxima vez.</p>
+    <div class="library-pick-bar" hidden></div>
+    <p class="library-toast" role="status" hidden></p>
   </section>
 </body>
 </html>

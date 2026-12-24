@@ -21,21 +21,21 @@ export async function extractCover(file) {
   return null;
 }
 
-async function readBytes(file, start, length) {
+export async function readBytes(file, start, length) {
   const end = Math.min(file.size, start + length);
   if (start >= end) return new Uint8Array(0);
   return new Uint8Array(await file.slice(start, end).arrayBuffer());
 }
 
-function text(bytes, start, end) {
+export function text(bytes, start, end) {
   let out = '';
   for (let i = start; i < end && i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
   return out;
 }
 
-const u32 = (b, i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
-const u24 = (b, i) => (b[i] << 16) | (b[i + 1] << 8) | b[i + 2];
-const syncsafe = (b, i) => (b[i] << 21) | (b[i + 1] << 14) | (b[i + 2] << 7) | b[i + 3];
+export const u32 = (b, i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+export const u24 = (b, i) => (b[i] << 16) | (b[i + 1] << 8) | b[i + 2];
+export const syncsafe = (b, i) => (b[i] << 21) | (b[i + 1] << 14) | (b[i + 2] << 7) | b[i + 3];
 
 // O tipo real vem dos primeiros bytes (mais confiável que o texto da etiqueta).
 function sniffMime(bytes) {
@@ -70,7 +70,7 @@ async function fromId3(file) {
 }
 
 // "Unsynchronisation": o gravador põe um 0 depois de cada 0xFF. Aqui desfaz.
-function undoUnsync(bytes) {
+export function undoUnsync(bytes) {
   const out = new Uint8Array(bytes.length);
   let n = 0;
   for (let i = 0; i < bytes.length; i++) {
@@ -121,7 +121,7 @@ function id3Frames(rawTag, version, flags) {
 }
 
 // Depois de um quadro vem outro quadro (letras maiúsculas), zeros ou o fim.
-function nextLooksValid(tag, pos) {
+export function nextLooksValid(tag, pos) {
   if (pos === tag.length) return true;
   if (pos > tag.length) return false;
   if (tag[pos] === 0) return true;
@@ -192,7 +192,7 @@ async function fromMp4(file) {
 }
 
 // Anda pelos átomos do arquivo lendo só os cabeçalhos; devolve o conteúdo do pedido.
-async function findTopAtom(file, wanted) {
+export async function findTopAtom(file, wanted) {
   let pos = 0;
   for (let guard = 0; guard < 1000 && pos + 8 <= file.size; guard++) {
     const h = await readBytes(file, pos, 16);
@@ -209,7 +209,7 @@ async function findTopAtom(file, wanted) {
 }
 
 // Procura um filho direto dentro de [start, end) de um bloco já lido.
-function childAtom(bytes, start, end, wanted) {
+export function childAtom(bytes, start, end, wanted) {
   let pos = start;
   while (pos + 8 <= end) {
     const size = u32(bytes, pos);

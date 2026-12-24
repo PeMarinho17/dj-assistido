@@ -604,6 +604,80 @@ await test('Modo Fácil: a fila manda, e a previsão se cumpre', async () => {
   check(await page.isVisible('#library .btn-load-deck') && !await page.isVisible('#library .btn-queue'), 'A / B no Pro');
   await context.close();
 });
+// Biblioteca: tudo que você organiza tem que continuar lá depois de fechar o app.
+await test('biblioteca: favoritas, nome, playlists, filtros, seleção e reabrir', async () => {
+  const { context, page } = await openApp({ mode: 'pro' });
+  await page.setInputFiles('#library input[type=file]', SONGS);
+  await allReady(page, 3);
+  await page.click('#open-library');
+  const row = (name) => page.locator('.track-row', { hasText: name });
+  const chip = (text) => page.locator('.library-lists .btn', { hasText: text });
+  const names = () => page.locator('.track-title').allTextContents();
+  const waitRows = (count) => page.waitForFunction((n) => document.querySelectorAll('.track-row').length === n, count);
+  // Favorita e ficha.
+  await row('Casa').locator('.btn-star').click();
+  await chip('Favoritas').click(); await waitRows(1);
+  await row('Casa').locator('.track-more').click();
+  await page.locator('.sheet-fields input').first().fill('Casa Nova'); await page.locator('.sheet-fields input').nth(1).fill('DJ Tal');
+  await page.locator('.song-sheet .btn', { hasText: 'Pronto' }).click();
+  await page.waitForFunction(() => dj.library.entries.some((e) => e.name === 'DJ Tal - Casa Nova'));
+  await chip('Todas').click(); await waitRows(3);
+  // Busca pelo artista e filtro de BPM.
+  await page.fill('.library-search', 'dj tal'); await waitRows(1); await page.fill('.library-search', ''); await waitRows(3);
+  await page.click('.library-filter-toggle');
+  await page.locator('.filter-group .btn', { hasText: '120 a 129' }).click(); await waitRows(3);
+  await page.locator('.filter-group .btn', { hasText: 'Nunca tocou' }).click(); await waitRows(3);
+  await page.locator('.filter-footer .btn', { hasText: 'inteligente' }).click();
+  await page.fill('.ask input', 'Novinhas'); await page.keyboard.press('Enter');
+  await chip('Novinhas 3').waitFor();
+  await page.evaluate(() => dj.library.meta.played(dj.library.entries[0].id));
+  await chip('Novinhas 2').waitFor();
+  // Selecionar duas e criar playlist.
+  await chip('Todas').click(); await waitRows(3);
+  await page.click('.library-pick');
+  await row('Baile').click(); await row('Pista').click();
+  await page.locator('.pick-actions .btn', { hasText: /^Playlist$/ }).click();
+  await page.fill('.ask input', 'Festa'); await page.keyboard.press('Enter');
+  await chip('Festa 2').click(); await waitRows(2);
+  check(!await page.isVisible('.library-pick-bar'), 'seleção continuou aberta');
+  // Playlist inteira para a fila do Auto DJ.
+  await page.click('.library-queue-all');
+  check(await page.evaluate(() => dj.autoDj.queuedIds.length) === 2, 'fila');
+  // O deck mostra o nome corrigido, também depois de reabrir.
+  await page.reload(); await page.click('#start-pro'); await allReady(page, 3);
+  await page.click('#open-library'); await chip('Festa 2').waitFor(); await chip('Favoritas 1').click(); await waitRows(1);
+  check((await names())[0] === 'Casa Nova', await names());
+  await row('Casa Nova').locator('[data-load=A]').click();
+  await page.waitForFunction(() => dj.deckA.isLoaded && dj.deckA.name === 'DJ Tal - Casa Nova', null, { timeout: 20000 });
+  // Num deck não dá para tirar; as outras saem com dois toques, e a playlist sabe.
+  await page.click('#open-library'); await chip('Todas').click(); await waitRows(3);
+  await page.click('.library-pick'); await page.locator('.pick-actions .btn', { hasText: 'Todas' }).click();
+  const remove = page.locator('.pick-actions .btn').last();
+  await remove.click(); await waitRows(3); await remove.click(); await waitRows(1);
+  await chip('Festa 0').waitFor();
+  // Analisar de novo termina sozinho.
+  await page.evaluate(() => dj.library.reanalyze([dj.library.entries[0].id]));
+  await allReady(page, 1);
+  await context.close();
+});
+await test('tela: biblioteca cabe no iPad, iPad mini e iPhone, com ficha e seleção', async () => {
+  for (const [width, height] of [[1210, 834], [1133, 744], [834, 1210], [393, 852], [375, 667], [852, 393]]) {
+    const { context, page } = await openApp({ mode: 'pro', viewport: { width, height } });
+    await page.setInputFiles('#library input[type=file]', SONGS);
+    await page.evaluate(() => { for (let i = 0; i < 9; i++) dj.library.meta.createList(`Playlist ${i}`); });
+    await page.click('#open-library'); await page.locator('.track-row').first().waitFor();
+    const fits = () => page.evaluate(() => {
+      const visible = [...document.querySelectorAll('#library .btn, .sheet .btn')].filter((b) => b.offsetParent && !b.closest('.library-lists, .library-sort, .pick-actions, .library-list'));
+      return [...visible].filter((b) => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 0.5; }).map((b) => b.textContent)
+        .concat(document.documentElement.scrollWidth > innerWidth ? ['página larga'] : []);
+    });
+    check(!(await fits()).length, `${width}: ${await fits()}`);
+    check(await page.evaluate(() => document.querySelector('.library-list').clientHeight) > (height < 500 ? 40 : 200), `${width}: lista espremida`);
+    await page.locator('.track-info').first().click();
+    check(!(await fits()).length, `${width} ficha: ${await fits()}`);
+    await context.close();
+  }
+});
 // Instalado na Tela de Início, o iPad desconta a barra de status e a de baixo.
 await test('tela: mixer inteiro à vista com o app instalado (área segura do iPad)', async () => {
   for (const [width, height, top, bottom] of [[1210, 834, 24, 20], [1180, 820, 24, 20], [1133, 744, 24, 20], [1376, 1032, 24, 20], [834, 1210, 24, 20], [1210, 834, 40, 34]]) {

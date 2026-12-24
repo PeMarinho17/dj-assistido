@@ -49,14 +49,14 @@ export async function saveSong(id, file) {
   return ok;
 }
 
+// [{ file, addedAt }], na ordem em que foram adicionadas.
 export async function loadSongs() {
   const { ok, value } = await run('readonly', (store) => store.getAll());
   if (!ok) return [];
-  return value.sort((a, b) => a.addedAt - b.addedAt).map((song) => song.file);
+  return value.sort((a, b) => a.addedAt - b.addedAt);
 }
 
 export const removeSong = (id) => run('readwrite', (store) => store.delete(id));
-export const clearSongs = () => run('readwrite', (store) => store.clear());
 
 // Espaço usado pelo app em MB (null se o navegador não conta).
 export async function usedMegabytes() {

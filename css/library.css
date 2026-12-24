@@ -1,0 +1,102 @@
+/* Biblioteca: listas, filtros, seleção e ficha da música.
+   A lista de músicas em si (.track-row) está no style.css. */
+
+.library-lists { display: flex; gap: 8px; flex: none; overflow-x: auto; scrollbar-width: none; }
+.library-lists .btn { flex: none; min-height: 44px; }
+.library-new-list { background: transparent; }
+.library-filter-toggle { flex: none; min-height: 52px; }
+.library-filter-toggle.is-active, .library-pick.is-active { background: var(--on); color: var(--on-text); }
+.library-search { min-width: 200px; }
+.library-sort { overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.library-sort .btn-chip { flex: none; padding: 0 12px; }
+
+.library-filters { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 16px; background: var(--panel); max-height: 45vh; overflow-y: auto; }
+.library-filters[hidden] { display: none; }
+.filter-group, .filter-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.filter-label { width: 74px; font-weight: 700; color: var(--muted); }
+.filter-group .btn, .filter-footer .btn { min-height: 44px; }
+.filter-footer { justify-content: flex-end; }
+
+.library-about { display: flex; align-items: center; gap: 12px; }
+.library-about .library-reference { flex: 1; min-width: 0; }
+.library-list-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.library-list-actions .btn { min-height: 44px; }
+.library-queue-all { color: var(--text); }
+.library-nothing { margin: 32px auto; max-width: 460px; text-align: center; color: var(--muted); font-size: 1.05rem; line-height: 1.5; }
+.library-nothing:not([hidden]) { flex: 100; }
+
+/* Linha: tocar no nome abre a ficha */
+.track-row .track-info { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.track-details { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.track-extra { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 0.82rem; color: var(--muted); }
+.track-extra span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track-about { color: var(--text); }
+.track-row .btn-star, .track-row .track-more { width: 44px; min-height: 48px; padding: 0; background: transparent; border-color: transparent; box-shadow: none; color: var(--dim); }
+.btn-star.is-on, .track-row .btn-star.is-on { color: var(--warn); }
+.track-row.is-picked { background: color-mix(in srgb, var(--deck-a) 26%, var(--panel)); }
+.track-pick { grid-column: span 4; justify-self: end; margin-right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--dim); }
+.track-pick[data-icon] { border: 0; background: var(--deck-a); -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+
+.library-pick-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px; background: var(--raised); }
+.library-pick-bar[hidden] { display: none; }
+.pick-count { flex: none; min-width: 108px; }
+.pick-actions { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.pick-actions .btn { flex: none; min-height: 48px; padding: 0 12px; color: var(--text); }
+.pick-actions .btn[hidden] { display: none; }
+
+.library-toast {
+  position: absolute; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 84px); transform: translateX(-50%);
+  margin: 0; padding: 12px 18px; width: max-content; max-width: min(620px, calc(100vw - 28px)); border-radius: 14px;
+  background: #2b2615; border: 1px solid rgba(255, 200, 69, 0.4); color: var(--warn); box-shadow: 0 18px 50px -12px #000; pointer-events: none;
+}
+
+/* Ficha da música e perguntas rápidas */
+.sheet {
+  width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto;
+  padding: 20px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 24px; background: #1a1822; color: var(--text);
+  box-shadow: 0 30px 90px -20px #000;
+}
+.sheet::backdrop { background: rgba(5, 4, 9, 0.7); }
+.sheet h3 { margin: 18px 0 8px; font-size: 1rem; outline: none; }
+.ask h3 { margin-top: 0; font-size: 1.15rem; }
+.sheet-input {
+  width: 100%; height: 50px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--raised); color: inherit;
+  font: inherit; font-size: 1.05rem; user-select: text; -webkit-user-select: text;
+}
+.sheet-input:focus { outline: 2px solid var(--deck-a); }
+.sheet-header { display: flex; gap: 16px; align-items: center; }
+.sheet-cover { flex: none; width: 116px; height: 116px; border-radius: 16px; object-fit: cover; outline: none; }
+.sheet-fields { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.sheet-fields label { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 8px; color: var(--muted); font-size: 0.9rem; }
+.sheet-fields .sheet-input { color: var(--text); }
+.song-sheet > .btn-star { margin-top: 14px; min-height: 46px; }
+.sheet-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sheet-chips .btn { min-height: 44px; }
+.ask .sheet-chips { margin-bottom: 12px; }
+.sheet-facts { display: grid; grid-template-columns: 90px 1fr 90px 1fr; gap: 8px 12px; margin: 20px 0 0; font-size: 0.92rem; }
+.sheet-facts dt { color: var(--muted); }
+.sheet-facts dd { margin: 0; overflow-wrap: anywhere; }
+.sheet-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.sheet-actions .btn { min-height: 50px; padding: 0 16px; }
+
+@media (max-width: 700px), (max-height: 500px) {
+  .track-extra { display: none; }
+  .track-row .btn-star { grid-area: star; width: 38px; height: 0; min-height: 100%; }
+  .track-row .track-more { grid-area: more; width: 38px; height: 0; min-height: 100%; }
+  .track-pick { grid-column: a-start / star-end; grid-row: 1 / 3; }
+  .library-search { flex: 1 1 60%; min-width: 0; }
+  .library-filter-toggle { min-height: 46px; padding: 0 12px; }
+  .library-about { flex-wrap: wrap; gap: 6px; }
+  .library-about .library-reference { flex-basis: 100%; }
+  .filter-label { width: 100%; }
+  .library-about .library-reference.is-tip { display: none; }
+  .library-about:not(:has(.btn, .library-reference:not(.is-tip))) { display: none; }
+  .pick-actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .library-pick-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+  .sheet { padding: 16px; }
+  .sheet-cover { width: 76px; height: 76px; border-radius: 12px; }
+  .sheet-fields label { grid-template-columns: 54px 1fr; }
+  .sheet-facts { grid-template-columns: 90px 1fr; }
+  .sheet-actions { gap: 8px; }
+  .song-sheet .sheet-actions .btn { padding: 0 10px; font-size: 0.86rem; }
+}

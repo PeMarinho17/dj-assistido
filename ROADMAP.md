@@ -128,7 +128,16 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Corrigido: mexer na quantidade ou no tamanho do TRANS tirava o picotado do ritmo
 - Decisão: o quadro ficou no lugar da fileira de tamanhos e do fader de quantidade (faz os dois com um dedo)
 - Fora: zoom vertical (a onda já usa a altura toda) e regiões de voz (precisaria separar a voz da música)
-- Próxima: etapa 7, Biblioteca
+
+## V10, etapa 7: Biblioteca (10.0) ✅
+- ✅ Favoritas, etiquetas, playlists, playlists inteligentes, repetidas e músicas que não abriram
+- ✅ Busca e filtros combinados; ordem por artista, mais novas e mais tocadas
+- ✅ Ficha da música: corrigir nome e artista, analisar de novo, vezes tocada; e o mesmo para várias
+- ✅ Artista, álbum e gênero lidos de dentro do arquivo (MP3, M4A, FLAC)
+- Decisão: os arquivos de música nunca são alterados; o que você organiza fica no aparelho (localStorage, `dj-library-meta`)
+- Decisão: tirar uma música agora pede dois toques, e "Limpar" virou Selecionar → Todas → Tirar
+- Fora: pastas (a playlist faz o mesmo papel) e cópia das playlists entre iPad e iPhone (precisaria de conta na nuvem)
+- Próxima: etapa 8, montar o set antes da festa
 
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido

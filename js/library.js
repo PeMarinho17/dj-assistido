@@ -1,19 +1,22 @@
 // Biblioteca: a lista de músicas que você adicionou e a fila de análise.
 // Analisa UMA música por vez (memória do iPad) e avisa a tela a cada mudança.
 //
-// Cada item: { id, file, name, status, summary }
+// Cada item: { id, file, name, status, summary, cover, tags }
 //   status: 'waiting' (na fila) · 'analyzing' · 'ready' · 'error'
 //   summary: resultado do track-analyzer (BPM, tom, energia, drop…)
 
 import { fileKey, loadAnalysis, saveAnalysis } from './analysis-cache.js';
 import { coverFor } from './cover-art.js';
 import { trackNameFromFile } from './format.js';
-import { clearSongs, loadSongs, removeSong, saveSong } from './song-store.js';
+import { loadSongs, removeSong, saveSong } from './song-store.js';
+import { readTags } from './song-tags.js';
 import { ANALYSIS_VERSION, analyzeFile } from './track-analyzer.js';
 
 export class Library {
   // onReady(entry): chamado quando uma análise fica pronta (corrige a grade salva)
-  constructor(ctx, onChange, onReady = () => {}) {
+  // meta: o que você disse sobre cada música (ver library-meta.js)
+  constructor(ctx, onChange, onReady, meta) {
+    this.meta = meta;
     this.ctx = ctx;
     this.onChange = onChange;
     this.onReady = onReady;
@@ -32,7 +35,9 @@ export class Library {
 
   // Traz de volta as músicas guardadas na última vez. Devolve quantas.
   async restore() {
-    const files = await loadSongs();
+    const songs = await loadSongs();
+    const files = songs.map((song) => song.file);
+    for (const { file, addedAt } of songs) this.meta.added(fileKey(file), addedAt);
     for (const file of files) this.savedIds.add(fileKey(file));
     if (files.length) this.addFiles(files);
     // Cópias do mesmo arquivo, de versões antigas do app: fica uma só guardada.
@@ -44,17 +49,15 @@ export class Library {
     return this.entries.length;
   }
 
-  remove(id) {
-    this.entries = this.entries.filter((e) => e.id !== id);
-    this.savedIds.delete(id);
-    removeSong(id);
-    this.onChange();
-  }
+  remove(id) { this.removeMany([id]); }
 
-  clear() {
-    this.entries = [];
-    this.savedIds.clear();
-    clearSongs();
+  removeMany(ids) {
+    const gone = new Set(ids);
+    this.entries = this.entries.filter((e) => !gone.has(e.id));
+    for (const id of gone) {
+      this.savedIds.delete(id);
+      removeSong(id);
+    }
     this.onChange();
   }
 
@@ -73,17 +76,46 @@ export class Library {
       let entry = this.#findFile(file);
       if (!entry) {
         const id = fileKey(file);
-        entry = { id, file, name: trackNameFromFile(file.name), status: 'waiting', summary: null };
+        entry = { id, file, name: this.#nameOf(id, file), status: 'waiting', summary: null };
+        this.meta.added(id);
         this.entries.push(entry);
         this.#save(entry);
         // Capa: lida à parte (é rápida) e a tela atualiza quando chega.
         coverFor(file).then((cover) => { entry.cover = cover; if (cover) this.onChange(); });
+        readTags(file).then((tags) => { entry.tags = tags; this.onChange(); });
       }
       added.push(entry);
     }
     this.onChange();
     this.#work();
     return added;
+  }
+
+  // O nome que você corrigiu, ou o do arquivo.
+  #nameOf(id, file) {
+    const { title, artist } = this.meta.song(id);
+    if (!title) return trackNameFromFile(file.name);
+    return artist ? `${artist} - ${title}` : title;
+  }
+
+  rename(id, { title, artist }) {
+    const entry = this.find(id);
+    if (!entry || !title) return;
+    this.meta.update(id, { title, artist });
+    entry.name = this.#nameOf(id, entry.file);
+    this.onChange();
+  }
+
+  // Analisa de novo, sem usar o resultado guardado.
+  reanalyze(ids) {
+    for (const id of ids) {
+      const entry = this.find(id);
+      if (!entry || entry.status === 'waiting' || entry.status === 'analyzing') continue;
+      entry.status = 'waiting';
+      entry.fresh = true;
+    }
+    this.onChange();
+    this.#work();
   }
 
   // O mesmo arquivo pode voltar com outra data (o iPhone faz isso ao escolher de
@@ -107,7 +139,8 @@ export class Library {
         entry.status = 'analyzing';
         this.onChange();
         try {
-          const cached = await loadAnalysis(entry.id);
+          const cached = entry.fresh ? null : await loadAnalysis(entry.id);
+          entry.fresh = false;
           entry.summary = cached && cached.version === ANALYSIS_VERSION
             ? cached
             : await analyzeFile(entry.file, this.ctx);

@@ -59,6 +59,15 @@ Abra http://localhost:8000
 | `js/analysis-cache.js` | Guarda as análises no aparelho (IndexedDB) |
 | `js/library.js` | Lista de músicas e fila de análise (uma por vez) |
 | `js/library-view.js` | Tela da biblioteca (busca, ordenar, carregar no A/B) |
+| `js/library-rows.js` | Cada linha da lista de músicas |
+| `js/library-bar.js` | Listas (Favoritas, Repetidas, playlists) e painel de filtros |
+| `js/library-pick.js` | Selecionar várias e mexer em todas de uma vez |
+| `js/library-filter.js` | Contas da busca, dos filtros e das repetidas |
+| `js/library-meta.js` | O que você diz das músicas: nome, favorita, etiquetas, playlists, vezes tocada |
+| `js/song-sheet.js` | Ficha da música |
+| `js/song-tags.js` | Artista, álbum e gênero que vêm dentro do arquivo |
+| `js/ask.js` | Janelinha que pede um nome |
+| `css/library.css` | Visual da biblioteca e da ficha |
 | `js/auto-dj-plan.js` | Contas do Auto DJ: quanto tocar de cada música e onde sair |
 | `js/transition-styles.js` | As 8 técnicas de transição (receitas tempo a tempo) e a escolha pelo contexto |
 | `js/transition-planner.js` | Planeja a transição: qual técnica, quando, de onde a nova entra (casando o drop) |
@@ -257,6 +266,11 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
 - Botão ou aba **branca** = o que está escolhido.
 - Fonte: Archivo, guardada em `fonts/` (funciona sem internet).
 - Ícones desenhados no lugar de emojis (ficam iguais no iPad e no PC).
+- **Biblioteca**: busca por nome, artista, etiqueta, tom ("8A") ou BPM; filtros que se somam; favoritas (estrela);
+  playlists e playlists inteligentes (salvam os filtros e se atualizam sozinhas); aviso de músicas repetidas.
+  Tocar no nome ou nos "…" abre a **ficha**: corrigir nome e artista, etiquetas, analisar de novo e tirar.
+  **Selecionar** faz isso com várias. "Pôr estas na fila do Auto DJ" manda a lista aberta, na ordem que combina.
+  Uma música conta como tocada depois de 30 s no ar.
 - Capa da música (se o arquivo tiver): no deck (com um brilho das cores dela no fundo), na biblioteca e no Auto DJ.
 - Endereço próprio (instalável na Tela de Início): https://pemarinho17.github.io/dj-assistido/
 - **Tela Visual** (botão Visual no mixer ou no Auto DJ): só para olhar enquanto toca. Mostra a música que o público está ouvindo e troca sozinha na transição. Tocar na tela volta.
