@@ -12,6 +12,7 @@ import { ChannelStrip } from './channel-strip.js';
 import { trackNameFromFile } from './format.js';
 import { HOT_CUE_COUNT, wrapInLoop } from './deck-tools.js';
 import { detectSections, lowLevelsFrom } from './track-sections.js';
+import { voiceRegions } from './voice-regions.js';
 
 // Separado do da biblioteca: carregar um deck não espera a fila de músicas.
 export const analyzer = new Analyzer();
@@ -40,6 +41,7 @@ export class Deck {
 
     this.buffer = null;
     this.waveform = null;  // dados para desenhar (ver waveform-data.js)
+    this.voice = null;     // onde tem voz: { chances, regions } (chega um pouco depois da música)
     this.name = '';
     this.isLoading = false;
     this.isAnalyzing = false;
@@ -239,6 +241,7 @@ export class Deck {
       // Tudo de uma vez: o deck nunca fica com pedaços de duas músicas.
       this.buffer = buffer;
       this.waveform = waveform;
+      this.voice = null;
       this.loudnessDb = loudnessDb; // para o auto-ganho
       this.name = trackNameFromFile(file.name);
       this.file = file; // para a capa (cover-art.js)
@@ -253,11 +256,22 @@ export class Deck {
       this.nudge = 1;
       this.#updateKeylock();
       this.hotCues = emptyCues();
+      this.#findVoice(buffer);
     } finally {
       if (ticket === this.loadTicket) {
         this.isLoading = false;
         this.isAnalyzing = false;
       }
+    }
+  }
+
+  // Não segura o carregamento: a música já toca e o desenho da voz aparece depois.
+  async #findVoice(buffer) {
+    try {
+      const chances = await analyzer.run('voice', buffer, { onlyWorker: true });
+      if (chances && this.buffer === buffer) this.voice = { chances, regions: voiceRegions(chances) };
+    } catch (error) {
+      console.warn('Não deu para achar a voz', error);   // a música toca mesmo assim
     }
   }
 
@@ -337,7 +351,7 @@ export class Deck {
     this.loadTicket += 1;        // se estava carregando outra, desiste dela
     this.isLoading = false;
     this.isAnalyzing = false;
-    for (const field of ['buffer', 'waveform', 'loudnessDb', 'name', 'file', 'tempo', 'grid', 'rate', 'gridTouched']) {
+    for (const field of ['buffer', 'waveform', 'voice', 'loudnessDb', 'name', 'file', 'tempo', 'grid', 'rate', 'gridTouched']) {
       this[field] = other[field];
     }
     this.hotCues = other.hotCues.map((cue) => (cue ? { ...cue } : null));

@@ -8,7 +8,8 @@
 // O que tira nota:
 //   - buraco: o volume (ou uma das bandas) cai abaixo do normal das duas;
 //   - estufa: as duas somadas ficam altas demais;
-//   - duas vozes: médios das duas cheios ao mesmo tempo;
+//   - duas vozes: gente cantando nas duas ao mesmo tempo (voice-detect.js). Se
+//     ainda não sabemos onde tem voz, vale "médios das duas cheios";
 //   - a nova chega na troca e não segura a pista sozinha.
 
 import { beatTime } from './beatgrid.js';
@@ -22,15 +23,22 @@ const OK_DIP_DB = 3.5;
 const OK_BAND_DIP_DB = 5;
 const OK_BUMP_DB = 2.5;
 const BUILD_DIP_DB = 6;         // a intro que prepara o drop pode ser mais vazia (é a tensão)
+const TWO_VOICES = 3;           // duas pessoas cantando pesa o triplo de "duas cheias"…
+const FAINT_VOICE = 2;          // …uma cantando baixinho por trás da outra também confunde…
+const LOUD = 0.16;              // as duas a menos de 8 dB do normal
+const FAINT = 0.02;             // a mais baixa ainda se ouve (17 dB abaixo)
+const NO_VOICES = 0.3;          // …e voz com batida, ou batida com batida, quase nada
+const BUSY_VOICES = 0.2;        // vozes juntas em mais de 1/5 do trecho: a nova espera atrás
 const cache = new WeakMap();   // grade → energia por meio tempo
 
 // Energia (potência) de cada banda em cada meio tempo da música.
 export function beatEnergy(deck) {
   const { grid, waveform } = deck;
   if (!grid || !waveform?.bands) return null;
-  if (cache.has(grid)) return cache.get(grid);
+  const known = cache.get(grid);
+  if (known && known.voice === (deck.voice ?? null)) return known;
   const count = Math.max(1, Math.floor((deck.duration - grid.firstBeat) / (grid.period * STEP)));
-  const energy = { count };
+  const energy = { count, voice: deck.voice ?? null, sings: singsAt(deck, count) };
   for (const band of BANDS) {
     const source = waveform.bands[band];
     const out = new Float32Array(count);
@@ -49,6 +57,18 @@ export function beatEnergy(deck) {
   return energy;
 }
 
+// Em cada meio tempo, tem voz? (null = ainda não sabemos)
+function singsAt(deck, count) {
+  if (!deck.voice) return null;
+  const out = new Uint8Array(count);
+  for (const { start, end } of deck.voice.regions) {
+    for (let i = Math.max(0, Math.ceil(beatOf(deck.grid, start) / STEP)); i < count && beatTime(deck.grid, i * STEP) < end; i++) out[i] = 1;
+  }
+  return out;
+}
+
+const beatOf = (grid, time) => (time - grid.firstBeat) / grid.period;
+
 // Nota (0 a 1) da opção. option: { style, outPoint, toOffset, lengthBeats, swapBeat,
 // anchor, dropLanding, buildBeats, busy, clash }; fold = tempos da nova por tempo da que sai.
 export function rehearse(from, to, option, fold = 1) {
@@ -59,8 +79,17 @@ export function rehearse(from, to, option, fold = 1) {
     option.clash, (from.trimDb - to.trimDb).toFixed(1), fold].join('|');
   // A memória fica na música que entra e vale enquanto a que sai for a mesma.
   if (b.memoFor !== a) { b.memo.clear(); b.memoFor = a; }
-  if (!b.memo.has(key)) b.memo.set(key, Math.exp(-cost(a, b, from, to, option, fold)));
+  if (!b.memo.has(key)) b.memo.set(key, Math.exp(-cost(a, b, from, to, option, fold).total));
   return b.memo.get(key);
+}
+
+// Quantos tempos da mistura têm voz nas duas, altas o bastante para brigar.
+// null = ainda não sabemos onde tem voz.
+export function voicesTogether(from, to, option, fold = 1) {
+  const a = beatEnergy(from);
+  const b = beatEnergy(to);
+  if (!a?.sings || !b?.sings) return null;
+  return cost(a, b, from, to, option, fold).voices * STEP;
 }
 
 function cost(a, b, from, to, option, fold) {
@@ -73,6 +102,8 @@ function cost(a, b, from, to, option, fold) {
   const steps = Math.round((option.lengthBeats + AFTER_BEATS) / STEP);
   const levels = { low: new Float32Array(steps), mid: new Float32Array(steps), high: new Float32Array(steps) };
   let clash = 0;
+  let voices = 0;
+  const heardVoices = a.sings && b.sings;
   const midRef = Math.min(a.midRef * gainA, b.midRef * gainB);
 
   for (let i = 0; i < steps; i++) {
@@ -90,7 +121,14 @@ function cost(a, b, from, to, option, fold) {
       levels[band][i] = pa + pb;
       if (band === 'mid') { midA = pa; midB = pb; }
     }
-    if (Math.min(midA, midB) > 0.16 * midRef) clash++;   // as duas a menos de 8 dB do normal
+    const weaker = Math.min(midA, midB);
+    const both = heardVoices && a.sings[ia] && b.sings[ib];
+    if (weaker > LOUD * midRef) {
+      if (both) voices++;
+      clash += both ? TWO_VOICES : heardVoices ? NO_VOICES : 1;
+    } else if (both && weaker > FAINT * midRef) {
+      clash += FAINT_VOICE;
+    }
   }
 
   let total = 0;
@@ -115,7 +153,7 @@ function cost(a, b, from, to, option, fold) {
     const worst = Math.max(...windows(levels[band], 8).map((p, i) => ref - db(p) - waiting(i, 8)));
     total += 0.05 * Math.max(0, worst - OK_BAND_DIP_DB);
   }
-  return total + (0.5 * clash) / steps;
+  return { total: total + (0.5 * clash) / steps, voices };
 }
 
 // As duas têm voz/synth cheios na maior parte do trecho juntas? Então a nova
@@ -127,12 +165,16 @@ export function isBusy(from, to, outPoint, toOffset, beats, fold = 1) {
   const startA = (outPoint - from.grid.firstBeat) / from.grid.period;
   const startB = (toOffset - to.grid.firstBeat) / to.grid.period;
   let both = 0;
+  let sung = 0;
   for (let beat = 0; beat < beats; beat++) {
-    const pa = a.mid[Math.round((startA + beat) / STEP)] ?? 0;
-    const pb = b.mid[Math.round((startB + beat * fold) / STEP)] ?? 0;
+    const ia = Math.round((startA + beat) / STEP);
+    const ib = Math.round((startB + beat * fold) / STEP);
+    const pa = a.mid[ia] ?? 0;
+    const pb = b.mid[ib] ?? 0;
+    if (a.sings?.[ia] && b.sings?.[ib]) sung++;
     if (pa > 0.35 * a.midRef && pb > 0.35 * b.midRef) both++;
   }
-  return both > beats * 0.4;
+  return both > beats * 0.4 || sung > beats * BUSY_VOICES;
 }
 
 function volumes(state) {

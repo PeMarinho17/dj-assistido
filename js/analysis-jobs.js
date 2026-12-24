@@ -4,6 +4,7 @@
 import { detectTempo } from './bpm-detect.js';
 import { measureLoudness } from './loudness.js';
 import { summarize } from './track-analyzer.js';
+import { detectVoice } from './voice-detect.js';
 import { computeWaveform } from './waveform-data.js';
 
 export const JOBS = {
@@ -14,6 +15,9 @@ export const JOBS = {
   async deck(buffer) {
     return { waveform: computeWaveform(buffer), loudnessDb: measureLoudness(buffer), tempo: tempoOf(buffer) };
   },
+
+  // Deck, logo depois: onde tem voz. É a conta mais demorada, por isso vem separada.
+  voice: detectVoice,
 };
 
 function tempoOf(buffer) {

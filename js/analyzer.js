@@ -17,7 +17,9 @@ export class Analyzer {
   // giveAway: o áudio não vai mais ser usado aqui, então vai inteiro para o
   // Worker sem gastar memória com uma cópia. Se o Worker falhar depois disso, o
   // áudio se perdeu: devolve erro e quem chamou decodifica de novo.
-  async run(job, buffer, { giveAway = false } = {}) {
+  // onlyWorker: conta demorada que não é essencial. Sem Worker, devolve null em vez
+  // de travar a tela.
+  async run(job, buffer, { giveAway = false, onlyWorker = false } = {}) {
     if (await this.#start()) {
       let given = false;
       try {
@@ -31,6 +33,7 @@ export class Analyzer {
         console.warn('Análise no Worker falhou; fazendo na página', error);
       }
     }
+    if (onlyWorker) return null;
     this.lastPlace = 'page';
     const { JOBS } = await import('./analysis-jobs.js');
     return JOBS[job](buffer);

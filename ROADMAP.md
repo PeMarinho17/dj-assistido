@@ -145,7 +145,19 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ "Montar para mim" pelo tempo da festa; tocar no Auto DJ ou abrir no Pro na ordem do set
 - Decisão: a mesma música não entra duas vezes no mesmo set; versões diferentes são cópias
 - Decisão: a técnica no set é só sugestão; na hora, o Auto DJ ensaia com o som e escolhe a que soa melhor
-- Próxima: etapa 9, Google Drive (precisa de uma chave do Google criada pelo dono do app)
+
+## V10, etapa 10: Inteligência musical (10.2) ✅ parcial
+- ✅ Onde tem voz, desenhado na onda grande e na pequena
+- ✅ O Auto DJ e a Transição automática evitam duas vozes juntas e dizem isso na tela
+- ✅ Medido em músicas que a rede não conhecia: acerta 96% dos trechos com voz e 91% dos sem voz (gabarito: separador
+  de voz UVR-MDX, fora do app). Em estilos bem diferentes (piano, violino, ragtime) os sem voz ficam entre 76% e 96%
+- ✅ 240 trocas planejadas: com mais de 2 s de duas vozes altas, de 15 para 3
+- Decisão: a conta é separada do carregamento e só roda no Worker. Se não der, o app segue como antes
+- Decisão: a voz só é procurada na música que está no deck; a biblioteca não é analisada de novo
+- Já existiam: confiança do BPM, correção manual da grade, energia do set, sugestões com motivo
+- Fora: separar voz, batida e baixo (o separador do gabarito levou cerca de meio minuto por minuto de música, num computador de 4 núcleos)
+- Falta: usar a voz nas sugestões de próxima música (exigiria analisar a biblioteca toda de novo)
+- Próxima: etapa 11 (sampler), 12, 13 ou 14; a 9, Google Drive, fica por último (precisa de uma chave do Google)
 
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido

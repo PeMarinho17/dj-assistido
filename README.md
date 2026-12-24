@@ -53,6 +53,9 @@ Abra http://localhost:8000
 | `js/mixer-view.js` | Monta os controles de cada canal no mixer (tocar no nome = neutro) |
 | `js/touch-slider.js` | Deixa arrastar vários sliders ao mesmo tempo (um dedo em cada) |
 | `js/key-detect.js` | Descobre o tom da música (código Camelot: 8A, 9B…) |
+| `js/voice-detect.js` | Acha onde tem voz (rede neural pequena, roda no próprio aparelho) |
+| `js/voice-model.js` | Os pesos dessa rede (arquivo gerado, não editar) |
+| `js/voice-regions.js` | Das chances aos trechos com voz |
 | `js/track-features.js` | Energia (1–10) e pontos de drop, entrada e saída |
 | `js/compatibility.js` | Nota de "combina" entre duas músicas (BPM, tom depois do sync, energia) |
 | `js/track-analyzer.js` | Analisa um arquivo e guarda só um resumo pequeno |
@@ -276,6 +279,8 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
   Tocar no nome ou nos "…" abre a **ficha**: corrigir nome e artista, etiquetas, analisar de novo e tirar.
   **Selecionar** faz isso com várias. "Pôr estas na fila do Auto DJ" manda a lista aberta, na ordem que combina.
   Uma música conta como tocada depois de 30 s no ar.
+- **Voz na onda**: o fio rosa em cima mostra onde tem alguém cantando. É uma estimativa: aparece um ou dois segundos
+  depois de a música carregar, e violino ou synth que "canta" pode enganar. O Auto DJ usa isso para não juntar duas vozes.
 - **Montar set**: escolha as músicas antes da festa e arraste pela alça para mudar a ordem. "Montar para mim" faz um
   set do tempo que você pedir. O desenho mostra a energia (largura = tempo). Entre duas músicas aparece se a passagem é
   boa e uma sugestão de técnica; toque nela para trocar a música ou pôr uma no meio. "Tocar no Auto DJ" segue a sua

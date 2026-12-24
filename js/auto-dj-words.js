@@ -35,6 +35,13 @@ export function howItEnters(plan) {
   }
 }
 
+// As vozes na troca. '' enquanto o app não sabe onde tem voz.
+export function voiceWords(plan) {
+  if (plan.voices == null) return '';
+  if (plan.voices < 2) return 'Sem duas vozes brigando.';
+  return `As duas têm voz juntas por uns ${Math.max(1, Math.round(plan.voices * plan.beatClock))} s.`;
+}
+
 // Problema de compatibilidade, ou '' se está tudo bem.
 export function matchWarning(match, unsure = false) {
   if (match && !match.canMix) return 'As velocidades são bem diferentes: não dá para misturar, então a troca é rápida.';

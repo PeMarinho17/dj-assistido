@@ -527,6 +527,22 @@ async function offlineTest(cutInternet) {
 const onlyOthers = only && ['auto dj', 'offline', 'análise'].some((name) => name.includes(only) || only.includes(name));
 if (!onlyOthers) await proTests();
 if (!onlyOthers || 'análise'.includes(only)) await analysisTests();
+await test('voz: chega depois da música, vinda do Worker, e some ao trocar', async () => {
+  const { context, page } = await openApp();
+  await page.setInputFiles('#deck-a .file-input', SONGS[0]);
+  await page.waitForFunction(() => dj.deckA.isLoaded, null, { timeout: 20000 });
+  const early = await page.evaluate(() => dj.deckA.voice === null);
+  await page.waitForFunction(() => dj.deckA.voice, null, { timeout: 30000 });
+  const state = await page.evaluate(() => {
+    const { chances, regions } = dj.deckA.voice;
+    return { worker: dj.analyzers.deck.lastPlace === 'worker', half: Math.abs(chances.length / 2 - dj.deckA.duration), regions };
+  });
+  check(early && state.worker && state.half < 2 && Array.isArray(state.regions), { early, ...state });
+  const first = await page.evaluate(() => dj.deckA.name);
+  await page.setInputFiles('#deck-a .file-input', SONGS[1]);
+  await page.waitForFunction((old) => !dj.deckA.isLoading && dj.deckA.voice && dj.deckA.name !== old, first, { timeout: 30000 });
+  await context.close();
+});
 await test('Auto DJ mistura sozinho', () => autoDjTest(false));
 await test('Auto DJ mistura mesmo com a tela parada', () => autoDjTest(true));
 await test('Início: leva a tudo e volta, sem mexer no som', async () => {

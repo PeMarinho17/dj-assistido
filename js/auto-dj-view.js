@@ -5,7 +5,7 @@
 // "helpers" vem do main.js: keyText(deck), entryOf(deck)
 
 import { coverImage, peekCover } from './cover-art.js';
-import { howItEnters, matchWarning, whyThisSong } from './auto-dj-words.js';
+import { howItEnters, voiceWords, matchWarning, whyThisSong } from './auto-dj-words.js';
 import { formatDecimal, formatSigned, formatTime } from './format.js';
 import { LENGTHS } from './auto-dj-plan.js';
 import { INTENTS } from './set-brain.js';
@@ -219,7 +219,7 @@ export function createAutoDjView(autoDj, root, helpers) {
     const unsure = decks.some((d) => d.tempo?.confidenceLabel === 'baixa' || (d.grid && d.grid.phraseConfidence < 0.3));
     return {
       plan,
-      reason: `${whyThisSong(match, Boolean(autoDj.chosenId))} ${howItEnters(plan)}`.trim(),
+      reason: `${whyThisSong(match, Boolean(autoDj.chosenId))} ${howItEnters(plan)} ${voiceWords(plan)}`.trim(),
       warning: matchWarning(match, unsure),
       why: describe(plan),
     };

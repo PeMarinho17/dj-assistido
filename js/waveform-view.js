@@ -6,6 +6,8 @@
 // Por cima da onda vem o beatgrid: linha fina = tempo, média = compasso
 // (4 tempos), amarela = começo de frase (16 ou 32 tempos).
 //
+// Fio rosa em cima = trecho com voz (voice-detect.js).
+//
 // Detalhe de tela: o iPad tem "devicePixelRatio" 2 (cada px do CSS = 2x2 pixels
 // reais). Ajustamos o tamanho interno do canvas para isso, senão fica borrado.
 
@@ -27,6 +29,8 @@ const MARK_FILL = 'rgba(255, 255, 255, 0.16)';   // onde a troca acontece
 const MARK_NAMES = { out: 'SAI', in: 'ENTRA' };
 const NAME_MIN_HEIGHT = 60;      // onda mais baixa que isto fica sem o nome das partes
 const ZOOM_STRIP = 4;            // altura (px) da faixa das partes na onda grande
+const VOICE_COLOR = '#ff8ad8';     // trechos com voz
+const VOICE_STRIP = 4;           // altura (px) do fio da voz
 const LOOP_FILL = 'rgba(67, 160, 71, 0.28)';
 const LOOP_EDGE = '#66bb6a';
 
@@ -83,6 +87,7 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
       if (deck.grid) drawBeatLines(startTime, seconds, pixelsPerSecond, height);
       const xAt = (time) => (time - startTime) * pixelsPerSecond;
       drawSectionNames(xAt, width, height);
+      drawVoice(zoomCtx, xAt, width, height);
       drawTransition(zoomCtx, xAt, width, height, true);
       drawMarks(zoomCtx, xAt, width, height, true);
     }
@@ -142,6 +147,7 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
     overviewCtx.drawImage(overviewCache, 0, 0);
     if (deck.grid) drawPhraseTicks(width, height);
     drawSections(width, height);
+    drawVoice(overviewCtx, (time) => (time / deck.duration) * width, width);
     drawTransition(overviewCtx, (time) => (time / deck.duration) * width, width, height, false);
     drawMarks(overviewCtx, (time) => (time / deck.duration) * width, width, height, false);
 
@@ -174,6 +180,29 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
       zoomCtx.fillRect(x0, height - strip - label, wide, label);
       zoomCtx.fillStyle = '#fff';
       zoomCtx.fillText(name, x0 + 5 * dpr(), height - strip - label / 2);
+    }
+  }
+
+  // Onde tem voz: um fio rosa em cima. Na onda grande, com a etiqueta VOZ.
+  function drawVoice(ctx, xOf, width, height = 0) {
+    if (!deck.voice) return;
+    ctx.fillStyle = VOICE_COLOR;
+    const strip = VOICE_STRIP * dpr();
+    for (const region of deck.voice.regions) {
+      const x0 = Math.max(0, xOf(region.start));
+      const x1 = Math.min(width, xOf(region.end));
+      if (x1 <= x0) continue;
+      ctx.fillRect(x0, 0, x1 - x0, strip);
+      if (height < NAME_MIN_HEIGHT * dpr()) continue;
+      ctx.font = `bold ${10 * dpr()}px sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const wide = ctx.measureText('VOZ').width + 10 * dpr();
+      if (x1 - x0 < wide) continue;
+      ctx.fillRect(x0, 0, wide, 14 * dpr());
+      ctx.fillStyle = '#000';
+      ctx.fillText('VOZ', x0 + 5 * dpr(), 7.5 * dpr());
+      ctx.fillStyle = VOICE_COLOR;
     }
   }
 

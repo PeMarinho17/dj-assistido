@@ -21,7 +21,7 @@ import { entryDrop, firstFall, snapToPhrase } from './auto-dj-plan.js';
 import { firstPhraseStart, nextPhraseStart } from './beatgrid.js';
 import { MIX_LIMIT } from './compatibility.js';
 import { isSteadyBeat } from './groove.js';
-import { isBusy, rehearse } from './rehearsal.js';
+import { isBusy, rehearse, voicesTogether } from './rehearsal.js';
 import { STYLES, rankStyles } from './transition-styles.js';
 import { syncRate } from './tempo-sync.js';
 
@@ -110,6 +110,7 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
     buildBeats,              // tempos entre a troca e o drop da nova (0 = não se aplica)
     busy,
     clash,
+    voices: voicesTogether(from, to, choice.option, choice.option.fold),   // tempos com voz nas duas (null = não sei)
     quality: choice.quality,   // nota do ensaio (0 a 1)
     onPhrase: true,
     describe: style.describe({ lengthBeats, swapBeat, dropLanding, buildBeats })
