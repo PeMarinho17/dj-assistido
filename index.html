@@ -55,7 +55,7 @@
       <button class="btn home-link" type="button" data-go="openVisual" data-icon="visual"><span><b>Tela Visual</b><small>Só a capa, sem botões</small></span></button>
       <button class="btn home-link" type="button" data-go="openCheck" data-icon="check"><span><b>Checar a festa</b><small>O que conferir antes</small></span></button>
     </div>
-    <p class="app-version">Versão 22/12, nº 9.7</p>
+    <p class="app-version">Versão 22/12, nº 9.8</p>
   </div>
 
   <main class="app">
@@ -269,27 +269,43 @@
           </div>
           <p class="autodj-time"><span class="autodj-pos"></span><span class="autodj-left"></span></p>
         </div>
-        <p class="autodj-plan" role="status"></p>
+        <div class="autodj-next">
+          <div>
+            <p class="autodj-plan" role="status"></p>
+            <p class="autodj-reason"></p>
+            <p class="autodj-warning" data-icon="warning" hidden></p>
+          </div>
+          <figure class="mix-picture" hidden>
+            <div class="mix-picture-stage"><canvas role="img" aria-label="Volume de cada música durante a troca"></canvas><span class="mix-picture-head" hidden></span></div>
+            <figcaption>Volume das duas na troca</figcaption>
+          </figure>
+        </div>
         <p class="autodj-tip" data-icon="bulb"></p>
         <div class="autodj-rate" hidden>
           <p class="autodj-rate-text"></p>
           <button class="btn" type="button" data-rate="up" data-icon="like" aria-label="Gostei desta transição">Curti</button>
           <button class="btn" type="button" data-rate="down" data-icon="dislike" aria-label="Não gostei desta transição">Não curti</button>
         </div>
-        <p class="autodj-label">Para onde levar a pista</p>
+        <div class="autodj-direction">
+          <p class="autodj-label">Para onde levar a pista</p>
+          <div class="autodj-energy-box"><span aria-hidden="true">Energia</span><div class="autodj-energy" role="img"></div></div>
+        </div>
         <div class="autodj-styles autodj-intents" aria-label="Energia do set"></div>
         <details class="autodj-more">
-          <summary>Por que assim, e ajustes finos</summary>
-          <p class="autodj-why"></p>
+          <summary>Ajustes finos</summary>
+          <p class="autodj-label">Jeito das trocas</p>
+          <div class="autodj-styles autodj-feels" aria-label="Jeito das trocas"></div>
           <p class="autodj-label">Quanto tocar de cada música</p>
           <div class="autodj-styles autodj-lengths" aria-label="Quanto tocar de cada música"></div>
           <p class="autodj-label">Técnica de transição</p>
           <div class="autodj-styles autodj-techniques" aria-label="Técnica de transição"></div>
+          <p class="autodj-why"></p>
         </details>
       </div>
       <div class="autodj-side">
-        <p class="autodj-label">A seguir: toque para escolher</p>
+        <p class="autodj-label">A seguir</p>
         <ol class="autodj-options"></ol>
+        <p class="autodj-queue-note"></p>
         <div class="autodj-empty">
           <p>Marque várias de uma vez; duas já bastam. O app analisa cada uma, escolhe a ordem e mistura.</p>
           <label class="btn btn-add" data-icon="plus">
@@ -297,10 +313,13 @@
             <input class="file-input autodj-add-input" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.mp4,.wav,.aif,.aiff,.flac,.caf,.ogg,.oga,.opus,.webm">
           </label>
         </div>
+        <div class="autodj-side-buttons">
+        <button class="btn autodj-library" type="button" data-icon="music">Biblioteca</button>
         <label class="btn btn-add autodj-add-more" data-icon="plus">
           Mais músicas
           <input class="file-input autodj-add-input" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.mp4,.wav,.aif,.aiff,.flac,.caf,.ogg,.oga,.opus,.webm">
         </label>
+        </div>
       </div>
     </div>
     <div class="autodj-controls">

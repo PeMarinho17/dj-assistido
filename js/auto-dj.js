@@ -22,11 +22,14 @@ import { alignPlan, alignText } from './beat-align.js';
 import { compatibility } from './compatibility.js';
 import { playable } from './night-memory.js';
 import { rankNext, wantedEnergy } from './set-brain.js';
+import { forecast } from './set-queue.js';
 import { meetingRate } from './tempo-sync.js';
 import { planStyled } from './transition-planner.js';
+import { feelWeight } from './transition-styles.js';
 
 const SCHEDULE_AHEAD_SECONDS = 12;  // agenda a transição só perto da hora (dá para mudar de ideia)
 const GLIDE_STOP_SECONDS = 14;      // perto da transição a velocidade para de mudar
+const ENERGIES_KEPT = 8;            // quantas músicas passadas a tela mostra no gráfico de energia
 const MEET_SECONDS = 80;            // a partir daqui, anda até o ponto de encontro com a próxima
 
 export class AutoDj {
@@ -40,7 +43,7 @@ export class AutoDj {
     this.roundCount = 0;         // quantas já tocaram nesta volta da lista (arco da noite)
     this.broken = new Set();     // ids que não abriram: não insistir
     this.warnedRepeat = false;   // já avisou que a lista acabou?
-    this.pinnedId = null;        // próxima escolhida por você
+    this.queue = [];             // ids que você escolheu, na ordem em que vão tocar
     this.chosenId = null;        // a sua escolha, já carregada: vale mesmo se for repetida
     this.skipRequested = false;
     this.busy = false;           // carregando algo
@@ -50,10 +53,13 @@ export class AutoDj {
     this.history = [];           // técnicas usadas (mais recente primeiro): para variar
     this.styleChoice = 'auto';   // 'auto' = o Auto DJ escolhe; ou uma técnica fixa
     this.intent = 'auto';        // para onde levar a energia (ver INTENTS)
+    this.feel = 'normal';        // jeito das trocas (ver FEELS)
+    this.energies = [];          // energia das que já tocaram, a atual por último
     this.length = 'normal';      // quanto tocar de cada música (ver LENGTHS)
     this.enteredAt = 0;          // ponto da música atual em que ela entrou
     this.lastDone = null;        // última transição feita (para você dar nota)
     this.rankCache = { key: '', list: [] };
+    this.queueCache = { key: '', list: [] };
 
     for (const deck of env.decks) {
       deck.onEnded = () => this.#handleEnded(deck);
@@ -66,6 +72,10 @@ export class AutoDj {
   }
 
   get transition() { return this.ourTransition; }
+  get isMixing() { return this.env.performer.isRunning && !this.env.performer.isWaiting; }
+
+  // Os ids que você escolheu, contando a que já está carregada no outro deck.
+  get queuedIds() { return [...new Set([this.chosenId, ...this.queue].filter(Boolean))]; }
 
   readyCount() {
     return this.env.library.entries.filter((e) => e.status === 'ready').length;
@@ -101,6 +111,32 @@ export class AutoDj {
     return this.rankCache.list;
   }
 
+  // O que vem a seguir: [{ entry, chosen, match }]. Primeiro o que já está
+  // decidido (a carregada e a sua fila), depois a previsão.
+  upcoming(count = 6) {
+    const { library, entryIdOf, memory, reference, taste } = this.env;
+    const deck = this.enabled ? this.current : this.env.decks.find((d) => d.isPlaying);
+    const from = deck && library.find(entryIdOf(deck.label));
+    const loaded = this.enabled && this.nextDeck?.isLoaded && !this.repick ? library.find(entryIdOf(this.nextDeck.label)) : null;
+    const queued = this.queuedIds.map((id) => library.find(id)).filter((e) => e?.status === 'ready' && e !== from);
+    const decided = Boolean(this.ourTransition);   // já agendada (ou entrando): essa vem antes da fila
+    const key = [count, this.enabled, from?.id, loaded?.id, queued.map((e) => e.id), decided, memory.version, this.broken.size,
+      this.readyCount(), this.intent, this.votes ?? 0, this.repick, Math.round(reference()?.bpm ?? 0)].join('|');
+    if (key === this.queueCache.key) return this.queueCache.list;
+
+    const first = queued.map((entry) => ({ entry, chosen: true }));
+    if (loaded?.status === 'ready' && loaded !== from && (decided || !queued.length) && !queued.includes(loaded)
+      && (decided || !this.#isRepeat(loaded.id))) first.unshift({ entry: loaded, chosen: false });
+    if (!first.length && this.candidates()[0]) first.push({ entry: this.candidates()[0].entry, chosen: false });
+    const list = forecast(this.#playable().entries, {
+      from: from?.summary ? from : null, first, count, intent: this.intent, playedCount: this.roundCount,
+      energies: library.entries.filter((e) => e.status === 'ready').map((e) => e.summary.energy),
+      bonus: (a, b) => taste?.pairWeight(a?.id, b.id) ?? 1,
+    });
+    this.queueCache = { key, list };
+    return list;
+  }
+
   #playable() {
     const { library, entryIdOf, memory } = this.env;
     const current = this.current && library.find(entryIdOf(this.current.label));
@@ -119,8 +155,8 @@ export class AutoDj {
   // A escolhida por você, se já foi analisada; senão a que mais combina.
   // Se todas já tocaram hoje, voltam as mais antigas (ver night-memory.js).
   #pickNext() {
-    const pinned = this.pinnedId && this.env.library.find(this.pinnedId);
-    if (pinned?.status === 'ready') return pinned;
+    const queued = this.#nextQueued();
+    if (queued) return queued;
     const list = this.candidates();
     const { repeating } = this.rankCache;
     if (repeating && !this.warnedRepeat) {
@@ -129,6 +165,11 @@ export class AutoDj {
     }
     this.warnedRepeat = repeating;
     return list[0]?.entry || null;
+  }
+
+  // A primeira da sua fila que já foi analisada.
+  #nextQueued() {
+    return this.queue.map((id) => this.env.library.find(id)).find((e) => e?.status === 'ready') ?? null;
   }
 
   async start() {
@@ -186,23 +227,54 @@ export class AutoDj {
     }
   }
 
+  // Põe a música como a PRÓXIMA. A que você tinha escolhido antes fica em seguida.
   choose(id) {
-    this.pinnedId = id;
-    const t = this.env.performer;
-    if (this.ourTransition && t.isWaiting) {
-      t.cancel();
-      this.ourTransition = null;
-    }
+    if (this.isTaken(id)) return;
+    if (id === this.chosenId) return;   // já é a próxima
+    const before = this.isMixing ? this.queue : this.queuedIds;
+    this.queue = [id, ...before.filter((other) => other !== id)];
+    if (!this.isMixing) this.chosenId = null;
+    this.#cancelWaiting();
+  }
+
+  // Põe no fim da fila (da biblioteca).
+  enqueue(id) {
+    if (this.isTaken(id) || this.queuedIds.includes(id)) return;
+    this.queue.push(id);
+  }
+
+  unqueue(id) {
+    this.queue = this.queue.filter((other) => other !== id);
+    if (id !== this.chosenId || this.isMixing) return;
+    this.chosenId = null;
+    this.#repick();
+  }
+
+  // "Trocar": outra ideia para a próxima (a seguinte na lista das que combinam).
+  swapNext() {
+    if (this.isMixing || !this.upcoming().length) return;
+    const list = this.candidates().map((o) => o.entry.id);
+    const now = list.indexOf(this.upcoming()[0].entry.id);
+    const other = list[(now + 1) % list.length];
+    if (other && other !== list[now]) this.choose(other);
+  }
+
+  // Já está tocando (ou entrando agora): não vai para a fila.
+  isTaken(id) {
+    const { decks, entryIdOf } = this.env;
+    return decks.some((d) => d.isPlaying && entryIdOf(d.label) === id);
   }
 
   // Fixa uma técnica (ou 'auto'). Se a transição ainda não começou, replaneja.
   setStyle(id) {
     this.styleChoice = id;
-    const t = this.env.performer;
-    if (this.ourTransition && t.isWaiting) {
-      t.cancel();
-      this.ourTransition = null;
-    }
+    this.#cancelWaiting();
+  }
+
+  // Suaves, equilibradas ou marcantes.
+  setFeel(id) {
+    this.feel = id;
+    this.#cancelWaiting();
   }
 
   // Muda a intenção do set ("Subir", "Aquecer"…). Se a próxima carregada foi
@@ -226,7 +298,7 @@ export class AutoDj {
   }
 
   #repick() {
-    if (!this.enabled || this.pinnedId) return;
+    if (!this.enabled || this.queue.length || this.chosenId) return;
     const t = this.env.performer;
     if (t.isRunning && !t.isWaiting) return;
     this.#cancelWaiting();
@@ -275,15 +347,19 @@ export class AutoDj {
     // A próxima certa está carregada?
     const nextId = this.env.entryIdOf(next.label);
     const currentId = this.env.entryIdOf(this.current.label);
-    const pinnedReady = this.pinnedId && this.env.library.find(this.pinnedId)?.status === 'ready';
+    if (nextId !== this.chosenId) this.chosenId = null;   // carregaram outra por cima
+    const queued = this.#nextQueued();
     const wrong = !next.isLoaded || !nextId || nextId === currentId || this.broken.has(nextId)
-      || (pinnedReady ? this.pinnedId !== nextId : this.#isRepeat(nextId)) || this.repick;
+      || (queued && !this.chosenId ? queued.id !== nextId : this.#isRepeat(nextId)) || this.repick;
     this.repick = false;
     if (wrong) {
       this.#loadNext(next);
       return;
     }
-    if (this.pinnedId === nextId) { this.pinnedId = null; this.chosenId = nextId; }
+    if (queued?.id === nextId) {
+      this.queue = this.queue.filter((id) => id !== nextId);
+      this.chosenId = nextId;
+    }
 
     const summaries = this.#summaries(next);
     const match = compatibility(this.env.reference(), summaries.to, this.wanted());
@@ -293,7 +369,7 @@ export class AutoDj {
       forcedStyle: this.styleChoice === 'auto' ? null : this.styleChoice,
       keyLabel: match?.keyLabel ?? 'tom ?',
       exitAt: exitTime(summaries.from, this.enteredAt, this.length),
-      styleWeight: (id) => this.env.taste?.styleWeight(id) ?? 1,
+      styleWeight: (id) => (this.env.taste?.styleWeight(id) ?? 1) * feelWeight(this.feel, id),
     });
     plan.report = { match, change: plan.toRate - 1 };
     this.preview = { ...plan, name: next.name };
@@ -336,13 +412,13 @@ export class AutoDj {
       this.busy = false;
     }
     if (!this.enabled || !deck.isLoaded) return;
-    this.pinnedId = null;
+    const mine = this.queue.includes(entry.id);
     this.env.crossfader.setPosition(0);
     deck.play();
     this.current = deck;
     this.enteredAt = 0;
     this.#markPlayed(deck);
-    this.env.onMessage(`Auto DJ ligado: começando com "${deck.name}" (calma e boa de emendar).`);
+    this.env.onMessage(`Auto DJ ligado: começando com "${deck.name}" (${mine ? 'você escolheu' : 'calma e boa de emendar'}).`);
   }
 
   async #loadNext(deck) {
@@ -353,6 +429,7 @@ export class AutoDj {
       await this.env.loadIntoDeck(entry, deck.label);
     } catch {
       this.broken.add(entry.id); // não abriu: pula essa
+      this.queue = this.queue.filter((id) => id !== entry.id);
     } finally {
       this.busy = false;
     }
@@ -399,6 +476,8 @@ export class AutoDj {
     this.env.memory.mark(entry);
     this.roundCount += 1;
     this.chosenId = null;
+    this.queue = this.queue.filter((id) => id !== entry.id);
+    this.energies = [...this.energies, entry.summary?.energy ?? 5].slice(-ENERGIES_KEPT);
   }
 
   // A que está carregada no outro deck não serve: já tocou hoje (e existe opção

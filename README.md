@@ -93,6 +93,10 @@ Abra http://localhost:8000
 | `js/cue-view.js` | Botões 🎧 CUE dos canais e controles do fone (modo, mistura, volume) |
 | `js/groove.js` | Batida reta (house) ou quebrada (funk, trap): decide se a troca é no drop |
 | `js/home-view.js` | Tela Início: modos, biblioteca, sets, checagem e o aviso de som pausado |
+| `js/set-queue.js` | A fila do Auto DJ: suas escolhas e a previsão |
+| `js/queue-view.js` | A lista "A seguir" na tela |
+| `js/auto-dj-words.js` | O plano do Auto DJ em palavras simples |
+| `js/transition-picture.js` | Desenho do volume das duas músicas na troca |
 | `js/night-memory.js` | O que já tocou hoje, para o Auto DJ não repetir |
 | `js/same-song.js` | Descobre se dois arquivos são a mesma música |
 | `js/set-brain.js` | Cérebro do set: arco de energia da noite, a melhor próxima (olhando também a seguinte) e o "Set pronto" |

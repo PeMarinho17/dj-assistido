@@ -1,0 +1,44 @@
+// O que o Auto DJ pensa, em palavras de quem nunca discotecou.
+// (A versão técnica continua em "ajustes finos".)
+
+const HARMONIC = ['mesmo tom', 'tom relativo', 'tom vizinho', 'tom diagonal', 'salto de energia'];
+
+// "mesma velocidade, tons que combinam, mais animada"
+export function matchWords(match) {
+  if (!match) return '';
+  const words = [!match.canMix ? 'velocidade bem diferente' : Math.abs(match.rate - 1) < 0.005 ? 'mesma velocidade' : 'velocidade parecida'];
+  if (match.canMix && HARMONIC.includes(match.keyLabel)) words.push('tons que combinam');
+  if (match.canMix && match.keyLabel === 'tom choca') words.push('tons que brigam');
+  words.push(match.energyDelta >= 1 ? 'mais animada' : match.energyDelta <= -1 ? 'mais calma' : 'mesma energia');
+  return words.join(', ');
+}
+
+export function whyThisSong(match, chosen) {
+  const words = matchWords(match);
+  if (chosen) return words ? `Você escolheu: ${words}.` : 'Você escolheu.';
+  return words ? `Por que ela: ${words}.` : '';
+}
+
+// Como a troca vai soar, em uma frase.
+export function howItEnters(plan) {
+  const together = Math.max(1, Math.round((plan.swapBeat ?? plan.lengthBeats) * plan.beatClock));
+  switch (plan.style) {
+    case 'blend': return `A nova sobe devagar por ${together} s, até assumir.`;
+    case 'bassSwap': return `As duas tocam juntas por ${together} s; aí o grave passa para a nova.`;
+    case 'filter': return `A nova vai abrindo por cima durante ${together} s, até assumir.`;
+    case 'echo': return 'A de agora vai embora no eco e a nova entra de uma vez.';
+    case 'reverb': return 'A de agora se desmancha no reverb e a nova entra.';
+    case 'roll': return 'A de agora repete cada vez mais rápido e a nova entra.';
+    case 'brake': return 'A de agora freia como um disco parando e a nova entra.';
+    case 'cut': return 'Troca seca, no tempo certo.';
+    default: return 'Uma abaixa enquanto a outra sobe.';
+  }
+}
+
+// Problema de compatibilidade, ou '' se está tudo bem.
+export function matchWarning(match, unsure = false) {
+  if (match && !match.canMix) return 'As velocidades são bem diferentes: não dá para misturar, então a troca é rápida.';
+  if (match?.keyLabel === 'tom choca') return 'Os tons não combinam: as duas ficam pouco tempo juntas.';
+  if (unsure) return 'Não tenho certeza da batida de uma delas: preste atenção na hora da troca.';
+  return '';
+}

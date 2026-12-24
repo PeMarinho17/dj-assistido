@@ -8,6 +8,7 @@
 //   load(entry, label)    → carrega no deck
 //   deckOf(id)            → 'A' / 'B' se a música está num deck, senão null
 //   setOrder()            → ids na ordem do set planejado (ver set-brain.js)
+//   queue                 → { isActive, ids, isTaken(id), toggle(id) }: fila do Auto DJ (no lugar dos botões A / B)
 //   savedInfo()           → texto sobre o que está guardado no aparelho
 //   deckSignature()       → muda quando trocam as músicas dos decks (para redesenhar)
 
@@ -79,6 +80,11 @@ export function createLibraryView(library, root, actions) {
       library.remove(removeButton.closest('[data-id]').dataset.id);
       return;
     }
+    const queueButton = e.target.closest('.btn-queue');
+    if (queueButton) {
+      actions.queue.toggle(queueButton.closest('[data-id]').dataset.id);
+      return;
+    }
     const button = e.target.closest('[data-load]');
     if (!button || button.disabled) return;
     const entry = library.find(button.closest('[data-id]').dataset.id);
@@ -98,7 +104,7 @@ export function createLibraryView(library, root, actions) {
     const state = [
       ref ? `${ref.deck}|${ref.name}|${ref.bpm.toFixed(2)}|${ref.camelot}` : '-',
       actions.canLoad('A'), actions.canLoad('B'),
-      actions.deckSignature(),
+      actions.deckSignature(), actions.queue.isActive, actions.queue.ids,
     ].join('|');
     if (!dirty && state === lastState) return;
     dirty = false;
@@ -158,8 +164,7 @@ export function createLibraryView(library, root, actions) {
       cell('track-bpm', s?.bpm ? formatDecimal(s.bpm) : statusText(entry)),
       keyCell(s),
       energyCell(s),
-      loadButton('A', ref),
-      loadButton('B', ref),
+      ...(actions.queue.isActive ? [queueButton(entry)] : [loadButton('A', ref), loadButton('B', ref)]),
       removeButton(entry, inDeck),
     );
     return li;
@@ -172,6 +177,19 @@ export function createLibraryView(library, root, actions) {
     button.dataset.icon = 'close';
     button.disabled = Boolean(inDeck);
     button.setAttribute('aria-label', `Tirar "${entry.name}" da biblioteca`);
+    return button;
+  }
+
+  function queueButton(entry) {
+    const place = actions.queue.ids.indexOf(entry.id);
+    const playing = actions.queue.isTaken(entry.id);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-small btn-queue';
+    button.classList.toggle('is-active', place >= 0);
+    button.disabled = playing || entry.status !== 'ready';
+    button.textContent = playing ? 'Tocando' : place >= 0 ? `${place + 1}º na fila` : 'Pôr na fila';
+    button.setAttribute('aria-label', place >= 0 ? `Tirar "${entry.name}" da fila` : `Pôr "${entry.name}" na fila`);
     return button;
   }
 

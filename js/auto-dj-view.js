@@ -1,19 +1,21 @@
 // Tela do Auto DJ: simples, para quem nunca discotecou.
-// Mostra o que está tocando, o PLANO (quando e como entra a próxima, e as
-// dúvidas), as opções de próxima música e três botões grandes.
+// Mostra o que está tocando, o PLANO (quando entra a próxima, por que ela e como
+// vai soar), a energia da noite, a fila (queue-view.js) e três botões grandes.
 //
 // "helpers" vem do main.js: keyText(deck), entryOf(deck)
 
 import { coverImage, peekCover } from './cover-art.js';
+import { howItEnters, matchWarning, whyThisSong } from './auto-dj-words.js';
 import { formatDecimal, formatSigned, formatTime } from './format.js';
 import { LENGTHS } from './auto-dj-plan.js';
 import { INTENTS } from './set-brain.js';
 import { splitArtist } from './now-playing-view.js';
+import { createQueueView } from './queue-view.js';
 import { createSongStrip } from './song-strip.js';
-import { STYLE_IDS, STYLES } from './transition-styles.js';
+import { createTransitionPicture } from './transition-picture.js';
+import { FEELS, STYLE_IDS, STYLES } from './transition-styles.js';
 
-const OPTIONS_SHOWN = 4;
-const READY_SHOWN = 6;
+const QUEUE_SHOWN = 6;
 
 export function createAutoDjView(autoDj, root, helpers) {
   const $ = (selector) => root.querySelector(selector);
@@ -32,7 +34,12 @@ export function createAutoDjView(autoDj, root, helpers) {
   const left = $('.autodj-left');
   const whyText = $('.autodj-why');
   const planText = $('.autodj-plan');
-  const options = $('.autodj-options');
+  const reason = $('.autodj-reason');
+  const warning = $('.autodj-warning');
+  const picture = createTransitionPicture($('.mix-picture'));
+  const energy = $('.autodj-energy');
+  const queueView = createQueueView(autoDj, $('.autodj-options'));
+  const queueNote = $('.autodj-queue-note');
   const empty = $('.autodj-empty');
   const toggleButton = $('.btn-autodj-toggle');
   const skipButton = $('.btn-autodj-skip');
@@ -43,7 +50,7 @@ export function createAutoDjView(autoDj, root, helpers) {
   const tip = $('.autodj-tip');
   const addMore = $('.autodj-add-more');
   const sideLabel = $('.autodj-side .autodj-label');
-  let lastOptions = '';
+  let shownEnergy = '';
 
   // Técnica: Automático (o Auto DJ escolhe pelo contexto) ou uma fixa.
   for (const id of ['auto', ...STYLE_IDS]) {
@@ -61,6 +68,7 @@ export function createAutoDjView(autoDj, root, helpers) {
   });
 
   const intentBar = chipRow($('.autodj-intents'), INTENTS, (id) => autoDj.setIntent(id));
+  const feelBar = chipRow($('.autodj-feels'), FEELS, (id) => autoDj.setFeel(id));
   const lengthBar = chipRow($('.autodj-lengths'), LENGTHS, (id) => autoDj.setLength(id));
 
   // Nota da última transição: o Auto DJ aprende com ela (ver taste.js).
@@ -75,18 +83,15 @@ export function createAutoDjView(autoDj, root, helpers) {
   $('.autodj-close').addEventListener('click', () => { root.hidden = true; });
   $('.autodj-sos').addEventListener('click', () => helpers.panic());
   $('.autodj-to-pro').addEventListener('click', () => helpers.setMode('pro'));
-  options.addEventListener('click', (e) => {
-    const row = e.target.closest('[data-id]');
-    if (row && autoDj.enabled) { autoDj.choose(row.dataset.id); lastOptions = ''; }
-  });
+  $('.autodj-library').addEventListener('click', () => helpers.openLibrary());
 
-  function open() { root.hidden = false; lastOptions = ''; }
+  function open() { root.hidden = false; }
   function close() { root.hidden = true; }
 
   function update() {
     if (root.hidden) return;
     const t = autoDj.env.performer;
-    const mixing = t.isRunning && !t.isWaiting;
+    const mixing = autoDj.isMixing;
 
     root.classList.toggle('is-running', autoDj.enabled);
     setText(stateTag, autoDj.enabled ? (autoDj.held ? 'Segurando' : 'Ligado') : 'Desligado');
@@ -100,7 +105,7 @@ export function createAutoDjView(autoDj, root, helpers) {
     holdButton.dataset.icon = autoDj.held ? 'release' : 'hold';
     holdButton.classList.toggle('is-held', autoDj.held);
     empty.hidden = autoDj.readyCount() >= 2 || autoDj.enabled;
-    addMore.hidden = !empty.hidden;
+    addMore.parentElement.hidden = !empty.hidden;
     root.classList.toggle('is-empty', !empty.hidden);
     // Depois da primeira transição a pessoa já entendeu: a dica sai da frente.
     tip.hidden = !empty.hidden ? !autoDj.env.library.pendingCount : autoDj.enabled && Boolean(autoDj.lastDone) && !autoDj.held;
@@ -110,14 +115,20 @@ export function createAutoDjView(autoDj, root, helpers) {
       button.classList.toggle('is-active', button.dataset.style === autoDj.styleChoice);
     }
     intentBar.mark(autoDj.intent);
+    feelBar.mark(autoDj.feel);
     lengthBar.mark(autoDj.length);
     renderRate(mixing);
     renderNow();
     const plan = planDescription(t, mixing);
     setText(planText, plan.title);
+    setText(reason, plan.reason ?? '');
+    setText(warning, plan.warning ?? '');
+    warning.hidden = !plan.warning;
     setText(whyText, plan.why ?? '');
     whyText.hidden = !plan.why;
-    renderOptions();
+    renderPicture(plan.plan, mixing);
+    renderEnergy();
+    renderQueue(mixing);
   }
 
   function renderRate(mixing) {
@@ -140,7 +151,7 @@ export function createAutoDjView(autoDj, root, helpers) {
     if (autoDj.held) return 'Segurando esta música. Quando quiser a próxima, toque em "Soltar".';
     if (mixing) return 'Transição acontecendo agora: escute como uma música entra na outra. Não precisa fazer nada.';
     if (t.isWaiting) return 'A próxima já está agendada. Ela entra quando a música chegar na capinha amarela.';
-    return 'Curtiu? "Segurar" deixa tocar até o fim. Quer trocar já? "Pular". Ou toque numa música da lista para ela ser a próxima.';
+    return 'Curtiu? "Segurar" deixa tocar até o fim. Quer trocar já? "Pular".';
   }
 
   function renderNow() {
@@ -166,7 +177,7 @@ export function createAutoDjView(autoDj, root, helpers) {
     if (deck.currentBpm) parts.push(`${formatDecimal(deck.currentBpm)} BPM`);
     const key = helpers.keyText(deck);
     if (key) parts.push(key);
-    if (summary) parts.push(`energia ${summary.energy}`);
+    if (summary) parts.push(`energia ${summary.energy} de 10`);
     setText(meta, parts.join(', '));
     strip.render(deck);
     setText(position, formatTime(deck.position));
@@ -190,58 +201,59 @@ export function createAutoDjView(autoDj, root, helpers) {
     if (!autoDj.enabled) return { title: '' };
     if (autoDj.endedPending) return { title: 'A música acabou: entrando a próxima…' };
     const ours = autoDj.transition;
-    if (mixing) return { title: `Misturando com ${ours?.name ?? 'a próxima'}: faltam ${Math.ceil(t.secondsLeft)} s`, why: ours && describe(ours.plan) };
-    if (ours && t.isWaiting) return { title: `${ours.name} entra em ${formatTime(t.secondsToStart)}`, why: describe(ours.plan) + doubts() };
+    if (mixing) return { title: `Misturando com ${ours?.name ?? 'a próxima'}: faltam ${Math.ceil(t.secondsLeft)} s`, ...(ours && { ...details(ours.plan), warning: '' }) };
+    if (ours && t.isWaiting) return { title: `${ours.name} entra em ${formatTime(t.secondsToStart)}`, ...details(ours.plan) };
     if (autoDj.held) {
-      return { title: 'Segurando esta música', why: 'A próxima só entra quando você soltar. Se esta acabar, a próxima entra direto no drop.' };
+      return { title: 'Segurando esta música', reason: 'A próxima só entra quando você soltar. Se esta acabar, a próxima entra direto no drop.' };
     }
     const preview = autoDj.preview;
     if (!preview || autoDj.busy) return { title: 'Preparando a próxima música…' };
     const seconds = preview.startTime - autoDj.env.ctx.currentTime;
-    return { title: `${preview.name} entra em ${formatTime(seconds)}`, why: describe(preview) + doubts() };
+    return { title: `${preview.name} entra em ${formatTime(seconds)}`, ...details(preview) };
   }
 
-  // A proposta pede que a IA diga quando NÃO tem certeza.
-  function doubts() {
+  // O plano em palavras simples (reason, warning) e a versão técnica (why).
+  function details(plan) {
+    const match = plan.report?.match;
     const decks = [autoDj.current, autoDj.nextDeck].filter(Boolean);
     const unsure = decks.some((d) => d.tempo?.confidenceLabel === 'baixa' || (d.grid && d.grid.phraseConfidence < 0.3));
-    return unsure ? ' Atenção: BPM ou frase com pouca certeza: confira de ouvido.' : '';
+    return {
+      plan,
+      reason: `${whyThisSong(match, Boolean(autoDj.chosenId))} ${howItEnters(plan)}`.trim(),
+      warning: matchWarning(match, unsure),
+      why: describe(plan),
+    };
   }
 
-  function renderOptions() {
-    // Desligado: mostra as músicas prontas, só para ver o que vai tocar.
-    const list = autoDj.enabled ? autoDj.candidates().slice(0, OPTIONS_SHOWN)
-      : autoDj.env.library.entries.filter((e) => e.status === 'ready').slice(0, READY_SHOWN).map((entry) => ({ entry, match: null }));
-    setText(sideLabel, autoDj.enabled ? 'A seguir: toque para escolher' : `Suas músicas (${autoDj.readyCount()})`);
-    const next = autoDj.nextDeck;
-    const loadedId = next && next.isLoaded ? helpers.entryIdOf(next.label) : null;
-    const chosenId = autoDj.pinnedId || loadedId;
-    const signature = list.map((o) => `${o.entry.id}:${o.match?.label}:${o.entry.cover ? 1 : 0}`).join('|') + `#${chosenId}`;
-    if (signature === lastOptions) return;
-    lastOptions = signature;
+  function renderPicture(plan, mixing) {
+    const color = (deck) => (deck?.label === 'B' ? '#ff6a4d' : '#46b4ff');
+    const progress = plan && mixing ? (autoDj.env.ctx.currentTime - plan.startTime) / plan.duration : null;
+    picture.render(plan ?? null, { from: color(autoDj.current), to: color(autoDj.nextDeck) }, progress);
+  }
 
-    options.replaceChildren(...list.map(({ entry, match }) => {
-      const li = document.createElement('li');
-      li.className = 'autodj-option';
-      li.dataset.id = entry.id;
-      li.classList.toggle('is-chosen', entry.id === chosenId);
-      const name = document.createElement('span');
-      name.className = 'autodj-option-name';
-      name.textContent = entry.name;
-      const info = document.createElement('span');
-      info.className = 'autodj-option-info';
-      const s = entry.summary;
-      const chosen = entry.id === chosenId;
-      info.textContent = `${s.bpm ? formatDecimal(s.bpm) : '?'} BPM, tom ${s.key?.camelot ?? '?'}, energia ${s.energy}`;
-      const why = document.createElement('span');
-      why.className = 'autodj-option-why';
-      why.textContent = match ? match.reasons.join(', ') : '';
-      const tag = document.createElement('span');
-      tag.className = chosen ? 'track-match is-next' : `track-match ${match ? `is-${match.label}` : ''}`;
-      tag.textContent = chosen ? 'a seguir' : (match?.label ?? '');
-      li.append(coverImage(entry.cover, 'autodj-option-cover'), name, info, why, tag);
-      return li;
+  // A noite em barrinhas: as que tocaram, a de agora e as que vêm.
+  function renderEnergy() {
+    const past = autoDj.enabled ? autoDj.energies : [];
+    const next = autoDj.upcoming(QUEUE_SHOWN).map((o) => o.entry.summary.energy);
+    const key = `${past}#${next}`;
+    if (key === shownEnergy) return;
+    shownEnergy = key;
+    energy.replaceChildren(...[...past, ...next].map((value, i) => {
+      const bar = document.createElement('span');
+      bar.className = i < past.length - 1 ? 'is-past' : i === past.length - 1 ? 'is-now' : 'is-next';
+      bar.style.height = `${value * 10}%`;
+      return bar;
     }));
+    energy.setAttribute('aria-label', `Energia de 1 a 10. ${past.length ? `Agora: ${past.at(-1)}. ` : ''}A seguir: ${next.join(', ')}`);
+  }
+
+  function renderQueue(mixing) {
+    const list = autoDj.upcoming(QUEUE_SHOWN);
+    setText(sideLabel, autoDj.enabled ? 'A seguir' : 'O set vai começar assim');
+    setText(queueNote, !list.length || !empty.hidden ? ''
+      : list.length < QUEUE_SHOWN ? 'Depois destas, voltam as que tocaram há mais tempo.'
+        : 'Toque numa música para ela ser a próxima. A ordem se ajusta sozinha.');
+    queueView.render(mixing);
   }
 
   return { open, close, update, get isOpen() { return !root.hidden; } };

@@ -110,7 +110,16 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Histórico separado por set, com data. "Limpar" pede um segundo toque
 - ✅ Som cortado pelo aparelho no meio da festa: aviso só, e um toque em qualquer lugar traz de volta
 - Decisão: "Sets" (montar um set) e "Análise" não entram no menu enquanto não existirem
-- Próxima: etapa 5, reforma do Modo Fácil
+
+## V10, etapa 5: Modo Fácil (9.8) ✅
+- ✅ Fila de verdade: suas escolhas na frente e, depois, a previsão do app (a mesma conta que ele usa para escolher)
+- ✅ Tocar numa música = ela é a próxima. "Trocar" pede outra ideia. Pela Biblioteca, "Pôr na fila"
+- ✅ Plano em palavras simples: por que essa música, como ela entra e aviso quando não combina
+- ✅ Desenho da troca com as curvas reais do áudio, e a energia da noite em barrinhas
+- ✅ Jeito das trocas: suaves, equilibradas ou marcantes
+- ✅ Corrigido: mudar a direção da pista descartava a música que você tinha escolhido
+- Decisão: a previsão é só previsão. O app refaz a escolha a cada música, então a ordem pode mudar
+- Próxima: etapa 6, Modo Pro (o que ainda falta)
 
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido

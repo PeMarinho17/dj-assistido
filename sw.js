@@ -9,7 +9,7 @@
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const VERSION = 'b3a2ae7bee16';
+const VERSION = 'aa0e2866d3be';
 const FILES = [
   './',
   'index.html',
@@ -31,6 +31,7 @@ const FILES = [
   'js/audio-unlock.js',
   'js/auto-dj-plan.js',
   'js/auto-dj-view.js',
+  'js/auto-dj-words.js',
   'js/auto-dj.js',
   'js/auto-transition.js',
   'js/bass-mono.js',
@@ -79,10 +80,12 @@ const FILES = [
   'js/pitch-view.js',
   'js/play-history.js',
   'js/practice-view.js',
+  'js/queue-view.js',
   'js/rehearsal.js',
   'js/same-song.js',
   'js/send-fx.js',
   'js/set-brain.js',
+  'js/set-queue.js',
   'js/set-recorder.js',
   'js/sfx.js',
   'js/song-store.js',
@@ -99,6 +102,7 @@ const FILES = [
   'js/trainer.js',
   'js/transition-fx.js',
   'js/transition-performer.js',
+  'js/transition-picture.js',
   'js/transition-planner.js',
   'js/transition-styles.js',
   'js/wake-lock.js',

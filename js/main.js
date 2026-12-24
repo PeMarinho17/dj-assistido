@@ -192,6 +192,13 @@ const libraryView = createLibraryView(library, $('#library'), {
     if (!library.entries.length || library.savedIds.size < library.entries.length) return '';
     return ` · guardadas no aparelho${storageUsed ? ` (${storageUsed} MB)` : ''}`;
   },
+  // Biblioteca aberta por cima do Auto DJ: em vez de A / B, o botão põe na fila.
+  queue: {
+    get isActive() { return autoDjView.isOpen && !home.isOpen; },
+    get ids() { return autoDj.queuedIds; },
+    isTaken: (id) => autoDj.isTaken(id),
+    toggle: (id) => (autoDj.queuedIds.includes(id) ? autoDj.unqueue(id) : autoDj.enqueue(id)),
+  },
   canLoad: (label) => !decksByLabel[label].isPlaying && !decksByLabel[label].isLoading,
   async load(entry, label) {
     const deck = decksByLabel[label];
@@ -246,6 +253,7 @@ const autoDjView = createAutoDjView(autoDj, $('#autodj'), {
   entryIdOf: (label) => deckEntryIds[label],
   panic: () => panic(),
   setMode: (mode) => modes.setMode(mode),
+  openLibrary: () => openLibrary(),
 });
 const autoDjButton = $('#open-autodj');
 autoDjButton.addEventListener('click', () => autoDjView.open());

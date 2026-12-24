@@ -94,7 +94,7 @@
 
 .autodj-now { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 24px; }
 .autodj-cover {
-  --size: min(36vh, 27vw);
+  --size: min(23vh, 27vw);
   width: var(--size); height: var(--size); border-radius: 16px; object-fit: cover;
   box-shadow: 0 26px 50px -18px rgba(0, 0, 0, 0.75);
 }
@@ -107,7 +107,7 @@
 /* Ainda sem músicas: só o convite, no meio da tela */
 .autodj.is-empty .autodj-body { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 22px; }
 .autodj.is-empty :is(.autodj-main, .autodj-side) { flex: none; overflow: visible; width: min(640px, 100%); padding: 0; background: none; }
-.autodj.is-empty :is(.autodj-controls, .autodj-label, .autodj-intents, .autodj-more, .autodj-plan) { display: none; }
+.autodj.is-empty :is(.autodj-controls, .autodj-label, .autodj-intents, .autodj-more, .autodj-next, .autodj-direction, .autodj-options) { display: none; }
 .autodj.is-empty .btn-add { min-height: 76px; font-size: 1.3rem; }
 .autodj-now-text { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .autodj-title {
@@ -129,6 +129,23 @@
 .autodj-plan { margin: 0; font: 700 1.55rem/1.2 var(--display); font-stretch: 84%; text-wrap: balance; }
 .autodj-message { margin: 0; color: var(--warn); }
 .autodj-message:empty { display: none; }
+.autodj-next { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: start; }
+.autodj-reason { margin: 6px 0 0; line-height: 1.4; }
+.autodj-warning { position: relative; margin: 6px 0 0; padding-left: 28px; line-height: 1.4; color: var(--warn); }
+.autodj-warning::before { position: absolute; left: 0; top: 0.1em; width: 18px; height: 18px; }
+/* Volume das duas músicas na troca; o risco anda com o som */
+.mix-picture { width: 230px; margin: 0; }
+.mix-picture-stage { position: relative; border-radius: 10px; overflow: hidden; background: var(--panel); }
+.mix-picture canvas { display: block; width: 100%; height: 64px; }
+.mix-picture-head { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--on); }
+.mix-picture figcaption { margin-top: 4px; font-size: 0.82rem; color: var(--muted); }
+/* A energia da noite: o que tocou, agora, e o que vem */
+.autodj-direction { display: flex; justify-content: space-between; align-items: end; gap: 16px; }
+.autodj-energy-box { display: flex; align-items: end; gap: 8px; font-size: 0.82rem; line-height: 1; color: var(--muted); }
+.autodj-energy { display: flex; align-items: end; gap: 4px; height: 38px; }
+.autodj-energy span { width: 12px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
+.autodj-energy .is-now { background: var(--on); }
+.autodj-energy .is-next { background: none; box-shadow: inset 0 0 0 2px var(--warn); }
 .autodj-tip { position: relative; margin: 0; padding: 0 0 0 28px; font-size: 1rem; line-height: 1.4; color: var(--muted); }
 .autodj-tip::before { left: 0; top: 0.15em; width: 18px; height: 18px; }
 .autodj-label { margin: 6px 0 0; font-size: 0.95rem; font-weight: 700; }
@@ -136,16 +153,26 @@
 
 .autodj-options { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .autodj-option {
-  display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; column-gap: 12px; align-items: center;
+  display: grid; grid-template-columns: 18px 60px minmax(0, 1fr) auto; column-gap: 10px; align-items: center;
   padding: 8px; border-radius: 14px; cursor: pointer; touch-action: manipulation;
 }
 .autodj-option:active { background: var(--raised); }
 .autodj-option.is-chosen { background: var(--on); color: var(--on-text); }
-.autodj-option-cover { grid-column: 1; grid-row: 1 / 4; width: 60px; height: 60px; border-radius: 10px; object-fit: cover; }
-.autodj-option-name { grid-column: 2; font: 800 1.2rem/1.15 var(--display); font-stretch: 74%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.autodj-option-info, .autodj-option-why { grid-column: 2; font-size: 0.86rem; color: var(--muted); }
+.autodj-option-place { grid-row: 1 / 4; text-align: center; font-weight: 800; color: var(--muted); }
+.autodj-option.is-chosen .autodj-option-place { color: inherit; }
+.autodj-option-cover { grid-column: 2; grid-row: 1 / 4; width: 60px; height: 60px; border-radius: 10px; object-fit: cover; }
+.autodj-option-name { grid-column: 3; font: 800 1.2rem/1.15 var(--display); font-stretch: 74%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.autodj-option-info, .autodj-option-why { grid-column: 3; font-size: 0.86rem; color: var(--muted); }
 .autodj-option.is-chosen :is(.autodj-option-info, .autodj-option-why) { color: #5a5163; }
-.autodj-option .track-match { grid-column: 3; grid-row: 1 / 4; justify-self: end; }
+.autodj-option-side { grid-column: 4; grid-row: 1 / 4; display: flex; align-items: center; gap: 6px; }
+.autodj-option-side .btn { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: 0.9rem; }
+.autodj-option.is-chosen .is-blank { background: rgba(0, 0, 0, 0.12); color: var(--on-text); }
+.autodj-option.is-chosen .btn { background: rgba(0, 0, 0, 0.1); color: var(--on-text); }
+.autodj-queue-note { margin: 0; font-size: 0.9rem; line-height: 1.4; color: var(--muted); }
+.autodj-queue-note:empty { display: none; }
+.autodj-side-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
+.autodj-side-buttons[hidden] { display: none; }
+.autodj-side-buttons .btn { min-height: 56px; margin: 0; }
 .autodj-empty { display: flex; flex-direction: column; gap: 14px; line-height: 1.5; }
 .autodj-add-more { min-height: 56px; margin-top: auto; }
 .autodj-side .btn-add { min-height: 60px; }
@@ -176,6 +203,10 @@
   .autodj-header .autodj-state::before { flex: none; width: 12px; height: 12px; }
   .library-heading { font-stretch: 72%; }
   .autodj-plan { font-size: 1.25rem; }
+  .autodj-next { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .mix-picture { width: 100%; }
+  .autodj-option { grid-template-columns: 14px 52px minmax(0, 1fr) auto; column-gap: 8px; padding: 8px 6px; }
+  .autodj-option-cover { width: 52px; height: 52px; }
   .autodj-controls .btn { min-height: 58px; font-size: 1.15rem; border-radius: 16px; }
   .song-strip { height: 44px; }
 }
@@ -191,7 +222,7 @@
   .autodj-now { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .autodj-intents { display: grid; grid-template-columns: 1.35fr 1.15fr 1fr 0.8fr 0.95fr; gap: 5px; }
   .autodj-intents .btn-chip { padding: 0 2px; font-size: 0.84rem; }
-  .autodj-cover { --size: min(56vw, 30vh); }
+  .autodj-cover { --size: min(44vw, 20vh); }
   .autodj-title { font-size: clamp(2.6rem, 15vw, 3.8rem); }
   .autodj-controls, .autodj.is-running .autodj-controls { grid-template-columns: 1fr 1fr; }
   .btn-autodj-toggle { grid-column: 1 / -1; }
@@ -235,4 +266,11 @@
 @media (prefers-reduced-motion: reduce) {
   .record-label { animation: none; }
   .light { transition: none; }
+}
+/* iPad mini, ou janela baixa: a direção da pista cabe sem rolar */
+@media (min-width: 701px) and (min-height: 501px) and (max-height: 790px) {
+  .autodj-cover { --size: 18vh; }
+  .autodj-title { -webkit-line-clamp: 2; font-size: clamp(2.4rem, 5vw, 4rem); }
+  .autodj-main { gap: 8px; }
+  .autodj-controls .btn { min-height: 66px; }
 }

@@ -508,6 +508,47 @@ await test('Início: leva a tudo e volta, sem mexer no som', async () => {
     await context.close();
   }
 });
+await test('Modo Fácil: a fila manda, e a previsão se cumpre', async () => {
+  const { context, page } = await openApp({ mode: 'easy' });
+  await page.setInputFiles('.autodj-empty .autodj-add-input', SONGS);
+  await allReady(page, 3);
+  const names = () => page.locator('.autodj-option-name').allTextContents();
+  const current = () => page.evaluate(() => dj.autoDj.current?.name);
+  // Desligado: a ordem mostrada é a que vai tocar, e dá para mudar antes de começar.
+  await page.locator('.autodj-option').nth(1).click();
+  const chosen = await page.evaluate(() => dj.library.find(dj.autoDj.queue[0]).name);
+  await page.waitForFunction((n) => document.querySelector('.autodj-option-name').textContent === n, chosen);
+  await page.click('.btn-autodj-toggle');
+  await page.waitForFunction(() => dj.autoDj.preview, null, { timeout: 20000 });
+  check(await current() === chosen, `começou com ${await current()}, não ${chosen}`);
+  check(await page.isVisible('.mix-picture canvas') && (await page.textContent('.autodj-reason')).startsWith('Por que ela'), 'explicação');
+  // Trocar: outra vira a próxima, e é ela que carrega.
+  const [before] = await names();
+  await page.click('.queue-swap');
+  await page.waitForFunction((old) => dj.autoDj.nextDeck.name !== old && dj.autoDj.preview && dj.autoDj.chosenId, before, { timeout: 20000 });
+  const [next] = await names();
+  check(next !== before && await page.evaluate(() => dj.autoDj.nextDeck.name) === next, `trocar: ${before} → ${next}`);
+  // Mudar a direção não derruba a sua escolha.
+  await page.locator('.autodj-intents .btn-chip').nth(3).click(); await page.waitForTimeout(500);
+  check((await names())[0] === next, 'a direção derrubou a escolha');
+  // Tirar da fila devolve a decisão ao app; pôr pela biblioteca vale de novo.
+  await page.click('.queue-remove');
+  await page.waitForFunction(() => !dj.autoDj.chosenId && !document.querySelector('.queue-remove') && dj.autoDj.preview, null, { timeout: 20000 });
+  await page.click('.autodj-library');
+  check(!await page.isVisible('#library .btn-load-deck'), 'A / B na fila');
+  await page.locator('.track-row', { hasText: next }).locator('.btn-queue').click();
+  await page.waitForFunction(() => /1º na fila/.test(document.querySelector('#library').textContent));
+  await page.click('#library .library-close');
+  await page.waitForFunction((n) => dj.autoDj.nextDeck.name === n && dj.autoDj.preview, next, { timeout: 20000 });
+  await page.click('.btn-autodj-skip');
+  await page.waitForFunction(() => dj.autoDj.isMixing && !document.querySelector('.mix-picture-head').hidden, null, { timeout: 20000 });
+  await page.waitForFunction((n) => dj.autoDj.current.name === n && !dj.autoDj.isMixing, next, { timeout: 60000 });
+  check(await page.evaluate(() => !dj.autoDj.queuedIds.length && dj.autoDj.energies.length === 2), 'a fila não andou');
+  // No Pro, a biblioteca volta a ter A e B.
+  await page.click('.autodj-to-pro'); await page.click('#open-library');
+  check(await page.isVisible('#library .btn-load-deck') && !await page.isVisible('#library .btn-queue'), 'A / B no Pro');
+  await context.close();
+});
 // Instalado na Tela de Início, o iPad desconta a barra de status e a de baixo.
 await test('tela: mixer inteiro à vista com o app instalado (área segura do iPad)', async () => {
   for (const [width, height, top, bottom] of [[1210, 834, 24, 20], [1180, 820, 24, 20], [1133, 744, 24, 20], [1376, 1032, 24, 20], [834, 1210, 24, 20], [1210, 834, 40, 34]]) {

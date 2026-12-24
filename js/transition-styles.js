@@ -208,6 +208,16 @@ export const STYLES = {
   },
 };
 
+// Jeito das trocas, do Modo Fácil: só inclina a escolha, não proíbe nada.
+export const FEELS = [
+  { id: 'soft', label: 'Suaves', hint: 'mais misturas longas, quase nenhum truque',
+    weights: { blend: 1.3, cut: 0.5, roll: 0.4, brake: 0.3 } },
+  { id: 'normal', label: 'Equilibradas', hint: 'mistura quando dá, efeito de vez em quando', weights: {} },
+  { id: 'bold', label: 'Marcantes', hint: 'mais cortes, ecos e viradas',
+    weights: { blend: 0.6, bassSwap: 0.8, filter: 0.9, echo: 1.6, reverb: 1.6, brake: 1.8, cut: 2, roll: 2.2 } },
+];
+export const feelWeight = (feel, style) => FEELS.find((f) => f.id === feel)?.weights[style] ?? 1;
+
 export const STYLE_IDS = ['blend', 'bassSwap', 'filter', 'echo', 'roll', 'brake', 'reverb', 'cut'];
 
 // Dá nota (0 a 1) para cada técnica neste contexto e explica o porquê.

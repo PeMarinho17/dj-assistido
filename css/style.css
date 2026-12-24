@@ -513,6 +513,8 @@ button, input { font-family: inherit; }
 .track-match.is-loaded { background: rgba(255, 255, 255, 0.08); color: var(--text); }
 .track-match.is-next { background: var(--warn); color: #2a1d00; }
 .btn-load-deck { min-height: 52px; font: 900 1.2rem/1 var(--display); border: 0; color: #07070a; }
+.btn-queue { grid-column: span 2; min-height: 52px; font-weight: 700; }
+.btn-queue.is-active { background: var(--on); color: var(--on-text); }
 .btn-load-deck[data-load="A"] { background: var(--deck-a); }
 .btn-load-deck[data-load="B"] { background: var(--deck-b); }
 .btn-load-deck:disabled { opacity: 0.4; }
@@ -733,6 +735,7 @@ button, input { font-family: inherit; }
   .btn-load-deck[data-load="A"] { grid-area: a; }
   .btn-load-deck[data-load="B"] { grid-area: b; }
   .btn-load-deck { min-height: 0; height: 100%; }
+  .btn-queue { grid-column: a-start / b-end; grid-row: 1 / 3; min-height: 0; height: 100%; padding: 0 4px; font-size: 0.82rem; }
   .track-cover { width: 42px; height: 42px; }
   .track-row .track-remove { grid-area: x; width: 34px; height: 100%; }
   .history-row { grid-template-columns: 52px 1fr; }
