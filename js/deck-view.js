@@ -6,14 +6,18 @@ import { beatsUntilPhrase } from './beatgrid.js';
 import { formatDecimal, formatSigned, formatTime } from './format.js';
 import { createWaveformView } from './waveform-view.js';
 import { peekCover } from './cover-art.js';
+import { splitArtist } from './now-playing-view.js';
 import { SECTION_COLORS, SECTION_NAMES, nextSection, sectionAt } from './track-sections.js';
 
+const ENDING_SECONDS = 30;      // faltando isto, o tempo restante fica vermelho
 const HOLD_MS = 600;            // no ar, o Stop precisa ser segurado
 const COUNTDOWN_BARS = 16;      // avisa a próxima parte a partir de 16 compassos
 
 export function createDeckView(deck, root, showMessage, actions) {
   const title = root.querySelector('.deck-title');
-  const time = root.querySelector('.deck-time');
+  const artist = root.querySelector('.deck-artist');
+  const timePlayed = root.querySelector('.deck-played');
+  const timeLeft = root.querySelector('.deck-left');
   const color = getComputedStyle(root).getPropertyValue('--deck-color').trim();
   const waveform = createWaveformView(
     deck,
@@ -22,6 +26,7 @@ export function createDeckView(deck, root, showMessage, actions) {
     color,
     actions.phraseBeats,
     actions.locked,
+    actions.transitionMark,
   );
   const fileInput = root.querySelector('.file-input');
   const playButton = root.querySelector('.btn-play');
@@ -99,11 +104,15 @@ export function createDeckView(deck, root, showMessage, actions) {
   }
 
   function render() {
-    if (deck.isAnalyzing) title.textContent = 'Analisando BPM…';
-    else if (deck.isLoading) title.textContent = 'Carregando…';
-    else title.textContent = deck.name || 'Nenhuma música';
+    const busy = deck.isAnalyzing ? 'Analisando BPM…' : deck.isLoading ? 'Carregando…' : '';
+    const song = splitArtist(busy ? '' : deck.name);
+    setText(title, busy || song.title || 'Nenhuma música');
+    setText(artist, song.artist);
 
-    time.textContent = `${formatTime(deck.position)} / ${formatTime(deck.duration)}`;
+    const left = deck.duration - deck.position;
+    setText(timePlayed, formatTime(deck.position));
+    setText(timeLeft, `−${formatTime(left)}`);
+    timeLeft.classList.toggle('is-ending', deck.isPlaying && !deck.loop && left < ENDING_SECONDS);
     waveform.render();
     renderCover();
     renderTempo();

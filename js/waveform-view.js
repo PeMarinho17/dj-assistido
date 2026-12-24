@@ -12,6 +12,7 @@
 import { beatIndexAt, beatTime, isBarStart, isPhraseStart } from './beatgrid.js';
 import { CUE_COLORS } from './deck-tools.js';
 import { SECTION_COLORS, SECTION_NAMES } from './track-sections.js';
+import { setupWaveZoom, waveZoom } from './wave-zoom.js';
 
 const ZOOM_PX_PER_SECOND = 100;  // tela larga mostra mais tempo, não ondas mais gordas
 const ZOOM_SECONDS = [5, 12];    // mínimo e máximo de tempo visível
@@ -22,6 +23,10 @@ const PLAYED_SHADE = 'rgba(0, 0, 0, 0.5)';
 const PHRASE_COLOR = '#ffc845';
 const BAR_COLOR = 'rgba(255, 255, 255, 0.4)';
 const BEAT_COLOR = 'rgba(255, 255, 255, 0.14)';
+const MARK_FILL = 'rgba(255, 255, 255, 0.16)';   // onde a troca acontece
+const MARK_NAMES = { out: 'SAI', in: 'ENTRA' };
+const NAME_MIN_HEIGHT = 60;      // onda mais baixa que isto fica sem o nome das partes
+const ZOOM_STRIP = 4;            // altura (px) da faixa das partes na onda grande
 const LOOP_FILL = 'rgba(67, 160, 71, 0.28)';
 const LOOP_EDGE = '#66bb6a';
 
@@ -32,7 +37,8 @@ const SECTION_STRIP = 12;       // altura (px) da faixa das partes na visão ger
 
 // getPhraseBeats: função que diz o tamanho de frase escolhido (16 ou 32).
 // isLocked: texto de trava (Auto DJ/transição) ou '' — o jog respeita a trava.
-export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getPhraseBeats, isLocked = () => '') {
+// getMark: onde a troca acontece nesta música (ver transition-marks.js), ou null.
+export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getPhraseBeats, isLocked = () => '', getMark = () => null) {
   const zoomCtx = zoomCanvas.getContext('2d');
   const overviewCtx = overviewCanvas.getContext('2d');
   // A visão geral não muda durante a música: desenhamos uma vez numa imagem
@@ -75,7 +81,10 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
         drawBars(values, fill, alpha, middle * share, firstBin, lastBin, xOf, binWidth, middle);
       }
       if (deck.grid) drawBeatLines(startTime, seconds, pixelsPerSecond, height);
-      drawMarks(zoomCtx, (time) => (time - startTime) * pixelsPerSecond, width, height, true);
+      const xAt = (time) => (time - startTime) * pixelsPerSecond;
+      drawSectionNames(xAt, width, height);
+      drawTransition(zoomCtx, xAt, width, height, true);
+      drawMarks(zoomCtx, xAt, width, height, true);
     }
 
     // Agulha fixa no meio.
@@ -133,6 +142,7 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
     overviewCtx.drawImage(overviewCache, 0, 0);
     if (deck.grid) drawPhraseTicks(width, height);
     drawSections(width, height);
+    drawTransition(overviewCtx, (time) => (time / deck.duration) * width, width, height, false);
     drawMarks(overviewCtx, (time) => (time / deck.duration) * width, width, height, false);
 
     // Parte já tocada fica escura; agulha branca na posição atual.
@@ -141,6 +151,54 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
     overviewCtx.fillRect(0, 0, x, height);
     overviewCtx.fillStyle = PLAYHEAD_COLOR;
     overviewCtx.fillRect(x - dpr(), 0, 2 * dpr(), height);
+  }
+
+  // Partes da música na onda grande: um fio colorido embaixo e o nome de cada uma.
+  // O nome da parte em que a tela já está fica preso na esquerda.
+  function drawSectionNames(xOf, width, height) {
+    const strip = ZOOM_STRIP * dpr();
+    const label = 13 * dpr();
+    zoomCtx.font = `bold ${10 * dpr()}px sans-serif`;
+    zoomCtx.textAlign = 'left';
+    zoomCtx.textBaseline = 'middle';
+    for (const section of deck.sections) {
+      const x0 = Math.max(0, xOf(section.start));
+      const x1 = Math.min(width, xOf(section.end));
+      if (x1 <= x0) continue;
+      zoomCtx.fillStyle = SECTION_COLORS[section.kind];
+      zoomCtx.fillRect(x0, height - strip, x1 - x0, strip);
+      if (height < NAME_MIN_HEIGHT * dpr()) continue;   // iPhone: a onda é baixa, o nome taparia
+      const name = SECTION_NAMES[section.kind];
+      const wide = zoomCtx.measureText(name).width + 10 * dpr();
+      if (x1 - x0 < wide) continue;
+      zoomCtx.fillRect(x0, height - strip - label, wide, label);
+      zoomCtx.fillStyle = '#fff';
+      zoomCtx.fillText(name, x0 + 5 * dpr(), height - strip - label / 2);
+    }
+  }
+
+  // Onde a troca acontece: zona clara, com a etiqueta SAI ou ENTRA.
+  function drawTransition(ctx, xOf, width, height, withName) {
+    const mark = getMark();
+    if (!mark) return;
+    const x0 = xOf(mark.start);
+    const x1 = xOf(mark.end);
+    if (x1 < 0 || x0 > width) return;
+    ctx.fillStyle = MARK_FILL;
+    ctx.fillRect(x0, 0, x1 - x0, height);
+    ctx.fillStyle = PLAYHEAD_COLOR;
+    ctx.fillRect(x0 - dpr(), 0, 2 * dpr(), height);
+    ctx.fillRect(x1 - dpr(), 0, 2 * dpr(), height);
+    if (!withName) return;
+    const name = MARK_NAMES[mark.kind];
+    ctx.font = `bold ${10 * dpr()}px sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const wide = ctx.measureText(name).width + 10 * dpr();
+    const x = Math.min(Math.max(0, x0), x1 - wide) - wide * (x0 > 0 ? 1 : 0);   // fora da zona: não tapa o cue
+    ctx.fillRect(x, 0, wide, 14 * dpr());
+    ctx.fillStyle = '#000';
+    ctx.fillText(name, x + 5 * dpr(), 7.5 * dpr());
   }
 
   // Loop ativo (faixa verde) e hot cues (linha colorida com o número).
@@ -212,7 +270,7 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
 // de um caem embaixo das do outro.
 function visibleSeconds(deck, canvas) {
   const [min, max] = ZOOM_SECONDS;
-  return Math.min(max, Math.max(min, canvas.clientWidth / ZOOM_PX_PER_SECOND)) * deck.rate;
+  return Math.min(max, Math.max(min, canvas.clientWidth / ZOOM_PX_PER_SECOND)) * (deck.rate / waveZoom());
 }
 
 // As camadas da onda, de trás para a frente: contorno, grave na cor do deck,
@@ -267,8 +325,9 @@ function setupJog(deck, canvas, isLocked) {
   };
 
   canvas.style.touchAction = 'none';
+  const zoom = setupWaveZoom(canvas, release);   // antes do jog: o 2º dedo solta a música
   canvas.addEventListener('pointerdown', (event) => {
-    if (!deck.isLoaded || isLocked()) return;
+    if (!deck.isLoaded || isLocked() || zoom.isPinching()) return;
     pointer = event.pointerId;
     canvas.setPointerCapture(event.pointerId);
     lastX = event.clientX;

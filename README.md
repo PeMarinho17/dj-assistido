@@ -93,6 +93,10 @@ Abra http://localhost:8000
 | `js/cue-view.js` | Botões 🎧 CUE dos canais e controles do fone (modo, mistura, volume) |
 | `js/groove.js` | Batida reta (house) ou quebrada (funk, trap): decide se a troca é no drop |
 | `js/home-view.js` | Tela Início: modos, biblioteca, sets, checagem e o aviso de som pausado |
+| `js/fx-pad.js` | Quadro XY dos efeitos |
+| `js/fx-presets.js` | Presets de efeito guardados no aparelho |
+| `js/wave-zoom.js` | Zoom das ondas com dois dedos (ou roda do mouse) |
+| `js/transition-marks.js` | Onde a troca acontece em cada música, para desenhar nas ondas |
 | `js/set-queue.js` | A fila do Auto DJ: suas escolhas e a previsão |
 | `js/queue-view.js` | A lista "A seguir" na tela |
 | `js/auto-dj-words.js` | O plano do Auto DJ em palavras simples |
@@ -210,14 +214,18 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
 - **SLIP** (aba LOOP): ao sair do loop, a música volta para onde estaria se nunca tivesse entrado nele.
 - **Pitch** fino com faixa de ±8, ±16 ou ±50%, e **nudge** (◀◀ ▶▶): segure para frear ou acelerar 4%.
 - **Jog**: arraste a waveform com zoom. Tocando, o arraste empurra a batida; pausado, move a agulha.
+- **Zoom**: dois dedos na mesma onda (roda do mouse no PC). Vale para as duas ondas.
+- **SAI / ENTRA**: zona clara nas ondas, onde a transição automática ou o Auto DJ vai fazer a troca.
 - **Waveform em três faixas**, na cor do deck: cor cheia = grave (bumbo), clara = médio (voz, synth), branca = agudo.
 - **Partes da música**: faixa colorida (INTRO, DROP, BREAK, OUTRO) embaixo da visão geral e etiqueta da parte atual.
 - Com o Auto DJ ligado ou durante uma transição, pads, pitch, nudge e jog ficam travados.
 
 ## Efeitos e volume (etapa 9)
 
-- Aba **EFEITOS** no mixer: escolha o deck, o efeito (ECO, REVERB, FLANGER, TRANS), o tamanho em
-  tempos (¼ a 4) e a quantidade; **ON** liga. O ECO e o REVERB deixam o "rabo" ao desligar.
+- Aba **EFEITOS** no mixer: escolha o deck e o efeito (ECO, REVERB, FLANGER, TRANS). No **quadro**, encostar liga
+  e soltar tira: para os lados muda o tamanho (¼ a 4 tempos), para cima aumenta. **ON** deixa ligado.
+  **Juntar** usa mais de um ao mesmo tempo. Os 3 presets: vazio salva, cheio aplica, segurar apaga.
+  O ECO e o REVERB deixam o "rabo" ao desligar.
 - **🆘 SOS**: desliga o Auto DJ, a transição e os efeitos, e põe a música que está tocando num loop de 8 tempos.
 - **Medidores**: master (esquerda/direita) e um por canal. Verde, amarelo e vermelho.
   A luz **LIMIT** acende quando o limitador está segurando o volume.

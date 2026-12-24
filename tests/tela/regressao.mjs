@@ -247,10 +247,65 @@ async function proTests() {
     for (const [label, id] of [['ECO', 'echo'], ['REVERB', 'reverb'], ['FLANGER', 'flanger'], ['TRANS', 'trans']]) {
       await page.locator('.fx-effects .btn', { hasText: label }).click();
       await page.click('.fx-on'); await wait(80);
-      const on = await at(() => { const u = dj.fxUnits.get(dj.deckA); return [u.effect, u.on]; });
+      const on = await at(() => { const u = dj.fxUnits.get(dj.deckA); return [[...u.effects].join('+'), u.on]; });
       await page.click('.fx-on');
       check(on[0] === id && on[1] && !(await at(() => dj.fxUnits.get(dj.deckA).on)), [label, on]);
     }
+  });
+  await test('efeitos: o quadro liga só com o dedo, dois efeitos juntos e presets guardados', async () => {
+    await reset(); await mixerPage('fx');
+    const unit = () => at(() => { const u = dj.fxUnits.get(dj.deckA); return { fx: [...u.effects].sort().join('+'), on: u.on, active: u.isActive, division: u.division, amount: u.amount, flanger: u.flanger.gain.value, trans: u.transDepth.gain.value, osc: Boolean(u.transOsc) }; });
+    await page.locator('.fx-effects .btn', { hasText: 'FLANGER' }).click();
+    await page.click('.fx-join');
+    await page.locator('.fx-effects .btn', { hasText: 'TRANS' }).click();
+    const box = await page.locator('.fx-pad').boundingBox();
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.2); await page.mouse.down(); await wait(250);
+    const held = await unit();
+    check(held.fx === 'flanger+trans' && held.active && !held.on && held.division === 0.5 && near(held.amount, 0.8, 0.03), held);
+    check(held.flanger > 0.4 && held.trans > 0.3 && held.osc, held);
+    const osc = () => at(() => { const u = dj.fxUnits.get(dj.deckA); window.sameOsc = window.osc === u.transOsc; window.osc = u.transOsc; return window.sameOsc; });
+    await osc(); await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.6, { steps: 4 });
+    check(await osc(), 'arrastar a quantidade reiniciou o ritmo do TRANS');
+    await page.mouse.up(); await wait(250);
+    const free = await unit();
+    check(!free.active && free.flanger < 0.02 && free.trans < 0.02 && !free.osc, free);
+    // Preset: salva, muda tudo, aplica, sobrevive a reabrir (localStorage) e some ao segurar.
+    await page.locator('.fx-preset').first().click();
+    await page.click('.fx-join'); await page.locator('.fx-effects .btn', { hasText: 'ECO' }).click();
+    check((await unit()).fx === 'echo', await unit());
+    await page.locator('.fx-preset').first().click();
+    check((await unit()).fx === 'flanger+trans' && !(await unit()).on, await unit());
+    check(await at(() => JSON.parse(localStorage['dj-fx-presets'])[0].effects.length === 2), 'não guardou');
+    await page.locator('.fx-preset').first().click({ delay: 750 });
+    check(await page.locator('.fx-preset').first().textContent() === 'Salvar aqui', 'segurar não apagou');
+    // SOS solta tudo.
+    await page.click('.fx-on'); await page.click('#panic'); await wait(100);
+    check(!(await unit()).active, 'SOS deixou efeito ligado');
+    await page.click('.fx-join'); await page.locator('.fx-effects .btn', { hasText: 'ECO' }).click();
+  });
+  await test('ondas: dois dedos na mesma onda dão zoom, sem empurrar a música', async () => {
+    await reset();
+    const result = await at(async () => {
+      const { waveZoom, setWaveZoom } = await import('./js/wave-zoom.js');
+      const wave = document.querySelector('#wave-a'); const other = document.querySelector('#wave-b');
+      const capture = Element.prototype.setPointerCapture; Element.prototype.setPointerCapture = () => {};
+      const fire = (el, type, id, x) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: 100, bubbles: true }));
+      fire(wave, 'pointerdown', 31, 400); fire(wave, 'pointerdown', 32, 500);
+      fire(wave, 'pointermove', 31, 350); fire(wave, 'pointermove', 32, 550);
+      const zoomed = [waveZoom(), dj.deckA.nudge];
+      fire(wave, 'pointerup', 31, 350); fire(wave, 'pointerup', 32, 550);
+      setWaveZoom(1);
+      // Um dedo em cada onda: jog, sem zoom.
+      fire(wave, 'pointerdown', 33, 400); fire(other, 'pointerdown', 34, 500);
+      await new Promise((r) => setTimeout(r, 20));
+      fire(wave, 'pointermove', 33, 380); fire(other, 'pointermove', 34, 700);
+      const both = [waveZoom(), dj.deckA.nudge];
+      fire(wave, 'pointerup', 33, 380); fire(other, 'pointerup', 34, 700);
+      Element.prototype.setPointerCapture = capture;
+      return { zoomed, both, after: dj.deckA.nudge };
+    });
+    check(near(result.zoomed[0], 2, 0.05) && result.zoomed[1] === 1, result);
+    check(result.both[0] === 1 && result.both[1] > 1 && result.after === 1, result);
   });
   await test('extras: subida, impacto, buzina e sirene fazem som', async () => {
     await at(() => { dj.deckA.stop(); dj.deckB.stop(); }); await mixerPage('extras'); await wait(400);

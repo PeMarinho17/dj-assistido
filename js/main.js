@@ -33,6 +33,7 @@ import { TransitionPerformer } from './transition-performer.js';
 import { CueBus } from './cue-bus.js';
 import { createCueView } from './cue-view.js';
 import { BeatFx } from './beat-fx.js';
+import { transitionMark } from './transition-marks.js';
 import { createFxView } from './fx-view.js';
 import { LevelMeter, createLimiter, createMeterBar, limiterReduction } from './meters.js';
 import { autoTrimDb } from './loudness.js';
@@ -127,6 +128,7 @@ const actionsFor = (deck, other) => ({
   keyText: () => deckKeyText(deck),
   locked: () => padsLockReason(),
   onAir: () => isOnAir(deck),
+  transitionMark: () => transitionMark(deck, { performer, autoTransition, autoDj, now: ctx.currentTime }),
 });
 
 // O público está ouvindo este deck? (tocando, com volume e com o crossfader para ele)

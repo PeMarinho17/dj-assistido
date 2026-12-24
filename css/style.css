@@ -80,8 +80,10 @@ button, input { font-family: inherit; }
   font: 900 1.6rem/1 var(--display);
   font-stretch: 75%;
 }
+.deck-name { flex: 1; min-width: 0; }
+.deck-artist { margin: 2px 0 0; font-size: 0.82rem; line-height: 1.1; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-artist:empty { display: none; }
 .deck-title {
-  flex: 1;
   margin: 0;
   font: 800 1.5rem/1.1 var(--display);
   font-stretch: 68%;
@@ -89,14 +91,10 @@ button, input { font-family: inherit; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.deck-time {
-  margin: 0;
-  flex: none;
-  font: 700 1.45rem/1 var(--display);
-  font-stretch: 80%;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
+.deck-time { margin: 0; flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-variant-numeric: tabular-nums; }
+.deck-left { font: 700 1.45rem/1 var(--display); font-stretch: 80%; }
+.deck-left.is-ending { color: #ff7b86; }
+.deck-played { font-size: 0.82rem; line-height: 1; color: var(--muted); }
 
 /* Linha de BPM: valor grande e "etiquetas" (confiança, velocidade, frase, tom, parte). */
 .deck-tempo { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 34px; }
@@ -375,7 +373,13 @@ button, input { font-family: inherit; }
 
 /* ---------- Pads de performance (hot cues, loops, beat jump) ---------- */
 .pads { display: flex; flex-direction: column; gap: 6px; }
-.pads.is-locked { opacity: 0.4; }
+.pads.is-locked :is(.pad, .pad-tab) { opacity: 0.35; }
+/* O toque ainda chega nos pads: é ele que explica o porquê. */
+.pads.is-locked .pad-grid { position: relative; }
+.pads.is-locked .pad-grid::after {
+  content: "Travado: o automático está no comando"; position: absolute; inset: 0; margin: auto; width: max-content; max-width: 90%; height: max-content;
+  padding: 8px 12px; border-radius: 10px; background: var(--bg); color: var(--text); font-size: 0.85rem; font-weight: 600; text-align: center; pointer-events: none;
+}
 .pad-tabs {
   display: grid; grid-template-columns: repeat(3, 1fr) 0.6fr 0.6fr; gap: 4px;
   padding: 4px; border-radius: 13px; background: var(--well);
@@ -396,6 +400,11 @@ button, input { font-family: inherit; }
   color: var(--muted);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.pad.is-empty { background: none; box-shadow: none; border: 2px dashed rgba(255, 255, 255, 0.2); }
+.pad.is-current { box-shadow: inset 0 -5px 0 var(--on); }
+.pad.is-looping { animation: pad-loop 1s steps(2, jump-none) infinite; }
+@keyframes pad-loop { to { background: color-mix(in srgb, var(--pad-color) 55%, #000); } }
+@media (prefers-reduced-motion: reduce) { .pad.is-looping { animation: none; } }
 .pad.is-on {
   background: color-mix(in srgb, var(--pad-color, #3ee08f) 82%, #000);
   color: #0c0910;
@@ -422,8 +431,26 @@ button, input { font-family: inherit; }
 }
 .fx-page[hidden] { display: none !important; }
 .fx-top { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 6px; }
-.fx-effects { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.fx-divisions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.fx-effects { display: grid; grid-template-columns: repeat(4, 1fr) 1.15fr; gap: 6px; }
+.fx-join { color: var(--muted); gap: 3px; }
+.fx-join.is-on { background: var(--on); color: var(--on-text); }
+/* Quadro: para os lados o tamanho, para cima a quantidade */
+.fx-pad {
+  position: relative; flex: 1 1 104px; min-height: 64px; display: grid; grid-template-columns: repeat(5, 1fr);
+  border-radius: 12px; overflow: hidden; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  background: linear-gradient(to top, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.14));
+}
+.fx-pad-column { display: grid; place-items: end center; padding-bottom: 5px; font-weight: 700; font-size: 0.85rem; color: var(--muted); pointer-events: none; }
+.fx-pad-column + .fx-pad-column { border-left: 1px solid rgba(255, 255, 255, 0.09); }
+.fx-pad-column.is-on { color: var(--text); background: rgba(255, 255, 255, 0.07); }
+.fx-pad-dot { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 3px solid var(--on); pointer-events: none; }
+.fx-pad-hint { position: absolute; left: 10px; top: 7px; font-size: 0.78rem; color: var(--muted); pointer-events: none; }
+.fx-pad.is-active .fx-pad-hint { visibility: hidden; }
+.fx-pad.is-active { background: linear-gradient(to top, rgba(255, 200, 69, 0.08), rgba(255, 200, 69, 0.42)); }
+.fx-pad.is-active .fx-pad-dot { background: var(--warn); }
+.fx-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.fx-preset { white-space: normal; line-height: 1.05; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.fx-preset.is-empty { background: none; box-shadow: none; border: 2px dashed rgba(255, 255, 255, 0.2); color: var(--muted); }
 .fx-page .btn { min-height: 46px; padding: 0 4px; font-size: 0.85rem; }
 .fx-choice { color: var(--muted); }
 .fx-choice.is-on { background: var(--on); color: var(--on-text); }
@@ -433,12 +460,9 @@ button, input { font-family: inherit; }
 .fx-deck.has-fx { box-shadow: inset 0 -4px 0 var(--warn); }
 .fx-on { font-size: 1rem !important; font-weight: 800; }
 .fx-on.is-on { background: var(--warn); color: #2a1d00; }
-.fx-amount { display: flex; flex-direction: column; }
 .fx-label { color: var(--muted); font-size: 0.78rem; font-weight: 700; }
-.fx-gain { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
 .fx-autogain { color: var(--muted); }
 .fx-autogain.is-on { background: rgba(62, 224, 143, 0.16); color: #7ff0b6; }
-.fx-gain-info { color: var(--muted); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
 
 /* ---------- Gravar o set ---------- */
 .btn-rec { min-height: 52px; min-width: 132px; padding: 0 14px; color: #ff8f99; font-variant-numeric: tabular-nums; }

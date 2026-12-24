@@ -9,7 +9,7 @@
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const VERSION = 'aa0e2866d3be';
+const VERSION = '1ccd007c8549';
 const FILES = [
   './',
   'index.html',
@@ -55,6 +55,8 @@ const FILES = [
   'js/extras-page.js',
   'js/extras-view.js',
   'js/format.js',
+  'js/fx-pad.js',
+  'js/fx-presets.js',
   'js/fx-view.js',
   'js/gig-check.js',
   'js/grid-memory.js',
@@ -101,11 +103,13 @@ const FILES = [
   'js/track-sections.js',
   'js/trainer.js',
   'js/transition-fx.js',
+  'js/transition-marks.js',
   'js/transition-performer.js',
   'js/transition-picture.js',
   'js/transition-planner.js',
   'js/transition-styles.js',
   'js/wake-lock.js',
+  'js/wave-zoom.js',
   'js/waveform-data.js',
   'js/waveform-view.js',
 ];

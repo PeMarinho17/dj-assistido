@@ -1,5 +1,6 @@
 // Pads de performance do deck (como nos controladores de DJ):
-//   CUES  = 8 hot cues (vazio: salva; cheio: pula; ✕ + pad: apaga)
+//   CUES  = 8 hot cues (vazio: salva; cheio: pula; ✕ + pad: apaga). Um fio branco
+//           marca o último cue por onde a música passou
 //   LOOP  = loops de ¼ a 32 tempos (mesmo pad de novo: sai do loop)
 //   PULO  = beat jump de 1, 4, 16 ou 32 tempos para trás/frente
 //   Q     = quantize (gruda na grade de batidas)
@@ -20,6 +21,7 @@ const MODES = [
 export function createPadsView(deck, root, showMessage, actions) {
   let mode = 'cue';
   let deleting = false;
+  let current = -1;   // último cue por onde a música passou
 
   const tabs = document.createElement('div');
   tabs.className = 'pad-tabs';
@@ -89,6 +91,7 @@ export function createPadsView(deck, root, showMessage, actions) {
 
   // Chamado a cada quadro: só mexe no que mudou.
   function render() {
+    current = currentCue();
     const ready = deck.isLoaded && !deck.isLoading;
     const locked = Boolean(actions.locked());
     root.classList.toggle('is-locked', locked);
@@ -104,15 +107,26 @@ export function createPadsView(deck, root, showMessage, actions) {
       setText(pad, look.text);
       pad.disabled = !ready || look.disabled;
       pad.classList.toggle('is-on', look.on);
+      pad.classList.toggle('is-empty', Boolean(look.empty));
+      pad.classList.toggle('is-current', mode === 'cue' && index === current);
+      pad.classList.toggle('is-looping', mode === 'loop' && look.on);
       pad.classList.toggle('is-deleting', deleting && look.filled);
       if (pad.style.getPropertyValue('--pad-color') !== look.color) pad.style.setProperty('--pad-color', look.color);
     });
   }
 
+  function currentCue() {
+    let best = -1;
+    deck.hotCues.forEach((cue, index) => {
+      if (cue && cue.time <= deck.position + 0.02 && (best < 0 || cue.time > deck.hotCues[best].time)) best = index;
+    });
+    return best;
+  }
+
   function padLook(index) {
     if (mode === 'cue') {
       const cue = deck.hotCues[index];
-      if (!cue) return { text: `${index + 1}`, color: '', on: false, filled: false, disabled: false };
+      if (!cue) return { text: `${index + 1}`, color: '', on: false, filled: false, empty: true, disabled: false };
       const name = cue.label || formatTime(cue.time);
       return { text: `${index + 1} · ${name}`, color: CUE_COLORS[index], on: true, filled: true, disabled: false };
     }

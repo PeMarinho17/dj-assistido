@@ -216,7 +216,7 @@
   .deck-letter { width: 32px; height: 38px; font-size: 1.4rem; }
   .deck-cover { width: 38px; height: 38px; border-radius: 10px; }
   .deck-title { font-size: 1.3rem; }
-  .deck-time { font-size: 1.15rem; }
+  .deck-left { font-size: 1.15rem; }
   .deck-buttons .btn { font-size: 0.95rem; gap: 0.35em; }
 }
 

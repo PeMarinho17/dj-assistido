@@ -119,7 +119,16 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Jeito das trocas: suaves, equilibradas ou marcantes
 - ✅ Corrigido: mudar a direção da pista descartava a música que você tinha escolhido
 - Decisão: a previsão é só previsão. O app refaz a escolha a cada música, então a ordem pode mudar
-- Próxima: etapa 6, Modo Pro (o que ainda falta)
+
+## V10, etapa 6: Modo Pro (9.9) ✅
+- ✅ Ondas: zoom com dois dedos, INTRO/DROP/BREAK/OUTRO na onda grande e a zona da troca (SAI / ENTRA)
+- ✅ Decks: artista, tempo restante em destaque (vermelho nos últimos 30 s)
+- ✅ Pads: vazio tracejado, último cue marcado, loop piscando e aviso quando estão travados
+- ✅ Efeitos: quadro XY, juntar efeitos e 3 presets
+- ✅ Corrigido: mexer na quantidade ou no tamanho do TRANS tirava o picotado do ritmo
+- Decisão: o quadro ficou no lugar da fileira de tamanhos e do fader de quantidade (faz os dois com um dedo)
+- Fora: zoom vertical (a onda já usa a altura toda) e regiões de voz (precisaria separar a voz da música)
+- Próxima: etapa 7, Biblioteca
 
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido

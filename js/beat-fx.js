@@ -11,6 +11,8 @@
 // REVERB   = sala grande (reaproveita o "impulso" do send-fx.js)
 // FLANGER  = atraso curtinho que varia no ritmo (som de "avião")
 // TRANS    = corta o volume no ritmo (picotado), alinhado na batida
+//
+// Dá para juntar efeitos: o TRANS vem antes, os outros correm lado a lado.
 
 import { getReverbImpulse } from './send-fx.js';
 
@@ -26,6 +28,7 @@ const ECHO_FEEDBACK = 0.5;
 const FLANGER_BASE = 0.003;   // 3 ms
 const FLANGER_DEPTH = 0.0025; // varia ±2,5 ms
 const FLANGER_FEEDBACK = 0.6;
+const SHARED_LEVEL = 0.75;
 const FALLBACK_BEAT = 0.5;    // sem BPM: finge 120 BPM
 
 export class BeatFx {
@@ -34,10 +37,11 @@ export class BeatFx {
   constructor(ctx, beatInfo) {
     this.ctx = ctx;
     this.beatInfo = beatInfo;
-    this.effect = 'echo';
+    this.effects = new Set(['echo']);
     this.division = 1;
     this.amount = 0.6;
-    this.on = false;
+    this.on = false;       // ligado pelo botão
+    this.held = false;     // ligado só enquanto o dedo está no quadro
     this.appliedSeconds = null;
 
     this.input = ctx.createGain();
@@ -90,20 +94,40 @@ export class BeatFx {
     return wet;
   }
 
-  setEffect(id) {
-    this.effect = id;
+  get isActive() { return this.on || this.held; }
+
+  // join: junta com os que já estão escolhidos (tocar de novo tira; sobra sempre um).
+  setEffect(id, join = false) {
+    const next = new Set(join ? this.effects : []);
+    if (!next.has(id)) next.add(id);
+    else if (next.size > 1) next.delete(id);
+    this.effects = next;
+    this.#apply();
+  }
+
+  applyPreset({ effects, division, amount }) {
+    this.effects = new Set(effects);
+    this.division = division;
+    this.amount = amount;
+    this.#apply();
+  }
+
+  hold(on) {
+    if (this.held === on) return;
+    this.held = on;
     this.#apply();
   }
 
   setDivision(beats) {
     this.division = beats;
     this.appliedSeconds = null;
+    if (this.transOsc) this.#setTrans(true);   // renasce alinhado na batida
     this.update();
   }
 
   setAmount(x) {
     this.amount = Math.min(1, Math.max(0, x));
-    this.#apply();
+    this.#applyLevels();
   }
 
   toggle() {
@@ -112,19 +136,30 @@ export class BeatFx {
     return this.on;
   }
 
-  // Liga/desliga cada caminho conforme o efeito escolhido.
+  // Liga/desliga cada caminho conforme os efeitos escolhidos.
   #apply() {
-    const now = this.ctx.currentTime;
-    const set = (param, value) => param.setTargetAtTime(value, now, 0.015);
-    const active = (id) => this.on && this.effect === id;
-    set(this.echoSend.gain, active('echo') ? 1 : 0);
-    set(this.reverbSend.gain, active('reverb') ? 1 : 0);
-    set(this.echo.gain, this.amount);
-    set(this.reverb.gain, this.amount * 1.2);
-    set(this.flanger.gain, active('flanger') ? this.amount : 0);
-    this.#setTrans(active('trans'));
+    this.#applyLevels();
+    this.#setTrans(this.#isOn('trans'));
     this.appliedSeconds = null;
     this.update();
+  }
+
+  #isOn(id) { return this.isActive && this.effects.has(id); }
+
+  // Só volumes: arrastar a quantidade não reinicia o ritmo do TRANS.
+  #applyLevels() {
+    const now = this.ctx.currentTime;
+    const set = (param, value) => param.setTargetAtTime(value, now, 0.015);
+    // Juntos, cada um cede um pouco para a soma não estourar.
+    const amount = this.amount * (this.effects.size > 1 ? SHARED_LEVEL : 1);
+    set(this.echoSend.gain, this.#isOn('echo') ? 1 : 0);
+    set(this.reverbSend.gain, this.#isOn('reverb') ? 1 : 0);
+    set(this.echo.gain, amount);
+    set(this.reverb.gain, amount * 1.2);
+    set(this.flanger.gain, this.#isOn('flanger') ? amount : 0);
+    const depth = this.#isOn('trans') ? this.amount / 2 : 0;
+    set(this.chop.gain, 1 - depth);
+    set(this.transDepth.gain, depth);
   }
 
   // TRANS: o volume fica entre 1 (aberto) e 1 − quantidade (fechado), trocando
@@ -135,9 +170,6 @@ export class BeatFx {
       this.transOsc.stop(now + 0.02);
       this.transOsc = null;
     }
-    const depth = on ? this.amount / 2 : 0;
-    this.chop.gain.setTargetAtTime(1 - depth, now, 0.01);
-    this.transDepth.gain.setTargetAtTime(depth, now, 0.01);
     if (!on) return;
     const { beatSeconds, nextBeatTime } = this.#beat();
     const osc = this.ctx.createOscillator();
@@ -168,7 +200,9 @@ export class BeatFx {
   }
 
   off() {
+    this.held = false;
     if (this.on) this.toggle();
+    else this.#apply();
   }
 }
 
