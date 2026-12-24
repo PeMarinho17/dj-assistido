@@ -6,6 +6,7 @@ export const TIPS = [
   ['.btn-sync', 'SYNC: iguala o BPM deste deck ao do outro e, com os dois tocando, põe batida em cima de batida.'],
   ['.phase-meter', 'Encaixe: mostra se as batidas dos decks caem juntas. Verde = perfeito. Acima de 20 ms já dá para ouvir dobrado.'],
   ['#bass-swap', 'Trocar grave: no próximo compasso, o grave sai de um deck e entra no outro. Nunca deixe dois bumbos juntos.'],
+  ['.sampler-page', 'Sampler: sons que tocam por cima da música. Toque num + para pôr um som; Editar muda nome, volume e jeito de tocar. Loops entram no compasso e seguem o BPM.'],
   ['.extras-page', 'Extras: a Subida termina certinho no próximo começo de frase. Duplicar põe a mesma música no outro deck, no mesmo ponto.'],
   ['.deck-section', 'Parte da música agora e quantos compassos faltam para a próxima.'],
   ['.btn-half, .btn-double', '÷2 / ×2: às vezes o app lê metade ou o dobro do BPM (70 em vez de 140). Corrija aqui.'],

@@ -51,6 +51,12 @@ export function isPhraseStart(grid, index, phraseBeats) {
   return mod(index - grid.phraseOffset, phraseBeats) === 0;
 }
 
+// O começo do compasso (índice da batida) em que "time" está.
+export function barStart(grid, time) {
+  const index = Math.floor(beatIndexAt(grid, time) + 1e-6);
+  return index - mod(index - grid.phraseOffset, 4);
+}
+
 export function isBarStart(grid, index) {
   return mod(index - grid.phraseOffset, 4) === 0;
 }

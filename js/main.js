@@ -60,6 +60,9 @@ import { createPhaseMeter } from './phase-meter.js';
 import { BassSwap } from './bass-swap.js';
 import { createBassMono } from './bass-mono.js';
 import { Sfx } from './sfx.js';
+import { Sampler } from './sampler.js';
+import { SamplerBank } from './sampler-bank.js';
+import { createSamplerPage } from './sampler-page.js';
 import { brake, spinback } from './deck-tricks.js';
 import { createExtrasPage } from './extras-page.js';
 import { Trainer } from './trainer.js';
@@ -466,6 +469,7 @@ function panic() {
   if (performer.isRunning) performer.cancel();
   if (autoTransition.isRunning) autoTransition.cancel();
   for (const unit of fxUnits.values()) unit.off();
+  sampler.stopAll();
   const deck = referenceDeck();
   if (!deck) {
     showMessage('SOS: nenhuma música tocando.');
@@ -492,6 +496,15 @@ $('#bass-swap').addEventListener('click', () => {
 });
 
 const sfx = new Sfx(ctx, master);
+// --- Sampler ---
+// Em que tempo está a música no ar (0 = começo de frase): os loops seguem isto.
+const sampler = new Sampler(ctx, master, () => {
+  const deck = referenceDeck();
+  if (!deck?.grid) return null;
+  return { beat: beatIndexAt(deck.grid, deck.position) - deck.grid.phraseOffset, beatSeconds: deck.grid.period / (deck.rate * deck.nudge) };
+});
+const samplerPage = createSamplerPage($('.sampler-page'), new SamplerBank(ctx, sampler), { decks: [deckA, deckB], showMessage });
+
 const RISER_MIN_SECONDS = 3;
 // Quando a subida termina: no próximo começo de frase da música no ar.
 function riserEnd() {
@@ -719,6 +732,7 @@ function renderLoop() {
   for (const view of padViews) view.render();
   fxView.render();
   phaseMeter.render();
+  samplerPage.render();
   extrasView.render();
   for (const render of meterBars) render();
   // O Chrome às vezes informa uma redução "velha" com silêncio: só acende se
@@ -778,4 +792,4 @@ if ('serviceWorker' in navigator) {
 
 // Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
 // Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
-window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, nightMemory, trainer, sfx, taste, bassSwap };
+window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, nightMemory, trainer, sfx, sampler, taste, bassSwap };

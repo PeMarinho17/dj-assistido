@@ -1,0 +1,48 @@
+/* Aba SAMPLER do mixer (sampler-page.js) e a janela de cada botão (sampler-sheet.js) */
+.sampler-page {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px;
+  border-radius: 14px; background: var(--well);
+}
+.sampler-page[hidden] { display: none; }
+.sampler-banks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.sampler-banks .btn { min-height: var(--touch); padding: 0 4px; font-size: 0.82rem; font-stretch: 84%; overflow: hidden; }
+.sampler-pads { flex: 1 1 auto; min-height: 0; display: grid; grid-template: repeat(2, minmax(56px, 1fr)) / repeat(4, minmax(0, 1fr)); gap: 6px; }
+.sampler-pad {
+  flex-direction: column; gap: 2px; min-height: 0; padding: 4px; touch-action: none;
+  background: color-mix(in srgb, var(--pad-color) 26%, transparent);
+  box-shadow: inset 0 -3px 0 var(--pad-color);
+}
+.sampler-pad[data-mode="once"] { --pad-color: #ffc845; }
+.sampler-pad[data-mode="hold"] { --pad-color: #ff8ad8; }
+.sampler-pad[data-mode="loop"] { --pad-color: #3ee08f; }
+.sampler-pad[data-mode="empty"] { background: none; box-shadow: none; border: 2px dashed rgba(255, 255, 255, 0.18); color: var(--muted); font-size: 1.3rem; }
+.sampler-pad[data-state="playing"] { background: var(--pad-color); color: #17111d; }
+.sampler-pad[data-state="waiting"] { animation: sampler-wait 0.4s steps(2, jump-none) infinite; }
+@keyframes sampler-wait { to { background: var(--pad-color); color: #17111d; } }
+.sampler-name { max-width: 100%; font-size: 0.84rem; line-height: 1.1; font-stretch: 84%; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.sampler-pad[data-mode="empty"] .sampler-name { font-size: 1.3rem; }
+.sampler-kind { font-size: 0.7rem; font-weight: 600; opacity: 0.75; }
+.sampler-kind:empty { display: none; }
+.is-editing .sampler-pad { outline: 2px solid var(--on); outline-offset: -2px; }
+.sampler-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.sampler-tool { min-height: var(--touch); padding: 0 6px; font-size: 0.85rem; }
+.sampler-tool.is-on { background: var(--on); color: var(--on-text); }
+.sampler-volume { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.sampler-volume .fader { min-height: var(--touch); height: var(--touch); }
+.mixer-tab { padding: 0 4px; }
+
+.sampler-note { margin: 8px 0 0; color: var(--muted); font-size: 0.86rem; }
+.sampler-sheet .fader { width: 100%; height: 44px; }
+.sampler-sheet .btn:disabled { opacity: 0.4; }
+.sampler-sheet.is-busy { cursor: progress; }
+.sampler-sheet.is-busy > div { opacity: 0.5; pointer-events: none; }
+
+@media (max-height: 860px) { .sampler-page { gap: 6px; padding: 8px; } .sampler-pads { grid-template-rows: repeat(2, minmax(48px, 1fr)); } }
+@media (max-height: 735px) { .sampler-page { gap: 4px; padding: 6px; } .sampler-pads { grid-template-rows: repeat(2, minmax(40px, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .sampler-pad[data-state="waiting"] { animation-duration: 1s; } }
+.sampler-sheet { width: min(700px, calc(100vw - 24px)); }
+.sampler-sheet h3 { margin: 14px 0 6px; }
+.sampler-sheet .sheet-chips .btn { padding: 0 14px; font-size: 0.95rem; }
+.sampler-sheet > div { outline: none; }
+.sampler-sheet .sampler-note { margin-top: 6px; }
+@media (max-width: 700px) { .sampler-sheet { padding: 16px; } .sampler-sheet .sheet-chips { gap: 6px; } .sampler-sheet .sheet-chips .btn { padding: 0 11px; font-size: 0.88rem; } }

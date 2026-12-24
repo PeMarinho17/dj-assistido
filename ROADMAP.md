@@ -157,7 +157,15 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - Já existiam: confiança do BPM, correção manual da grade, energia do set, sugestões com motivo
 - Fora: separar voz, batida e baixo (o separador do gabarito levou cerca de meio minuto por minuto de música, num computador de 4 núcleos)
 - Falta: usar a voz nas sugestões de próxima música (exigiria analisar a biblioteca toda de novo)
-- Próxima: etapa 11 (sampler), 12, 13 ou 14; a 9, Google Drive, fica por último (precisa de uma chave do Google)
+
+## V10, etapa 11: Performance (10.3) ✅ parcial
+- ✅ Sampler: 4 bancos de 8 botões, sons do app, arquivo próprio, pedaço do deck, volume por som, loop no compasso
+- ✅ Efeitos XY: já tinham entrado na etapa 6 (9.9)
+- Decisão: som cortado em 30 s e só o banco aberto fica na memória, para não pesar no iPad
+- Decisão: o loop muda de velocidade (e de tom) para caber na música, como um disco
+- ⏸ Quatro decks: ficou para depois (tela e memória do iPad; o Auto DJ e o crossfader foram feitos para dois)
+- ❌ Controladora MIDI: o Safari do iPad não tem Web MIDI
+- Próxima: etapa 12, 13 ou 14; a 9, Google Drive, fica por último (precisa de uma chave do Google)
 
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido

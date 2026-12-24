@@ -130,6 +130,14 @@ Abra http://localhost:8000
 | `js/bass-mono.js` | Subgrave no centro (melhor em caixa de som de festa) |
 | `js/sfx.js` | Sons de festa feitos na hora: subida, impacto, sirene, buzina |
 | `js/deck-tricks.js` | Freio e rebobinar |
+| `js/sampler.js` | Motor do sampler: toca, segura, loop que segue a batida |
+| `js/sampler-timing.js` | Contas de tempo do sampler (compasso, velocidade do loop) |
+| `js/sampler-sounds.js` | Os 8 sons que já vêm no app, feitos por código |
+| `js/sampler-bank.js` | Põe som nos botões: do app, de arquivo ou de um deck |
+| `js/sampler-store.js` | O que o sampler lembra entre uma festa e outra |
+| `js/sampler-page.js`, `js/sampler-sheet.js` | Aba Sampler e a janela de cada botão |
+| `js/wav.js` | Corta um trecho de áudio e transforma em `.wav` |
+| `css/sampler.css` | Visual do sampler |
 | `js/extras-page.js` | Aba EXTRAS do mixer |
 | `js/trainer.js`, `js/practice-view.js` | Treino de batida (beatmatching de ouvido) com nota |
 | `js/gig-check.js` | Checagem automática antes da festa |
@@ -254,6 +262,14 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
   dica que muda conforme o momento (adicionar músicas → iniciar → pular/segurar).
 - **Modo Pro**: a tela completa. O botão **💡** liga as dicas: tocar num controle explica o que ele faz.
 - A tela inicial pergunta o modo; o app lembra. Trocar de modo não para o som.
+
+## Sampler
+
+- Aba **Sampler** do mixer: 4 bancos de 8 botões que tocam por cima da música. O banco Festa já vem com sons.
+- Toque num **+** para pôr um som: arquivo do aparelho (até 30 s), 8 tempos do deck (ou o loop ligado) ou um som do app.
+- **Editar** e depois um botão: nome, volume, "Toca inteiro", "Enquanto seguro" ou "Loop".
+- Loops entram no começo do compasso e seguem o BPM da música no ar. **No tempo** faz os outros sons esperarem a batida.
+- Toque de novo no banco aberto para mudar o nome dele. No PC, as teclas 1 a 8 tocam os botões. **SOS** também para tudo.
 
 ## Extras (etapa 11)
 

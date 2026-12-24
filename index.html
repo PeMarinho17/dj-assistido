@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="css/pro.css">
   <link rel="stylesheet" href="css/library.css">
   <link rel="stylesheet" href="css/set.css">
+  <link rel="stylesheet" href="css/sampler.css">
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -58,7 +59,7 @@
       <button class="btn home-link" type="button" data-go="openVisual" data-icon="visual"><span><b>Tela Visual</b><small>Só a capa, sem botões</small></span></button>
       <button class="btn home-link" type="button" data-go="openCheck" data-icon="check"><span><b>Checar a festa</b><small>O que conferir antes</small></span></button>
     </div>
-    <p class="app-version">Versão 24/12, nº 10.2</p>
+    <p class="app-version">Versão 24/12, nº 10.3</p>
   </div>
 
   <main class="app">
@@ -150,6 +151,7 @@
       <div class="mixer-tabs">
         <button class="btn mixer-tab is-on" type="button" data-page="mixer">Mixer</button>
         <button class="btn mixer-tab" type="button" data-page="fx">Efeitos</button>
+        <button class="btn mixer-tab" type="button" data-page="sampler">Sampler</button>
         <button class="btn mixer-tab" type="button" data-page="extras">Extras</button>
       </div>
 
@@ -161,6 +163,9 @@
 
       <!-- Página EFEITOS: beat FX e auto-ganho (criados pelo fx-view.js) -->
       <div class="fx-page mixer-page" data-page="fx" hidden></div>
+
+      <!-- Página SAMPLER: 4 bancos de 8 sons (criados pelo sampler-page.js) -->
+      <div class="sampler-page mixer-page" data-page="sampler" hidden></div>
 
       <!-- Página EXTRAS: sons, truques, treino (criados pelo extras-page.js) -->
       <div class="extras-page mixer-page" data-page="extras" hidden></div>

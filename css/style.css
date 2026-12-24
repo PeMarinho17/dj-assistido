@@ -264,7 +264,7 @@ button, input { font-family: inherit; }
 
 /* ---------- Mixer ---------- */
 .mixer-tabs {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
   padding: 4px; border-radius: 14px; background: var(--well);
 }
 .mixer-tab {

@@ -437,7 +437,7 @@ function applyLoop(source, loop) {
 }
 
 // Usa a forma com callbacks porque funciona em Safari antigo e novo.
-function decode(ctx, arrayBuffer) {
+export function decode(ctx, arrayBuffer) {
   return new Promise((resolve, reject) => {
     ctx.decodeAudioData(arrayBuffer, resolve, reject);
   });

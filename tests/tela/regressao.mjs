@@ -543,6 +543,66 @@ await test('voz: chega depois da música, vinda do Worker, e some ao trocar', as
   await page.waitForFunction((old) => !dj.deckA.isLoading && dj.deckA.voice && dj.deckA.name !== old, first, { timeout: 30000 });
   await context.close();
 });
+await test('sampler: toca, segura, loop no compasso, arquivo, pegar do deck, SOS e reabrir', async () => {
+  const { context, page } = await openApp();
+  await page.click('.mixer-tab[data-page=sampler]');
+  const pads = page.locator('.sampler-pad');
+  const state = (i) => page.evaluate((index) => dj.sampler.stateOf(index), i);
+  await page.waitForFunction(() => dj.sampler.pads.slice(0, 8).every((pad) => pad?.buffer));
+  // Som de verdade saindo.
+  await pads.nth(2).click();
+  const peak = await page.evaluate(async () => {
+    const ear = dj.ctx.createAnalyser(); dj.sampler.bus.connect(ear);
+    const data = new Float32Array(ear.fftSize); let top = 0;
+    for (let i = 0; i < 25; i++) { ear.getFloatTimeDomainData(data); for (const v of data) top = Math.max(top, Math.abs(v)); await new Promise((r) => setTimeout(r, 15)); }
+    return top;
+  });
+  check(peak > 0.05, `sem som: ${peak}`);
+  // Apito: só enquanto segura.
+  const box = await pads.nth(3).boundingBox();
+  await page.mouse.move(box.x + 20, box.y + 20); await page.mouse.down(); await page.waitForTimeout(150);
+  check(await state(3) === 'playing', 'apito não tocou');
+  await page.mouse.up(); check(await state(3) === '', 'apito não parou');
+  // Tecla 1.
+  await page.keyboard.press('1'); check(await state(0) === 'playing', 'tecla 1');
+  // Loop: espera o compasso da música e acompanha o BPM dela.
+  await page.setInputFiles('#deck-a .file-input', SONGS[0]);
+  await page.waitForFunction(() => dj.deckA.grid && !dj.deckA.isLoading, null, { timeout: 20000 });
+  await page.evaluate(() => { dj.deckA.seek(20); dj.deckA.play(); dj.crossfader.setPosition(0); });
+  await pads.nth(6).click();
+  await page.waitForFunction(() => dj.sampler.stateOf(6) === 'playing', null, { timeout: 4000 });
+  await page.evaluate(() => { dj.deckA.rate = 1; });
+  await page.waitForTimeout(2500);
+  const loop = await page.evaluate(() => {
+    const voice = dj.sampler.voices.get(6);
+    const clock = dj.sampler.clock();
+    const off = (((voice.beat + (dj.ctx.currentTime - voice.checkedAt) * voice.rate * 8 / voice.pad.buffer.duration) / voice.fold - clock.beat + 1000.5) % 1) - 0.5;
+    return { off, bpm: (voice.rate * 8 * 60) / voice.pad.buffer.duration / voice.fold, song: dj.deckA.currentBpm };
+  });
+  check(Math.abs(loop.off) < 0.05 && near(loop.bpm, loop.song, 2), loop);
+  await page.click('#panic'); check(await page.evaluate(() => dj.sampler.voices.size) === 0, 'SOS não parou o sampler');
+  // Banco 2: arquivo num botão, 8 tempos do deck em outro.
+  await page.locator('.sampler-banks .btn').nth(1).click();
+  await pads.nth(0).click();
+  await page.setInputFiles('.sampler-sheet input[type=file]', SONGS[1]);
+  await page.waitForFunction(() => dj.sampler.pads[8]?.buffer, null, { timeout: 20000 });
+  check(await page.evaluate(() => dj.sampler.pads[8].buffer.duration) <= 30.01, 'arquivo não foi cortado em 30 s');
+  await page.fill('.sampler-sheet .sheet-input', 'Vinheta'); await page.click('.sampler-sheet .btn-add');
+  await page.evaluate(() => dj.deckA.setLoop(null));
+  await pads.nth(1).click();
+  await page.click('.sampler-sheet .btn:text("Do deck A")');
+  await page.waitForFunction(() => dj.sampler.pads[9]?.buffer, null, { timeout: 10000 });
+  const grabbed = await page.evaluate(() => ({ seconds: dj.sampler.pads[9].buffer.duration, wanted: 8 * dj.deckA.grid.period, mode: dj.sampler.pads[9].mode }));
+  check(near(grabbed.seconds, grabbed.wanted, 0.01) && grabbed.mode === 'loop', grabbed);
+  await page.click('.sampler-sheet .btn-add');
+  await page.waitForTimeout(300);
+  // Reabrir: tudo continua lá.
+  await page.reload(); await page.waitForFunction(() => window.dj); await page.click('#start-pro');
+  await page.click('.mixer-tab[data-page=sampler]');
+  await page.waitForFunction(() => dj.sampler.pads[8]?.buffer && dj.sampler.pads[9]?.buffer, null, { timeout: 15000 });
+  check((await pads.nth(0).textContent()).includes('Vinheta'), await pads.nth(0).textContent());
+  await context.close();
+});
 await test('Auto DJ mistura sozinho', () => autoDjTest(false));
 await test('Auto DJ mistura mesmo com a tela parada', () => autoDjTest(true));
 await test('Início: leva a tudo e volta, sem mexer no som', async () => {
@@ -771,7 +831,7 @@ await test('tela: mixer inteiro à vista com o app instalado (área segura do iP
     const cdp = await context.newCDPSession(page);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom, left: 0, right: 0 } });
     for (const phones of [false, true]) {
-      for (const tab of ['mixer', 'fx', 'extras']) {
+      for (const tab of ['mixer', 'fx', 'sampler', 'extras']) {
         const over = await page.evaluate(([hidden, name]) => {
           document.querySelector('.cue-settings').hidden = hidden;
           document.querySelector(`.mixer-tab[data-page="${name}"]`).click();
@@ -804,7 +864,7 @@ await test('tela: tudo cabe, alvos de 44 px no iPad e ondas na largura toda', as
     });
     check(!found.cut.length && !found.outside && found.wave > 0.9 && (height !== 834 || !found.small.length), { width, height, panel, ...found });
     // As outras páginas do mixer também cabem, sem rolar (menos no iPhone deitado).
-    for (const step of height > 500 && panel !== 'deck-a' ? ['[data-page=fx]', '[data-page=extras]', '[data-page=mixer]', '#cue-mode'] : []) {
+    for (const step of height > 500 && panel !== 'deck-a' ? ['[data-page=fx]', '[data-page=sampler]', '[data-page=extras]', '[data-page=mixer]', '#cue-mode'] : []) {
       await page.click(`.mixer ${step}`);
       const extra = await page.evaluate(() => { const m = document.querySelector('.mixer'); return m.scrollHeight - m.clientHeight; });
       check(extra <= 1, `${width}x${height} ${step}: passa ${extra} px`);
