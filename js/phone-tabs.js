@@ -4,9 +4,10 @@
 
 const STORAGE_KEY = 'dj-phone-panel';
 
-export function setupPhoneTabs(nav, decks) {
+// getDecks() → o deck que está na tela em cada lado (com quatro decks, pode ser C ou D).
+export function setupPhoneTabs(nav, getDecks) {
   const tabs = [...nav.querySelectorAll('[data-panel]')];
-  const names = new Map(decks.map((deck) => [deck, nav.querySelector(`[data-panel="deck-${deck.label.toLowerCase()}"] .phone-tab-name`)]));
+  const sides = ['a', 'b'].map((side) => nav.querySelector(`[data-panel="deck-${side}"]`));
   let saved = 'mixer';
   try { saved = localStorage.getItem(STORAGE_KEY) || 'mixer'; } catch { /* modo privado */ }
   show(saved);
@@ -24,11 +25,14 @@ export function setupPhoneTabs(nav, decks) {
 
   // A cada quadro: bolinha "tocando" e o nome da música em cada aba de deck.
   function render() {
-    for (const deck of decks) {
-      const tab = names.get(deck).closest('.phone-tab');
+    for (const [side, deck] of getDecks().entries()) {
+      const tab = sides[side];
+      const letter = tab.querySelector('.phone-tab-letter');
+      const name = tab.querySelector('.phone-tab-name');
       tab.classList.toggle('is-playing', deck.isPlaying);
       const text = deck.name || `Deck ${deck.label}`;
-      if (names.get(deck).textContent !== text) names.get(deck).textContent = text;
+      if (name.textContent !== text) name.textContent = text;
+      if (letter.textContent !== deck.label) { letter.textContent = deck.label; letter.dataset.deck = deck.label; }
     }
   }
 

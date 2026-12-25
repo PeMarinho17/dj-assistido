@@ -69,6 +69,7 @@ import { Trainer } from './trainer.js';
 import { setupPracticeViews } from './practice-view.js';
 import { createAssistantState } from './assistant-state.js';
 import { openAssistant } from './assistant-view.js';
+import { createFourDecks } from './four-decks.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -96,7 +97,7 @@ let phraseBeats = 16;
 
 // --- Biblioteca ---
 // Qual item da biblioteca está em cada deck (para mostrar o tom e comparar).
-const deckEntryIds = { A: null, B: null };
+const deckEntryIds = { A: null, B: null, C: null, D: null };
 const gridMemory = new GridMemory();
 const taste = new Taste();
 const library = new Library(ctx, () => libraryView?.markDirty(), (entry) => {
@@ -127,10 +128,16 @@ function deckKeyText(deck) {
   return (now === key.camelot ? `tom ${key.camelot}` : `tom ${key.camelot} → ${now}`) + between;
 }
 
-// O SYNC de um deck sempre segue o OUTRO deck.
-const actionsFor = (deck, other) => ({
-  sync: () => syncDeck(deck, other),
-  isSynced: () => areInSync(deck.currentBpm, other.currentBpm),
+// O SYNC de um deck sempre segue o OUTRO deck. Com quatro, segue o mais alto
+// dos que tocam (se nenhum toca, o que está na tela do outro lado).
+function masterOf(deck) {
+  if (!four.isOn) return deck === deckA ? deckB : deckA;
+  return loudest(allDecks.filter((d) => d !== deck)) ?? four.frontOf(four.sideOf(deck) === 'A' ? 'B' : 'A');
+}
+
+const actionsFor = (deck) => ({
+  sync: () => syncDeck(deck, masterOf(deck)),
+  isSynced: () => areInSync(deck.currentBpm, masterOf(deck).currentBpm),
   phraseBeats: () => phraseBeats,
   keyText: () => deckKeyText(deck),
   locked: () => padsLockReason(),
@@ -140,38 +147,59 @@ const actionsFor = (deck, other) => ({
 
 // O público está ouvindo este deck? (tocando, com volume e com o crossfader para ele)
 function isOnAir(deck) {
+  return deck.isPlaying && deck.volume > 0.05 && sideGain(deck) > 0.1;
+}
+// Quanto o crossfader deixa passar do lado deste deck (0 a 1).
+function sideGain(deck) {
   const { a, b } = curveGains(crossfader.curve, crossfader.position);
-  return deck.isPlaying && deck.volume > 0.05 && (deck === deckA ? a : b) > 0.1;
+  return four.sideOf(deck) === 'A' ? a : b;
+}
+// O deck tocando que a pista mais ouve.
+function loudest(decks) {
+  const level = (deck) => deck.volume * sideGain(deck);
+  return decks.filter((d) => d.isPlaying).reduce((best, d) => (!best || level(d) > level(best) ? d : best), null);
 }
 
-const views = [
-  createDeckView(deckA, $('#deck-a'), showMessage, actionsFor(deckA, deckB)),
-  createDeckView(deckB, $('#deck-b'), showMessage, actionsFor(deckB, deckA)),
-];
+// --- Quatro decks (opcional): C e D só nascem quando você liga (four-decks.js) ---
+const allDecks = [deckA, deckB];
+const four = createFourDecks({
+  main: { A: deckA, B: deckB },
+  make: (label, side) => new Deck(ctx, side === 'A' ? crossfader.inputA : crossfader.inputB, label),
+  attach: (deck) => attachExtraDeck(deck),
+  onVolume: () => syncMixer(),
+});
+const frontPair = () => [four.frontOf('A'), four.frontOf('B')];
+
+const deckRoot = (deck) => $(`#deck-${deck.label.toLowerCase()}`);
+const views = [deckA, deckB].map((deck) => createDeckView(deck, deckRoot(deck), showMessage, actionsFor(deck)));
 
 // Arquivo carregado pelo botão do próprio deck também entra na biblioteca
 // (assim o app descobre o tom e a energia dele).
-for (const deck of [deckA, deckB]) {
-  const input = $(`#deck-${deck.label.toLowerCase()} .file-input`);
+for (const deck of [deckA, deckB]) watchFileInput(deck);
+function watchFileInput(deck) {
+  const input = deckRoot(deck).querySelector('.file-input');
   input.addEventListener('change', () => {
     const file = input.files[0];
     if (file) deckEntryIds[deck.label] = library.addFiles([file])[0].id;
   });
 }
 
-const decksByLabel = { A: deckA, B: deckB };
+const decksByLabel = four.decks;
 
 // Música de referência = a que o público está ouvindo: o deck tocando
 // (se os dois tocam, o que o crossfader favorece).
 function referenceDeck() {
+  return four.isOn && four.extras.some((d) => d.isPlaying) ? loudest(allDecks) : mainReference();
+}
+// O mesmo, só entre A e B (Auto DJ e transições usam só esses dois).
+function mainReference() {
   const playing = [deckA, deckB].filter((d) => d.isPlaying);
   if (playing.length === 2) return crossfader.position <= 0.5 ? deckA : deckB;
   return playing[0] || null;
 }
 
 // Resumo da música de referência, usado para achar as que combinam.
-function referenceInfo() {
-  const deck = referenceDeck();
+function referenceInfo(deck = referenceDeck()) {
   if (!deck || !deck.currentBpm) return null;
   return {
     deck: deck.label,
@@ -198,8 +226,9 @@ function setOrder(entries) {
 
 const libraryView = createLibraryView(library, $('#library'), {
   reference: referenceInfo,
-  deckOf: (id) => (deckEntryIds.A === id ? 'A' : deckEntryIds.B === id ? 'B' : null),
-  deckSignature: () => `${deckEntryIds.A}|${deckEntryIds.B}`,
+  deckOf: (id) => Object.keys(deckEntryIds).find((label) => deckEntryIds[label] === id) ?? null,
+  deckSignature: () => Object.values(deckEntryIds).join('|'),
+  labels: () => frontPair().map((deck) => deck.label),
   setOrder,
   heardToday: (entry) => nightMemory.has(entry),
   // Na ordem que combina. Repetidas e ainda sem análise ficam de fora.
@@ -303,7 +332,7 @@ const autoDj = new AutoDj({
   library,
   loadIntoDeck,
   entryIdOf: (label) => deckEntryIds[label],
-  reference: referenceInfo,
+  reference: () => referenceInfo(mainReference()),
   onMessage: showMessage,
   taste,
   memory: nightMemory,
@@ -386,13 +415,14 @@ function padsLockReason() {
   if (autoTransition.isRunning || performer.isRunning) return 'Espere a transição terminar para usar os pads.';
   return '';
 }
-const padViews = [deckA, deckB].flatMap((deck) => {
-  const root = $(`#deck-${deck.label.toLowerCase()}`);
+const padViews = [deckA, deckB].flatMap(createPadViews);
+function createPadViews(deck) {
+  const root = deckRoot(deck);
   return [
     createPadsView(deck, root.querySelector('.pads'), showMessage, { locked: padsLockReason }),
     createPitchView(deck, root.querySelector('.pitch-row'), showMessage, { locked: padsLockReason }),
   ];
-});
+}
 
 // Hot cues automáticos (1 a 4) quando a biblioteca termina de analisar a música.
 // Só preenche pads vazios: os cues que você salvou ficam.
@@ -407,11 +437,14 @@ function fillAutoCues(deck) {
 
 // --- Keylock (etapa 11) ---
 // Carrega o worklet do keylock. Navegador sem AudioWorklet: segue sem keylock.
+let keylockReady = false;
+function addKeylock(deck) {
+  if (keylockReady) deck.attachKeylock(new AudioWorkletNode(ctx, 'keylock', { outputChannelCount: [2] }));
+}
 if (ctx.audioWorklet) {
   ctx.audioWorklet.addModule('js/keylock-worklet.js').then(() => {
-    for (const deck of [deckA, deckB]) {
-      deck.attachKeylock(new AudioWorkletNode(ctx, 'keylock', { outputChannelCount: [2] }));
-    }
+    keylockReady = true;
+    allDecks.forEach(addKeylock);
   }).catch((error) => console.warn('Keylock indisponível', error));
 }
 
@@ -427,20 +460,22 @@ const masterMeters = [new LevelMeter(ctx, masterSplit, 0), new LevelMeter(ctx, m
 const meterBars = [
   createMeterBar(masterMeters[0], $('#meter-left')),
   createMeterBar(masterMeters[1], $('#meter-right')),
-  ...[deckA, deckB].map((deck) => createMeterBar(
-    new LevelMeter(ctx, deck.preFader),
-    $(`#channel-${deck.label.toLowerCase()} .channel-meter`),
-  )),
+  ...[deckA, deckB].map(createDeckMeter),
 ];
+function createDeckMeter(deck) {
+  return createMeterBar(new LevelMeter(ctx, deck.preFader), $(`#channel-${deck.label.toLowerCase()} .channel-meter`));
+}
 const limitLight = $('#limit-light');
 
 // --- Beat FX (um por deck) e auto-ganho ---
 const settings = { autoGain: true };
-const fxUnits = new Map([deckA, deckB].map((deck) => {
+const fxUnits = new Map();
+function addFx(deck) {
   const unit = new BeatFx(ctx, () => beatInfo(deck));
   deck.insertEffect(unit);
-  return [deck, unit];
-}));
+  fxUnits.set(deck, unit);
+}
+[deckA, deckB].forEach(addFx);
 
 // Duração de 1 tempo (com a velocidade) e quando vem a próxima batida.
 function beatInfo(deck) {
@@ -491,11 +526,11 @@ function panic() {
 }
 
 // --- Encaixe, troca de grave, sons e treino ---
-const phaseMeter = createPhaseMeter($('.phase-meter'), deckA, deckB);
+const phaseMeter = createPhaseMeter($('.phase-meter'), frontPair);
 const bassSwap = new BassSwap(ctx);
 bassSwap.onDone = () => { for (const channel of channels) channel.syncFromState(); };
 $('#bass-swap').addEventListener('click', () => {
-  showMessage(padsLockReason() || bassSwap.swap(deckA, deckB, referenceDeck()));
+  showMessage(padsLockReason() || bassSwap.swap(...frontPair(), referenceDeck()));
 });
 
 const sfx = new Sfx(ctx, master);
@@ -527,7 +562,7 @@ const trick = (action, name) => () => {
   const deck = referenceDeck();
   return deck && action(deck) ? `${name} no deck ${deck.label}: solte a outra música!` : `${name}: precisa de uma música tocando.`;
 };
-const trainer = new Trainer({ deckA, deckB, crossfader, cloneDeck, chord: (codes) => sfx.chord(codes), onMixer: syncMixer, onChange: () => practice.render() });
+const trainer = new Trainer({ deckA, deckB, crossfader, cloneDeck, chord: (codes) => sfx.chord(codes), onMixer: syncMixer, extraPlaying: () => four.extras.some((d) => d.isPlaying), onChange: () => practice.render() });
 // Alguém mexeu no mixer por código: os controles vão para o lugar certo.
 function syncMixer() {
   for (const channel of channels) channel.syncFromState();
@@ -563,6 +598,8 @@ createExtrasPage($('.extras-page'), crossfader, {
     return `A mesma música está no deck ${to.label}, no mesmo ponto: use para repetir o drop ou fazer cortes.`;
   },
   train: () => padsLockReason() || practice.openLessons(),
+  fourDecks: toggleFourDecks,
+  fourOn: () => four.isOn,
   assist: () => showAssistant(),
   check: () => practice.openCheck(),
 }, showMessage);
@@ -573,9 +610,10 @@ const assistantState = createAssistantState({
   library,
   entryOf,
   keyOf: deckCamelot,
-  faderOf: (deck) => curveGains(crossfader.curve, crossfader.position)[deck.label.toLowerCase()],
-  reference: referenceInfo,
-  referenceDeck,
+  faderOf: sideGain,
+  reference: () => referenceInfo(mainReference()),
+  referenceDeck: mainReference,
+  extrasPlaying: () => four.extras.filter((d) => d.isPlaying).map((d) => d.label).join(' e '),
   audioOn: () => ctx.state === 'running',
   autoOn: () => autoDj.enabled,
   inTransition: () => autoTransition.isRunning || performer.isRunning,
@@ -589,7 +627,7 @@ const assistantActions = {
   play: (deck) => { crossfader.setPosition(deck === deckA ? 0 : 1); deck.setVolume(1); deck.play(); syncMixer(); },
   open: (deck) => { crossfader.setPosition(deck === deckA ? 0 : 1); deck.setVolume(1); syncMixer(); return `Deck ${deck.label} aberto.`; },
   sync: (deck) => syncDeck(deck, deck === deckA ? deckB : deckA),
-  swap: () => bassSwap.swap(deckA, deckB, referenceDeck()),
+  swap: () => bassSwap.swap(deckA, deckB, mainReference()),
   eq: (deck) => { deck.strip.setEq('low', 0); syncMixer(); return `Grave do deck ${deck.label} de volta.`; },
   filter: (deck) => { deck.strip.setFilter(0); syncMixer(); return `Filtro do deck ${deck.label} fechado.`; },
   loop: (deck) => { deck.setLoop(loopRange(deck.grid, deck.position, 8)); return `Deck ${deck.label} em loop: escolha a próxima com calma.`; },
@@ -656,7 +694,32 @@ function rememberHeard() {
   library.meta.played(entry.id);
   if (!autoDj.enabled) nightMemory.mark(entry);   // o Auto DJ marca as dele
 }
-createCueView(cueBus, [deckA, deckB], $('.mixer'), showMessage);
+const cueView = createCueView(cueBus, [deckA, deckB], $('.mixer'), showMessage);
+
+// Liga o C ou o D a tudo que o A e o B já têm (tela, pads, mixer, efeitos, fone).
+function attachExtraDeck(deck) {
+  allDecks.push(deck);
+  addKeylock(deck);
+  addFx(deck);
+  views.push(createDeckView(deck, deckRoot(deck), showMessage, actionsFor(deck)));
+  watchFileInput(deck);
+  channels.push(createChannelView(deck, $(`#channel-${deck.label.toLowerCase()}`)));
+  padViews.push(...createPadViews(deck));
+  meterBars.push(createDeckMeter(deck));
+  fxView.addDeck(deck);
+  cueBus.addDeck(deck);
+  cueView.addDeck(deck);
+}
+function toggleFourDecks() {
+  if (padsLockReason()) return 'O Auto DJ e as transições usam só dois decks: espere terminar ou desligue antes.';
+  if (trainer.active) return 'Saia do treino antes.';
+  const text = four.toggle();
+  if (!four.isOn) for (const deck of four.extras) { deckEntryIds[deck.label] = null; fxUnits.get(deck).off(); if (cueBus.isCued(deck)) cueBus.toggleCue(deck); }
+  cueView.render();
+  fxView.showDecks(four.isOn ? 4 : 2);
+  syncMixer();
+  return text;
+}
 
 // --- Crossfader manual ---
 const slider = $('#crossfader');
@@ -681,6 +744,7 @@ autoButton.addEventListener('click', () => {
     showMessage('Transição cancelada: os dois decks seguem tocando, o crossfader é seu.');
     return;
   }
+  four.showMain();   // a transição é sempre entre o A e o B
   const plan = planTransition(deckA, deckB, crossfader.position);
   if (plan.error) {
     showMessage(plan.error);
@@ -711,7 +775,7 @@ autoButton.addEventListener('click', () => {
 const manualHistory = [];
 function startStyledTransition({ from, to, target }) {
   const summaries = { from: entryOf(from)?.summary, to: entryOf(to)?.summary };
-  const match = summaries.to ? compatibility(referenceInfo(), summaries.to) : null;
+  const match = summaries.to ? compatibility(referenceInfo(from), summaries.to) : null;
   const plan = alignPlan(planStyled(from, to, summaries.from, summaries.to, ctx.currentTime, {
     immediate: true,
     history: manualHistory,
@@ -727,7 +791,7 @@ function startStyledTransition({ from, to, target }) {
 // Mostra o deck que o público está ouvindo (o mesmo do histórico).
 let lastVisualDeck = null;
 function visualNow() {
-  const loaded = [deckA, deckB].filter((d) => d.isLoaded && !d.isLoading);
+  const loaded = allDecks.filter((d) => d.isLoaded && !d.isLoading);
   const deck = referenceDeck() || (loaded.includes(lastVisualDeck) ? lastVisualDeck : loaded[0]) || null;
   lastVisualDeck = deck;
   const other = deck === deckA ? deckB : deckA;
@@ -741,10 +805,11 @@ const nowPlaying = createNowPlayingView({ root: $('#visual'), getNow: visualNow,
 for (const button of document.querySelectorAll('.open-visual')) button.addEventListener('click', nowPlaying.open);
 
 // iPhone: abas Deck A · Mixer · Deck B (no iPad/PC ficam escondidas).
-const phoneTabs = setupPhoneTabs($('.phone-tabs'), [deckA, deckB]);
+const phoneTabs = setupPhoneTabs($('.phone-tabs'), frontPair);
 
 // --- Atualiza a tela a cada quadro ---
 let wasRunning = false;
+const smallScreen = matchMedia('(max-width: 700px)');
 
 // Você corrigiu o nome na biblioteca? O deck mostra o novo.
 function syncName(deck) {
@@ -768,16 +833,13 @@ function rememberGrid(deck) {
   deck.gridCheckedFor = deck.waveform;
 }
 
-const stageLight = createStageLight($('.stage-light'), [deckA, deckB], (deck) => {
-  const { a, b } = curveGains(crossfader.curve, crossfader.position);
-  return deck.isPlaying ? deck.volume * (deck === deckA ? a : b) : 0;
-});
+const stageLight = createStageLight($('.stage-light'), frontPair, (deck) => (deck.isPlaying ? deck.volume * sideGain(deck) : 0));
 const startRecords = createStartRecords($('#start-overlay'), library);
 
 // --- O que não pode parar se a tela parar ---
 const CLOCK_MS = 100;
 startClock(CLOCK_MS, () => {
-  for (const deck of [deckA, deckB]) { syncName(deck); rememberGrid(deck); }
+  for (const deck of allDecks) { syncName(deck); rememberGrid(deck); }
   autoDj.tick();
   observeHistory();
   rememberHeard();
@@ -785,10 +847,14 @@ startClock(CLOCK_MS, () => {
 
 function renderLoop() {
   for (const view of views) view.render();
-  for (const deck of [deckA, deckB]) {
+  if (trainer.active) four.showMain();
+  // O Auto DJ já tem música tocando? O C e o D saem devagar.
+  if (autoDj.enabled && mainReference() && four.release()) showMessage('O Auto DJ usa só o A e o B: os outros decks estão saindo.');
+  four.render();
+  for (const deck of allDecks) {
     fillAutoCues(deck);
     // Auto DJ/transição contam com a música andando reto: sai do loop.
-    if (deck.loop && padsLockReason()) deck.setLoop(null);
+    if (deck.loop && !four.extras.includes(deck) && padsLockReason()) deck.setLoop(null);
   }
   for (const view of padViews) view.render();
   fxView.render();
@@ -803,7 +869,7 @@ function renderLoop() {
   // o som estiver de fato alto (perto do teto) E o limitador agindo.
   const loud = Math.max(...masterMeters.map((meter) => meter.shownDb)) > -3;
   limitLight.classList.toggle('is-on', loud && limiterReduction(limiter) > 0.5);
-  for (const deck of [deckA, deckB]) {
+  for (const deck of allDecks) {
     const trim = settings.autoGain ? autoTrimDb(deck.loudnessDb) : 0;
     if (Math.abs(trim - deck.trimDb) > 0.01) deck.setTrimDb(trim);
   }
@@ -817,7 +883,7 @@ function renderLoop() {
   libraryView.update();
   setView.update();
   const pending = library.pendingCount;
-  const libraryLabel = pending ? `Biblioteca (analisando ${pending})` : 'Biblioteca';
+  const libraryLabel = !pending ? 'Biblioteca' : smallScreen.matches ? `Bibl. (${pending})` : `Biblioteca (analisando ${pending})`;
   if (libraryButton.textContent !== libraryLabel) libraryButton.textContent = libraryLabel;
 
   const running = autoTransition.isRunning || performer.isRunning;
@@ -826,7 +892,7 @@ function renderLoop() {
   // Durante a transição (e no quadro em que ela termina) o slider segue o crossfader.
   if (running || wasRunning || autoDj.enabled) slider.value = Math.round(crossfader.position * 1000);
   // Durante a transição, EQ e filtro ficam travados (a automação está no controle).
-  for (const channel of channels) channel.setAutomated(running);
+  for (const channel of channels.slice(0, 2)) channel.setAutomated(running);   // só A e B
   // Quando ela termina (ou é cancelada), os sliders vão para o estado final.
   if (wasRunning && !running) for (const channel of channels) channel.syncFromState();
   wasRunning = running;
@@ -856,4 +922,4 @@ if ('serviceWorker' in navigator) {
 
 // Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
 // Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
-window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, nightMemory, trainer, sfx, sampler, taste, bassSwap };
+window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, nightMemory, trainer, sfx, sampler, taste, bassSwap, four };

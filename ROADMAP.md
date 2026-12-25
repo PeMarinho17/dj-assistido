@@ -184,7 +184,14 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Sugere a próxima, a hora e a técnica da troca; responde 10 perguntas e leva à lição do treino
 - Decisão: são regras em cima das medidas do app, não um chat com IA (isso exigiria internet, conta e custo)
 - Decisão: só abre quando você pede; com o Auto DJ ligado não oferece botão que mexa nos decks
-- Falta do plano: etapa 9 (Google Drive, precisa de uma chave que só você pode criar) e os quatro decks
+- Falta do plano: etapa 9 (Google Drive, precisa de uma chave que só você pode criar)
+
+## V10, etapa 11 (parte 2): quatro decks (11.1) ✅
+- ✅ C e D com tudo que o A e o B têm; quatro ondas no iPad/PC, volume dos de trás no mixer, SYNC segue o deck mais alto
+- Decisão: opcional e só na aba Extras; C e D só são criados quando você liga (memória do iPad)
+- Decisão: dois painéis na tela, com troca por letra, em vez de quatro apertados: os botões continuam grandes
+- Decisão: Auto DJ, transição automática e treino seguem com dois decks; ao ligar o Auto DJ, C e D saem em 2 s
+- MIDI: não dá no Safari do iPad/iPhone (o Safari não tem Web MIDI)
 
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido

@@ -16,7 +16,9 @@ const MODE_HELP = {
 
 export function createCueView(cueBus, decks, root, showMessage) {
   const cueButtons = new Map();
-  for (const deck of decks) {
+  for (const deck of decks) addDeck(deck);
+
+  function addDeck(deck) {
     const title = root.querySelector(`#channel-${deck.label.toLowerCase()} .channel-title`);
     const button = document.createElement('button');
     button.type = 'button';
@@ -62,5 +64,5 @@ export function createCueView(cueBus, decks, root, showMessage) {
   }
 
   render();
-  return { render };
+  return { render, addDeck };
 }

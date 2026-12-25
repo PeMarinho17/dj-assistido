@@ -1,0 +1,58 @@
+/* Quatro decks (four-decks.js) */
+:root { --deck-c: #a98bff; --deck-d: #c4dc52; }
+#deck-c, #channel-c { --deck-color: var(--deck-c); }
+#deck-d, #channel-d { --deck-color: var(--deck-d); }
+#deck-c { grid-area: a; }
+#deck-d { grid-area: b; }
+#channel-c .btn-cue::after { content: "C"; color: var(--deck-c); }
+#channel-d .btn-cue::after { content: "D"; color: var(--deck-d); }
+.fx-deck-c.is-on { background: var(--deck-c); color: #07070a; }
+.fx-deck-d.is-on { background: var(--deck-d); color: #07070a; }
+.btn-load-deck[data-load="C"] { background: var(--deck-c); }
+.btn-load-deck[data-load="D"] { background: var(--deck-d); }
+.deck.is-behind, .channel.is-behind { display: none; }
+
+.deck-flip, .behind-deck { display: none; }
+.four-decks .deck-flip {
+  display: grid; place-items: center; flex: none; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 12px;
+  font: 900 1.25rem/1 var(--display); background: var(--raised); color: var(--deck-color);
+  box-shadow: inset 0 0 0 2px var(--deck-color); touch-action: manipulation;
+}
+.deck-flip.is-playing { background: var(--deck-color) !important; color: #07070a !important; }
+.deck-flip[data-deck="A"] { --deck-color: var(--deck-a); }
+.deck-flip[data-deck="B"] { --deck-color: var(--deck-b); }
+.deck-flip[data-deck="C"] { --deck-color: var(--deck-c); }
+.deck-flip[data-deck="D"] { --deck-color: var(--deck-d); }
+
+/* No mixer: os dois da frente completos e, embaixo, o volume dos dois de trás */
+.four-decks .channels { grid-template-rows: minmax(0, 1fr) 44px; }
+.four-decks .channels[hidden] { display: none; }
+.four-decks .behind-deck { grid-row: 2; display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 6px; border-radius: 12px; background: var(--raised); }
+.behind-deck .fader { flex: 1; min-width: 0; height: 44px; }
+.behind-deck .fader::-webkit-slider-thumb { background: linear-gradient(90deg, transparent calc(50% - 1px), var(--deck-color) calc(50% - 1px), var(--deck-color) calc(50% + 1px), transparent calc(50% + 1px)), linear-gradient(180deg, #fbfaff, #c9c6d3); }
+.four-decks .fx-top { grid-template-columns: repeat(4, 1fr) 1.6fr; }
+
+/* As quatro ondas: A em cima de C, B em cima de D */
+.four-decks #wave-a { order: 1; } .four-decks #wave-c { order: 2; }
+.four-decks #wave-b { order: 3; } .four-decks #wave-d { order: 4; }
+.four-decks .waves .notice { order: 5; }
+body:not(.four-decks) :is(#wave-c, #wave-d) { display: none; }
+.four-decks #wave-b { border-radius: 5px; }
+.four-decks #wave-d { border-radius: 5px 5px 14px 14px; }
+@media (max-width: 700px), (max-height: 500px) {
+  /* Tela pequena: só as duas da frente */
+  .wave-zoom.is-behind { display: none; }
+  .btn-load-deck[data-load="C"] { grid-area: a; }
+  .btn-load-deck[data-load="D"] { grid-area: b; }
+  .four-decks .deck-flip { width: 38px; min-width: 38px; }
+}
+.phone-tabs .phone-tab .phone-tab-letter[data-deck="C"] { background: var(--deck-c); }
+.phone-tabs .phone-tab .phone-tab-letter[data-deck="D"] { background: var(--deck-d); }
+/* Redondo = o outro deck deste lado; quadrado = o que está na tela */
+.four-decks .deck-flip { border-radius: 50%; }
+.extra-row .extra-btn { padding: 0 4px; gap: 4px; }
+/* iPhone deitado: não cabe a linha de trás (troque de deck e use o canal dele) */
+@media (max-height: 500px) {
+  .four-decks .channels { grid-template-rows: minmax(0, 1fr); }
+  .four-decks .behind-deck { display: none; }
+}

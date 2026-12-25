@@ -373,6 +373,22 @@ export class Deck {
     this.slipAnchor = null;
   }
 
+  // Esvazia o deck: solta a música da memória e volta tudo ao neutro.
+  unload() {
+    this.stop();
+    this.loadTicket += 1;        // se estava carregando, desiste
+    this.isLoading = false;
+    this.isAnalyzing = false;
+    for (const field of ['buffer', 'waveform', 'voice', 'loudnessDb', 'file', 'tempo', 'grid']) this[field] = null;
+    this.name = '';
+    this.rate = 1;
+    this.glideTarget = null;
+    this.hotCues = emptyCues();
+    for (const band of ['high', 'mid', 'low']) this.strip.setEq(band, 0);
+    this.strip.setFilter(0);
+    this.setVolume(1);
+  }
+
   // Liga, muda ou desliga (null) o loop. O motor de áudio faz o loop sozinho
   // (source.loop), então a volta é perfeita, sem buraco.
   setLoop(loop) {

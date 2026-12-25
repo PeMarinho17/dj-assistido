@@ -8,7 +8,7 @@ import { splitArtist } from './now-playing-view.js';
 import { dayLabel } from './play-history.js';
 
 // row: { entry, info, match, inDeck, place, picked }
-// view: { ref, sort, picking, showFile, queue, canLoad(label) }
+// view: { ref, sort, picking, showFile, queue, canLoad(label), labels (decks na tela) }
 export function renderRow(row, view) {
   const { entry, info, match, inDeck, place } = row;
   const li = document.createElement('li');
@@ -29,7 +29,7 @@ export function renderRow(row, view) {
   if (view.picking) li.append(pickMark(row));
   else {
     li.append(
-      ...(view.queue.isActive ? [queueButton(entry, view.queue)] : [loadButton('A', view), loadButton('B', view)]),
+      ...(view.queue.isActive ? [queueButton(entry, view.queue)] : view.labels.map((label) => loadButton(label, view))),
       starButton(entry, info.meta.favorite),
       iconButton('track-more', 'more', `Abrir a ficha de "${entry.name}"`),
     );

@@ -180,10 +180,10 @@
     grid-template-areas: "bar" "waves" "panel";
     padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
   }
-  #deck-a, #deck-b, .mixer { grid-area: panel; }
+  .deck, .mixer { grid-area: panel !important; }
   body[data-panel="mixer"] .app > .deck,
-  body[data-panel="deck-a"] .app > :is(#deck-b, .mixer),
-  body[data-panel="deck-b"] .app > :is(#deck-a, .mixer) { display: none; }
+  body[data-panel="deck-a"] .app > :is(#deck-b, #deck-d, .mixer),
+  body[data-panel="deck-b"] .app > :is(#deck-a, #deck-c, .mixer) { display: none; }
   .deck, .mixer { padding: var(--pad) 10px; gap: 6px; }
 
   /* Barra em duas linhas: botões em cima, medidores embaixo */

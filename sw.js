@@ -9,12 +9,13 @@
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const VERSION = 'b21c861fb6c2';
+const VERSION = '95fdf297428a';
 const FILES = [
   './',
   'index.html',
   'manifest.json',
   'css/assistant.css',
+  'css/four-decks.css',
   'css/icons.css',
   'css/library.css',
   'css/practice.css',
@@ -67,6 +68,7 @@ const FILES = [
   'js/extras-page.js',
   'js/extras-view.js',
   'js/format.js',
+  'js/four-decks.js',
   'js/fx-pad.js',
   'js/fx-presets.js',
   'js/fx-view.js',

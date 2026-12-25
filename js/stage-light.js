@@ -10,16 +10,19 @@ import { peekCover } from './cover-art.js';
 const IDLE = 0.4;      // nada tocando: meia-luz
 const WAITING = 0.12;  // carregado, mas a pista não está ouvindo
 
+// getDecks() → o deck que ilumina cada lado.
 // levelOf(deck) → 0 a 1: quanto a pista está ouvindo este deck.
-export function createStageLight(root, decks, levelOf) {
-  const lights = decks.map((deck) => ({
-    deck, element: root.querySelector(`[data-light="${deck.label}"]`), glow: null, opacity: null,
+export function createStageLight(root, getDecks, levelOf) {
+  const lights = ['A', 'B'].map((side) => ({
+    element: root.querySelector(`[data-light="${side}"]`), glow: null, opacity: null,
   }));
 
   function render() {
+    const decks = getDecks();
     const anyPlaying = decks.some((deck) => deck.isPlaying);
-    for (const light of lights) {
-      const { deck, element } = light;
+    for (const [side, light] of lights.entries()) {
+      const deck = decks[side];
+      const { element } = light;
       const glow = deck.isLoaded ? peekCover(deck.file)?.glow ?? '' : '';
       if (glow !== light.glow) {
         light.glow = glow;

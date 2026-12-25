@@ -16,18 +16,20 @@ export function createFxView(root, decks, units, settings, showMessage) {
   let joining = false;   // JUNTAR: tocar num efeito soma, em vez de trocar
   const presets = new FxPresets();
 
-  const deckButtons = decks.map((deck) => {
+  const deckButtons = [];
+  function deckButton(deck) {
     const button = makeButton(`fx-deck fx-deck-${deck.label.toLowerCase()}`, `Deck ${deck.label}`);
     button.addEventListener('click', () => { selected = deck; });
-    return { deck, button };
-  });
+    deckButtons.push({ deck, button });
+    return button;
+  }
   const onButton = makeButton('fx-on', 'ON');
   onButton.addEventListener('click', () => {
     const unit = units.get(selected);
     const on = unit.toggle();
     if (on) showMessage(`Deck ${selected.label}: ${effectLabels(unit)} de ${loopLabel(unit.division)} tempo(s) ligado.`);
   });
-  const topRow = row('fx-top', [...deckButtons.map((d) => d.button), onButton]);
+  const topRow = row('fx-top', [...decks.map(deckButton), onButton]);
 
   const effectButtons = EFFECTS.map(({ id, label }) => {
     const button = makeButton('fx-choice', label);
@@ -115,7 +117,17 @@ export function createFxView(root, decks, units, settings, showMessage) {
     gainButton.classList.toggle('is-on', settings.autoGain);
   }
 
-  return { render };
+  // Quatro decks: o C e o D entram antes do ON. Ao desligar, some e volta para o A.
+  function addDeck(deck) { onButton.before(deckButton(deck)); }
+  function showDecks(count) {
+    deckButtons.forEach(({ deck, button }, i) => {
+      button.hidden = i >= count;
+      setText(button, count > 2 ? deck.label : `Deck ${deck.label}`);
+    });
+    if (deckButtons.findIndex((d) => d.deck === selected) >= count) selected = decks[0];
+  }
+
+  return { render, addDeck, showDecks };
 }
 
 function effectLabels(unit) {

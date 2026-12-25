@@ -38,7 +38,7 @@ export class Trainer {
     const lesson = LESSONS.find((l) => l.id === id);
     const base = [deckA, deckB].find((d) => d.isLoaded && d.grid);
     if (!lesson.noMusic && !base) return 'Treino: carregue uma música com batida clara num dos decks.';
-    if (!this.active && !lesson.noMusic && (deckA.isPlaying || deckB.isPlaying)) return 'Treino: pare a música antes (ele usa os dois decks).';
+    if (!this.active && !lesson.noMusic && (deckA.isPlaying || deckB.isPlaying || this.env.extraPlaying?.())) return 'Treino: pare a música antes (ele usa os dois decks).';
     if (this.active) this.stop();
     this.lesson = lesson;
     if (!lesson.noMusic) {

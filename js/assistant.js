@@ -44,6 +44,7 @@ export function diagnose(state) {
   else if (state.pending) add(`Ainda analisando ${state.pending} ${state.pending === 1 ? 'música' : 'músicas'}: as sugestões melhoram quando terminar.`);
 
   if (!onAir) {
+    if (state.extras) add(`O deck ${state.extras} está tocando. Eu acompanho só o A e o B.`);
     const ready = ['A', 'B'].find((label) => decks[label].loaded);
     if (ready) add(`O deck ${ready} está pronto: é só dar Play.`, { id: 'play', label: `Tocar o ${ready}`, deck: ready });
     else if (state.songs) add('Nenhum deck carregado. Escolha a primeira música aqui embaixo.');
@@ -51,6 +52,7 @@ export function diagnose(state) {
   }
 
   if (!now.audible) add(`O deck ${onAir} toca, mas ninguém ouve: o volume ou o crossfader está fechado.`, { id: 'open', label: `Abrir o ${onAir}`, deck: onAir }, true);
+  if (state.extras) add(`O deck ${state.extras} também está tocando. Eu acompanho só o A e o B.`);
   if (state.auto) add('O Auto DJ está no comando: ele escolhe e troca sozinho. Para fazer na mão, desligue ele.');
   if (state.transition) {
     add('Tem uma transição acontecendo. Espere ela terminar para mexer.');

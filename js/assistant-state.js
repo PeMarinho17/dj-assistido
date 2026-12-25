@@ -12,7 +12,7 @@ const HEARD = 0.05;
 const IDEAS = 3;
 
 // env: { decks: [A, B], library, entryOf, keyOf(deck), faderOf(deck) (0 a 1), reference(), referenceDeck(),
-//        audioOn(), autoOn(), inTransition(), limitDb(), memory, taste }
+//        extrasPlaying() (letras do C e D tocando, ou ''), audioOn(), autoOn(), inTransition(), limitDb(), memory, taste }
 export function createAssistantState(env) {
   const loopSince = new Map();   // deck → quando o loop começou
 
@@ -55,6 +55,7 @@ export function createAssistantState(env) {
       auto: env.autoOn(),
       transition: env.inTransition(),
       limitDb: env.limitDb(),
+      extras: env.extrasPlaying(),
       onAir: onAir?.label ?? null,
       decks: { A: deckState(a), B: deckState(b) },
       loopSeconds: onAir && loopSince.has(onAir) ? (performance.now() - loopSince.get(onAir)) / 1000 : 0,

@@ -6,7 +6,8 @@
 //   reference()           → { deck, name, bpm, camelot, energy } da música de referência, ou null
 //   canLoad(label)        → false se o deck está tocando (não corta a música da festa)
 //   load(entry, label)    → carrega no deck
-//   deckOf(id)            → 'A' / 'B' se a música está num deck, senão null
+//   labels()              → os dois decks que estão na tela (com quatro decks, pode ser C ou D)
+//   deckOf(id)            → 'A' a 'D' se a música está num deck, senão null
 //   setOrder(entries)     → ids na ordem do set planejado (ver set-brain.js)
 //   queue                 → { isActive, where, ids, isTaken(id), toggle(id) }: a fila do Auto DJ ou o set que você
 //                           está montando (no lugar dos botões A / B)
@@ -133,7 +134,7 @@ export function createLibraryView(library, root, actions) {
     const ref = actions.reference();
     const state = [
       ref ? `${ref.deck}|${ref.name}|${ref.bpm.toFixed(2)}|${ref.camelot}` : '-',
-      actions.canLoad('A'), actions.canLoad('B'), meta.version,
+      ...actions.labels().map((label) => `${label}${actions.canLoad(label)}`), meta.version,
       actions.deckSignature(), actions.queue.isActive, actions.queue.ids,
     ].join('|');
     if (!dirty && state === lastState) return;
@@ -193,7 +194,7 @@ export function createLibraryView(library, root, actions) {
     empty.hidden = library.entries.length > 0;
     nothing.hidden = !library.entries.length || rows.length > 0;
     if (!nothing.hidden) nothing.textContent = emptyText(selected);
-    const view = { ref, sort: showCopies ? '' : openSet ? 'set' : sort, picking: pick.isActive, showFile: showCopies, queue: actions.queue, canLoad: actions.canLoad };
+    const view = { ref, sort: showCopies ? '' : openSet ? 'set' : sort, picking: pick.isActive, showFile: showCopies, queue: actions.queue, canLoad: actions.canLoad, labels: actions.labels() };
     list.replaceChildren(...rows.map((row) => renderRow(row, view)));
   }
 

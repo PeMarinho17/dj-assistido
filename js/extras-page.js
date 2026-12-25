@@ -1,9 +1,9 @@
-// Aba EXTRAS do mixer: sons de festa, truques de toca-discos, duplicar deck,
+// Aba EXTRAS do mixer: sons de festa, truques de toca-discos, duplicar deck, quatro decks,
 // curva do crossfader, assistente, treino e checagem da festa.
 
 import { CURVES } from './crossfader.js';
 
-// actions: { riser, impact, sirenOn, sirenOff, horn, brake, spinback, duplicate, assist, train, check }
+// actions: { riser, impact, sirenOn, sirenOff, horn, brake, spinback, duplicate, fourDecks, fourOn, assist, train, check }
 // (as que devolvem texto mostram esse texto na linha de mensagem)
 export function createExtrasPage(root, crossfader, actions, showMessage) {
   const say = (text) => { if (text) showMessage(text); };
@@ -24,9 +24,12 @@ export function createExtrasPage(root, crossfader, actions, showMessage) {
   function mark() { for (const { id, b } of curves) b.classList.toggle('is-on', crossfader.curve === id); }
   mark();
 
+  // Liga e desliga os decks C e D (four-decks.js).
+  const four = tap('4 decks', 'vinyl', () => { const text = actions.fourDecks(); four.classList.toggle('is-on', actions.fourOn()); return text; });
+
   root.append(
     group('Sons de festa', [tap('Subida', 'rise', actions.riser), tap('Impacto', 'impact', actions.impact), siren, tap('Buzina', 'horn', actions.horn)], 4),
-    group('Toca-discos', [tap('Freio', 'brake', actions.brake), tap('Rebobinar', 'rewind', actions.spinback), tap('Duplicar', 'copy', actions.duplicate)], 3),
+    group('Toca-discos', [tap('Freio', 'brake', actions.brake), tap('Rebobinar', 'rewind', actions.spinback), tap('Duplicar', 'copy', actions.duplicate), four], 4),
     group('Curva do crossfader', curves.map((c) => c.b), 3),
     group('Aprender e preparar', [tap('Assistente', 'bulb', actions.assist), tap('Treino', 'ear', actions.train), tap('Checar a festa', 'check', actions.check)], 3),
   );

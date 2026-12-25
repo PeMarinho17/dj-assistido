@@ -141,6 +141,7 @@ Abra http://localhost:8000
 | `js/set-report.js`, `js/report-sheet.js` | Relatório de cada set: as contas e a janela |
 | `css/report.css` | Visual do relatório |
 | `js/extras-page.js` | Aba EXTRAS do mixer |
+| `js/four-decks.js`, `css/four-decks.css` | Quatro decks: cria o C e o D, troca de painel e solta a memória |
 | `js/assistant.js` | Assistente: o que está errado, o que fazer e quando trocar (só regras e texto) |
 | `js/assistant-state.js` | Junta as medidas que o assistente usa |
 | `js/assistant-help.js` | Perguntas e respostas de quem está começando |
@@ -283,6 +284,10 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
 
 - Início → **Seus sets** → **Relatório**: duração, BPM e energia médios, tempo por música, tons que combinaram, como as músicas entraram e a gravação salva.
 - **Mais tocadas** soma todos os sets. **Apagar este set** pede um segundo toque.
+
+## Quatro decks
+
+Na aba Extras, **4 decks** abre o C (lado do A no crossfader) e o D (lado do B). Cada lado mostra um deck; a letra redonda no topo troca para o outro sem mexer no som (acesa = tocando). Cada deck tem pads, pitch, EQ, efeito e fone próprios. Auto DJ, transição automática e treino usam só o A e o B. Para voltar a dois, pare o C e o D e toque em **4 decks** de novo: as músicas deles saem da memória.
 
 ## Assistente e Treino
 

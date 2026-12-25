@@ -697,6 +697,61 @@ await test('assistente: vê o problema, o botão resolve, e a música não para'
   check(await page.evaluate(() => dj.trainer.lesson?.id) === 'eq', 'lição errada');
   await context.close();
 });
+await test('quatro decks: C e D tocam no lado certo, trocam de painel e saem da memória', async () => {
+  const { context, page } = await openApp();
+  const show = (label) => page.locator(`.deck:not(.is-behind) .deck-flip[data-deck="${label}"]`).click();
+  const load = async (label, file) => {
+    await page.setInputFiles(`#deck-${label.toLowerCase()} .file-input`, file);
+    await page.waitForFunction((l) => dj.four.decks[l].grid && !dj.four.decks[l].isLoading, label, { timeout: 15000 });
+  };
+  await load('A', SONGS[0]); await load('B', SONGS[1]);
+  await page.click('#deck-a .btn-play');
+  await page.click('.mixer-tab[data-page=extras]');
+  await page.locator('.extra-btn', { hasText: '4 decks' }).click();
+  check(await page.evaluate(() => dj.deckA.isPlaying && document.body.classList.contains('four-decks')), 'ligou sem parar a música');
+  check(await page.locator('.waves canvas:visible').count() === 4, 'quatro ondas');
+  await show('C'); await load('C', SONGS[1]);
+  check(await page.locator('#deck-a').isHidden() && await page.locator('#deck-c').isVisible(), 'painel C');
+  await page.click('#deck-c .btn-sync'); await page.click('#deck-c .btn-play');
+  check(await page.evaluate(() => { const { C } = dj.four.decks; return C.isPlaying && dj.deckA.isPlaying && Math.abs(C.currentBpm - dj.deckA.currentBpm) < 0.05; }), 'C segue o que toca');
+  await show('D'); await load('D', SONGS[0]); await page.click('#deck-d .btn-play');
+  // Som de verdade: com o crossfader todo no A, C passa e D não.
+  const level = (label, position) => page.evaluate(async ([l, p]) => {
+    const { decks } = dj.four;
+    dj.crossfader.setPosition(p);
+    for (const d of Object.values(decks)) d.setVolume(d.label === l ? 1 : 0);
+    const tap = dj.ctx.createAnalyser(); dj.limiter.connect(tap);
+    await new Promise((r) => setTimeout(r, 500));
+    let peak = 0; const data = new Float32Array(tap.fftSize);
+    for (let i = 0; i < 12; i++) { tap.getFloatTimeDomainData(data); peak = Math.max(peak, ...data.map(Math.abs)); await new Promise((r) => setTimeout(r, 60)); }
+    dj.limiter.disconnect(tap);
+    return peak;
+  }, [label, position]);
+  check(await level('C', 0) > 0.05 && await level('C', 1) < 0.01, 'C no lado do A');
+  check(await level('D', 1) > 0.05 && await level('D', 0) < 0.01, 'D no lado do B');
+  // Volume de quem está atrás (A) e canal próprio, efeito e fone do C.
+  await page.click('.mixer-tab[data-page=mixer]');
+  check(await page.locator('.behind-deck .fader').count() === 2 && await page.locator('#channel-c').isVisible(), 'mixer');
+  await page.evaluate(() => { const f = document.querySelector('.behind-deck .fader'); f.value = 40; f.dispatchEvent(new Event('input', { bubbles: true })); });
+  check(await page.evaluate(() => dj.deckA.volume) === 0.4, 'volume de trás');
+  await page.click('#channel-c .btn-cue');
+  check(await page.evaluate(() => dj.cueBus.isCued(dj.four.decks.C)), 'CUE do C');
+  await page.click('.mixer-tab[data-page=fx]'); await page.click('.fx-deck-c'); await page.click('.fx-on');
+  check(await page.evaluate(() => dj.fxUnits.get(dj.four.decks.C).isActive), 'efeito no C');
+  // Não desliga com C tocando; parado, solta a memória.
+  await page.click('.mixer-tab[data-page=extras]');
+  await page.locator('.extra-btn', { hasText: '4 decks' }).click();
+  check(await page.evaluate(() => dj.four.isOn), 'desligou com música tocando');
+  // Auto DJ: usa A e B, e os outros saem.
+  await page.evaluate(() => { dj.deckB.stop(); dj.deckA.setVolume(1); dj.crossfader.setPosition(0); dj.autoDj.start(); });
+  await page.waitForFunction(() => !dj.four.extras.some((d) => d.isPlaying), null, { timeout: 8000 });
+  check(await page.evaluate(() => dj.deckA.isPlaying), 'A parou');
+  await page.evaluate(() => dj.autoDj.stop());
+  await page.locator('.extra-btn', { hasText: '4 decks' }).click();
+  check(await page.evaluate(() => !dj.four.isOn && dj.four.decks.C.buffer === null && dj.four.decks.D.buffer === null && !dj.cueBus.isCued(dj.four.decks.C)), 'memória');
+  check(await page.locator('#deck-a').isVisible() && await page.locator('.waves canvas:visible').count() === 2, 'voltou a dois');
+  await context.close();
+});
 await test('Auto DJ mistura sozinho', () => autoDjTest(false));
 await test('Auto DJ mistura mesmo com a tela parada', () => autoDjTest(true));
 await test('Início: leva a tudo e volta, sem mexer no som', async () => {

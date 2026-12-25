@@ -34,11 +34,13 @@ export function snapPhase(deck, master) {
 
 const isSounding = (deck) => deck.isPlaying && deck.ctx.currentTime >= deck.startedAt;
 
-export function createPhaseMeter(root, deckA, deckB) {
+// getPair() → os dois decks que estão na tela.
+export function createPhaseMeter(root, getPair) {
   const needle = root.querySelector('.phase-needle');
   const label = root.querySelector('.phase-label');
 
   function render() {
+    const [deckA, deckB] = getPair();
     // Play agendado para daqui a pouco ainda não conta como tocando.
     const both = isSounding(deckA) && isSounding(deckB);
     const error = both && !root.classList.contains('is-hidden') ? phaseError(deckB, deckA) : null;
@@ -52,7 +54,7 @@ export function createPhaseMeter(root, deckA, deckB) {
         state = 'is-bad';
       } else if (ms <= GOOD_MS) { text = 'Batidas encaixadas'; state = 'is-good'; }
       else {
-        text = `B ${ms} ms ${error > 0 ? 'adiantado' : 'atrasado'}`;
+        text = `${deckB.label} ${ms} ms ${error > 0 ? 'adiantado' : 'atrasado'}`;
         state = ms <= OK_MS ? 'is-ok' : 'is-bad';
       }
       const half = 30 / Math.max(deckA.currentBpm, deckB.currentBpm);   // meia batida

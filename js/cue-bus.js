@@ -26,7 +26,7 @@ export class CueBus {
     this.mode = 'normal';
     this.mix = 0;         // 0 = só o cue no fone … 1 = só o master no fone
     this.volume = 1;
-    this.cueOn = new Map(decks.map((deck) => [deck, false]));
+    this.cueOn = new Map();
 
     this.canQuad = ctx.destination.maxChannelCount >= 4;
 
@@ -35,13 +35,9 @@ export class CueBus {
     this.direct = gain(ctx, 1);
     master.connect(this.direct).connect(ctx.destination);
 
-    this.cueTaps = new Map(decks.map((deck) => {
-      const tap = gain(ctx, 0);
-      deck.preFader.connect(tap);
-      return [deck, tap];
-    }));
+    this.cueTaps = new Map();
     this.cueSum = gain(ctx, 1);
-    for (const tap of this.cueTaps.values()) tap.connect(this.cueSum);
+    for (const deck of decks) this.addDeck(deck);
 
     this.cueLevel = gain(ctx, 1);
     this.masterInCue = gain(ctx, 0);
@@ -73,6 +69,14 @@ export class CueBus {
     this.phonesSplitter = ctx.createChannelSplitter(2);
 
     this.#wire();
+  }
+
+  addDeck(deck) {
+    const tap = gain(this.ctx, 0);
+    deck.preFader.connect(tap);
+    tap.connect(this.cueSum);
+    this.cueTaps.set(deck, tap);
+    this.cueOn.set(deck, false);
   }
 
   // Liga o CUE de um deck (o botão 🎧 do canal).
