@@ -5,7 +5,7 @@ import { describe, diagnose, whenToMix } from '../js/assistant.js';
 import { LESSONS } from '../js/lessons.js';
 
 const deck = (extra) => ({
-  loaded: true, playing: false, name: 'Música', bpm: 128, key: '8A', left: 180, section: 'drop', next: null, singing: false,
+  loaded: true, playing: false, name: 'Música', bpm: 128, key: '8A', left: 180, section: 'drop', next: null, singing: false, stem: 'full',
   audible: false, low: 0, filter: 0, loop: false, unsureBpm: false, unsurePhrase: false, ...extra,
 });
 const on = (extra) => deck({ playing: true, audible: true, ...extra });
@@ -30,7 +30,8 @@ test('assistente: aponta o que está errado e o botão que resolve', () => {
   assert.deepEqual(ids(state(on({ loop: true }), deck(), { loopSeconds: 90 })), ['unloop']);
   assert.deepEqual(ids(state(on({ audible: false }), deck())), ['open']);
   assert.match(ids(state(on(), on({ low: -26, singing: true }), {}))[0] ?? 'nada', /nada/);
-  assert.match(ids(state(on({ singing: true }), on({ low: -26, singing: true })))[0], /Duas vozes/);
+  assert.deepEqual(ids(state(on({ singing: true }), on({ low: -26, singing: true }))), ['base']);
+  assert.deepEqual(ids(state(on({ singing: true }), on({ low: -26, singing: true, stem: 'base' }))), []);
 });
 
 test('assistente: urgente primeiro, no máximo quatro, e respeita o Auto DJ', () => {

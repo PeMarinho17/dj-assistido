@@ -74,7 +74,7 @@ export function diagnose(state) {
       add(`Batidas desencontradas por ${Math.round(Math.abs(state.phaseMs))} ms: é o som de "cavalo galopando".`, { id: 'sync', label: `Encaixar o ${other}`, deck: other }, true);
     }
     if (now.low > LOW_KILLED_DB && next.low > LOW_KILLED_DB) add('Dois graves ao mesmo tempo embolam o som. Deixe só um.', { id: 'swap', label: 'Trocar grave' });
-    if (now.singing && next.singing) add('Duas vozes juntas brigam. Abaixe os médios de uma ou termine a troca logo.');
+    if (now.singing && next.singing && now.stem === 'full' && next.stem === 'full') add('Duas vozes juntas brigam. Deixe só a base de uma delas.', { id: 'base', label: `Só a base do ${other}`, deck: other });
     if (state.keyLabel === 'tom choca') add('Os tons das duas não combinam: deixe pouco tempo juntas.');
   }
 

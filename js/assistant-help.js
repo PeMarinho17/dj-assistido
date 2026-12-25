@@ -9,6 +9,7 @@ export const QUESTIONS = [
   { ask: 'Como usar o filtro?', answer: 'Para a direita a música vai perdendo o grave e cria tensão; no "1", volte ao meio e ela cai inteira. Para a esquerda ela fica abafada.', lesson: 'filter' },
   { ask: 'Para que serve o loop?', answer: 'Repete um pedaço sem parar. Serve para ganhar tempo quando a próxima não está pronta, ou para esticar uma parte que a pista gostou.', lesson: 'loop' },
   { ask: 'Como faço uma transição na mão?', answer: 'Carregue a próxima, toque em SYNC, dê Play no "1", troque o grave e leve o crossfader devagar. Se preferir, "Transição automática" faz tudo isso.', lesson: 'mix' },
+  { ask: 'Como misturo a voz de uma com a batida de outra?', answer: 'Deixe as duas na mesma velocidade com o SYNC. No mixer, toque em Voz no canal de uma e em Base no canal da outra. Combina melhor quando os tons combinam (8A com 8A, 9A ou 8B).', lesson: 'key' },
   { ask: 'E se der tudo errado?', answer: 'Toque em SOS: ele para o que é automático, desliga os efeitos e deixa a música num loop de 8 tempos. A pista continua dançando enquanto você resolve.' },
   { ask: 'Como escolher a ordem da festa?', answer: 'Comece calmo, suba aos poucos, dê um respiro a cada 3 ou 4 músicas fortes e deixe o pico perto do fim. Em Montar set, "Montar para mim" já faz esse desenho.' },
 ];

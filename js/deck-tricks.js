@@ -22,7 +22,7 @@ export function brake(deck) {
 
 export function spinback(deck) {
   if (!deck.isPlaying) return false;
-  const { ctx, buffer } = deck;
+  const { ctx, soundingBuffer: buffer } = deck;
   const now = ctx.currentTime;
   const reversed = reversedSlice(ctx, buffer, deck.position, SPIN_SPEED * SPIN_DECAY + 0.3);
   deck.releaseSource().stop(now);

@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { synthSongTrack } from '../synth.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.bin': 'application/octet-stream' };
 const IPAD = { width: 1194, height: 834 };
 
 // ---------- Ferramentas ----------
@@ -750,6 +750,58 @@ await test('quatro decks: C e D tocam no lado certo, trocam de painel e saem da 
   await page.locator('.extra-btn', { hasText: '4 decks' }).click();
   check(await page.evaluate(() => !dj.four.isOn && dj.four.decks.C.buffer === null && dj.four.decks.D.buffer === null && !dj.cueBus.isCued(dj.four.decks.C)), 'memória');
   check(await page.locator('#deck-a').isVisible() && await page.locator('.waves canvas:visible').count() === 2, 'voltou a dois');
+  await context.close();
+});
+await test('só voz e só base: separa, troca, segue junto no pitch, no loop e no pulo', async () => {
+  const { context, page } = await openApp();
+  await page.setInputFiles('#deck-a .file-input', SONGS[0]);
+  await page.waitForFunction(() => dj.deckA.grid && !dj.deckA.isLoading, null, { timeout: 15000 });
+  await page.evaluate(() => { dj.crossfader.setPosition(0); dj.deckA.seek(12); dj.deckA.play(); });
+  // Quanto som sai do deck agora (média em 1,5 s).
+  const level = () => page.evaluate(async () => {
+    const tap = dj.ctx.createAnalyser(); tap.fftSize = 4096; dj.deckA.sourceInput.connect(tap);
+    await new Promise((r) => setTimeout(r, 250));
+    let sum = 0; const data = new Float32Array(4096);
+    for (let i = 0; i < 25; i++) { tap.getFloatTimeDomainData(data); sum += data.reduce((s, v) => s + v * v, 0) / 4096; await new Promise((r) => setTimeout(r, 50)); }
+    dj.deckA.sourceInput.disconnect(tap);
+    return Math.sqrt(sum / 25);
+  });
+  const full = await level();
+  await page.click('#channel-a .btn-stem[data-stem=voice]');
+  await page.waitForFunction(() => dj.deckA.stem === 'voice', null, { timeout: 30000 });
+  check(await page.evaluate(() => dj.deckA.isPlaying), 'a música parou');
+  // A música de teste não tem voz: em "só voz" sobra quase nada, e a base fica igual.
+  const voice = await level();
+  check(voice < full * 0.35, `só voz: ${voice.toFixed(3)} de ${full.toFixed(3)}`);
+  await page.click('#channel-a .btn-stem[data-stem=base]');
+  const base = await level();
+  check(base > full * 0.75, `só base: ${base.toFixed(3)} de ${full.toFixed(3)}`);
+  await page.waitForFunction(() => dj.voiceMaker.jobOf(dj.deckA.buffer).done && dj.deckA.voiceCover.done, null, { timeout: 60000 });
+  // Prova de que as duas fontes andam juntas: "voz" = a própria música → a base tem que ZERAR.
+  await page.evaluate(() => {
+    const { deckA } = dj; const [l, r] = [0, deckA.buffer.numberOfChannels - 1].map((c) => deckA.buffer.getChannelData(c));
+    const copy = dj.ctx.createBuffer(1, l.length, deckA.buffer.sampleRate);
+    copy.getChannelData(0).set(l.map((v, i) => (v + r[i]) / 2));
+    deckA.attachVoice(copy, { from: 0, to: Infinity, done: true }); deckA.setStem('base');
+  });
+  const silent = async (when) => { const v = await level(); check(v < full * 0.01, `${when}: sobrou ${v.toFixed(4)} de ${full.toFixed(3)}`); };
+  await silent('parado no lugar');
+  await page.evaluate(() => dj.deckA.setRate(1.04)); await silent('mais rápido');
+  await page.evaluate(() => dj.deckA.seek(30)); await silent('depois do pulo');
+  await page.evaluate(() => dj.deckA.shiftBy(0.013)); await silent('depois do encaixe');
+  await page.evaluate(() => { const p = dj.deckA.position; dj.deckA.setLoop({ start: p, end: p + 0.4, beats: 1 }); }); await silent('no loop');
+  // Tocar de novo volta ao normal; música nova começa inteira.
+  await page.click('#channel-a .btn-stem[data-stem=base]');
+  check(await level() > full * 0.8, 'não voltou');
+  await page.evaluate(() => dj.deckA.stop());
+  await page.setInputFiles('#deck-a .file-input', SONGS[1]);
+  await page.waitForFunction(() => dj.deckA.grid && !dj.deckA.isLoading, null, { timeout: 15000 });
+  check(await page.evaluate(() => dj.deckA.stem === 'full' && dj.deckA.voiceTrack === null), 'voz da música antiga');
+  // Guardada no aparelho: da segunda vez, sem internet.
+  await page.evaluate(() => { dj.voiceMaker.worker?.terminate(); dj.voiceMaker.worker = null; });
+  await context.route('**/models/**', (route) => route.abort());
+  await page.click('#channel-a .btn-stem[data-stem=voice]');
+  await page.waitForFunction(() => dj.deckA.stem === 'voice', null, { timeout: 40000 });
   await context.close();
 });
 await test('Auto DJ mistura sozinho', () => autoDjTest(false));

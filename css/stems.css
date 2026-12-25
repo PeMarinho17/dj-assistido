@@ -1,0 +1,9 @@
+/* Topo do canal: CUE | VOZ | BASE (stem-view.js) */
+.channel-top { flex-shrink: 0; display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 4px; margin-bottom: 4px; }
+.channel-top .btn { min-width: 0; margin: 0; padding: 0 2px; font-size: 0.84rem; gap: 0.3em; }
+.channel-top .btn-cue::before { display: none; }
+.btn-stem { min-height: var(--touch); color: var(--text); background: var(--raised); }
+.btn-stem.is-on { background: var(--deck-color); color: #07070a; }
+.btn-stem.is-waiting { color: var(--deck-color); box-shadow: inset 0 0 0 2px var(--deck-color); font-variant-numeric: tabular-nums; }
+@media (min-height: 501px) { .mixer:has(.cue-settings:not([hidden])) .btn-stem { min-height: 38px; } }
+@media (max-height: 500px) { .btn-stem { min-height: 34px; } }

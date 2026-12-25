@@ -9,7 +9,7 @@
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const VERSION = '95fdf297428a';
+const VERSION = '210d184ef3c0';
 const FILES = [
   './',
   'index.html',
@@ -24,6 +24,7 @@ const FILES = [
   'css/sampler.css',
   'css/set.css',
   'css/stage.css',
+  'css/stems.css',
   'css/style.css',
   'fonts/archivo.woff2',
   'icons/icon-180.png',
@@ -128,6 +129,8 @@ const FILES = [
   'js/song-strip.js',
   'js/song-tags.js',
   'js/stage-light.js',
+  'js/stem-source.js',
+  'js/stem-view.js',
   'js/sync-deck.js',
   'js/taste.js',
   'js/tempo-sync.js',
@@ -144,8 +147,11 @@ const FILES = [
   'js/transition-planner.js',
   'js/transition-styles.js',
   'js/voice-detect.js',
+  'js/voice-maker.js',
   'js/voice-model.js',
   'js/voice-regions.js',
+  'js/voice-split-worker.js',
+  'js/voice-split.js',
   'js/wake-lock.js',
   'js/wav.js',
   'js/wave-zoom.js',

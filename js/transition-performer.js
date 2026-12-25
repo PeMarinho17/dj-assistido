@@ -160,7 +160,7 @@ export class TransitionPerformer {
     if (from.source) from.source.stop(clock(rolls[0][0]));
     return rolls.map(([b0, b1, size]) => {
       const source = this.ctx.createBufferSource();
-      source.buffer = from.buffer;
+      source.buffer = from.soundingBuffer;
       source.loop = true;
       source.loopStart = loopStart;
       source.loopEnd = loopStart + size * plan.period;

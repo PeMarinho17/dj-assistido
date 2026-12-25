@@ -70,6 +70,8 @@ import { setupPracticeViews } from './practice-view.js';
 import { createAssistantState } from './assistant-state.js';
 import { openAssistant } from './assistant-view.js';
 import { createFourDecks } from './four-decks.js';
+import { VoiceMaker } from './voice-maker.js';
+import { createStemView } from './stem-view.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -628,6 +630,7 @@ const assistantActions = {
   open: (deck) => { crossfader.setPosition(deck === deckA ? 0 : 1); deck.setVolume(1); syncMixer(); return `Deck ${deck.label} aberto.`; },
   sync: (deck) => syncDeck(deck, deck === deckA ? deckB : deckA),
   swap: () => bassSwap.swap(deckA, deckB, mainReference()),
+  base: (deck) => stemView.toggle(deck, 'base'),
   eq: (deck) => { deck.strip.setEq('low', 0); syncMixer(); return `Grave do deck ${deck.label} de volta.`; },
   filter: (deck) => { deck.strip.setFilter(0); syncMixer(); return `Filtro do deck ${deck.label} fechado.`; },
   loop: (deck) => { deck.setLoop(loopRange(deck.grid, deck.position, 8)); return `Deck ${deck.label} em loop: escolha a próxima com calma.`; },
@@ -696,6 +699,13 @@ function rememberHeard() {
 }
 const cueView = createCueView(cueBus, [deckA, deckB], $('.mixer'), showMessage);
 
+// --- Só voz / só base (stem-view.js) ---
+const voiceMaker = new VoiceMaker(ctx, {
+  onDownload: () => showMessage('Baixando a IA que separa a voz (10 MB, só na primeira vez)…'),
+});
+const stemView = createStemView(voiceMaker, { showMessage, lockReason: padsLockReason });
+[deckA, deckB].forEach(stemView.addDeck);
+
 // Liga o C ou o D a tudo que o A e o B já têm (tela, pads, mixer, efeitos, fone).
 function attachExtraDeck(deck) {
   allDecks.push(deck);
@@ -709,6 +719,7 @@ function attachExtraDeck(deck) {
   fxView.addDeck(deck);
   cueBus.addDeck(deck);
   cueView.addDeck(deck);
+  stemView.addDeck(deck);
 }
 function toggleFourDecks() {
   if (padsLockReason()) return 'O Auto DJ e as transições usam só dois decks: espere terminar ou desligue antes.';
@@ -857,6 +868,7 @@ function renderLoop() {
     if (deck.loop && !four.extras.includes(deck) && padsLockReason()) deck.setLoop(null);
   }
   for (const view of padViews) view.render();
+  stemView.render();
   fxView.render();
   phaseMeter.render();
   samplerPage.render();
@@ -922,4 +934,4 @@ if ('serviceWorker' in navigator) {
 
 // Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
 // Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
-window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, nightMemory, trainer, sfx, sampler, taste, bassSwap, four };
+window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, nightMemory, trainer, sfx, sampler, taste, bassSwap, four, voiceMaker };

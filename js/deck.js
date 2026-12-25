@@ -13,6 +13,7 @@ import { trackNameFromFile } from './format.js';
 import { HOT_CUE_COUNT, wrapInLoop } from './deck-tools.js';
 import { detectSections, lowLevelsFrom } from './track-sections.js';
 import { voiceRegions } from './voice-regions.js';
+import { STEM_LEVELS, createStemSource } from './stem-source.js';
 
 // Separado do da biblioteca: carregar um deck não espera a fila de músicas.
 export const analyzer = new Analyzer();
@@ -30,6 +31,17 @@ export class Deck {
     this.strip = new ChannelStrip(ctx);
     this.preFader = ctx.createGain();  // depois do EQ/efeito, antes do volume (o CUE ouve daqui)
     this.output = ctx.createGain();    // volume do canal
+    // Música inteira e voz separada entram aqui (ver stem-source.js).
+    this.fullGain = ctx.createGain();
+    this.voiceGain = ctx.createGain();
+    this.voiceGain.gain.value = 0;
+    this.sourceInput = ctx.createGain();   // o que toca passa por aqui antes do keylock
+    this.fullGain.connect(this.sourceInput);
+    this.voiceGain.connect(this.sourceInput);
+    this.sourceInput.connect(this.input);
+    this.stem = 'full';          // 'full', 'voice' (só voz) ou 'base' (sem voz)
+    this.voiceTrack = null;      // a voz separada (ver voice-maker.js)
+    this.voiceCover = null;      // que trecho dela já está pronto: { from, to, done }
     this.input.connect(this.strip.input);
     this.strip.output.connect(this.preFader);
     this.preFader.connect(this.output);
@@ -97,15 +109,11 @@ export class Deck {
     this.#updateKeylock();
   }
 
-  // Onde a música (e o loop roll das transições) entra: no keylock, se existir.
-  get sourceInput() {
-    return this.keylockNode || this.input;
-  }
-
   // Liga o worklet do keylock no caminho: música → keylock → ganho → EQ…
   attachKeylock(node) {
     this.keylockNode = node;
-    node.connect(this.input);
+    this.sourceInput.disconnect();
+    this.sourceInput.connect(node).connect(this.input);
     this.#updateKeylock();
   }
 
@@ -242,6 +250,7 @@ export class Deck {
       this.buffer = buffer;
       this.waveform = waveform;
       this.voice = null;
+      this.#dropVoice();
       this.loudnessDb = loudnessDb; // para o auto-ganho
       this.name = trackNameFromFile(file.name);
       this.file = file; // para a capa (cover-art.js)
@@ -280,10 +289,8 @@ export class Deck {
   // o motor de áudio começa naquela amostra exata, sem depender da tela.
   play(when = 0) {
     if (!this.buffer || this.isPlaying) return;
-    const source = this.ctx.createBufferSource();
-    source.buffer = this.buffer;
+    const source = createStemSource(this.ctx, this.buffer, this.voiceTrack, this.fullGain, this.voiceGain);
     source.playbackRate.value = this.#playbackRate;
-    source.connect(this.sourceInput);
     source.onended = () => this.#handleEnded(source);
     if (this.loop) applyLoop(source, this.loop);
     source.start(when, this.offset);
@@ -291,6 +298,7 @@ export class Deck {
     this.source = source;
     this.startedAt = Math.max(when, this.ctx.currentTime);
     this.isPlaying = true;
+    this.#applyStem();   // pulou para um trecho sem a voz pronta? toca a música inteira
   }
 
   pause() {
@@ -322,6 +330,11 @@ export class Deck {
     const at = this.ctx.currentTime + SHIFT_LEAD_SECONDS;
     const target = this.position + SHIFT_LEAD_SECONDS * this.#playbackRate + seconds;
     if (target < 0 || target >= this.duration) return;
+    this.#swapSource(at, target);
+  }
+
+  // Troca a fonte sem buraco: a velha para e a nova começa no mesmo instante.
+  #swapSource(at, target) {
     const old = this.source;
     old.onended = null;
     old.stop(at);
@@ -329,6 +342,41 @@ export class Deck {
     this.isPlaying = false;
     this.offset = target;
     this.play(at);
+  }
+
+  // A voz desta música ficou pronta (toda ou um trecho): passa a tocar junto, muda.
+  attachVoice(track, cover) {
+    this.voiceTrack = track;
+    this.voiceCover = cover;
+    if (!this.isPlaying) return;
+    const at = Math.max(this.ctx.currentTime + SHIFT_LEAD_SECONDS, this.startedAt);
+    const target = this.position + (at - Math.max(this.ctx.currentTime, this.startedAt)) * this.#playbackRate;
+    this.#swapSource(at, this.loop ? wrapInLoop(this.loop, target) : Math.min(target, this.duration));
+  }
+
+  // 'full' = música inteira, 'voice' = só a voz, 'base' = a música sem a voz.
+  setStem(stem) {
+    this.stem = this.voiceTrack ? stem : 'full';
+    this.#applyStem();
+  }
+
+  #applyStem() {
+    const covered = this.voiceTrack && (this.voiceCover.done || (this.position >= this.voiceCover.from && this.position < this.voiceCover.to));
+    const [full, voice] = STEM_LEVELS[covered ? this.stem : 'full'];
+    smoothSetParam(this.fullGain.gain, full, this.ctx);
+    smoothSetParam(this.voiceGain.gain, voice, this.ctx);
+  }
+
+  #dropVoice() {
+    this.voiceTrack = null;
+    this.voiceCover = null;
+    this.stem = 'full';
+    this.#applyStem();
+  }
+
+  // O que está saindo deste deck, para quem copia um pedaço (sampler, rebobinar).
+  get soundingBuffer() {
+    return this.stem === 'voice' && this.voiceCover?.done ? this.voiceTrack : this.buffer;
   }
 
   // Entrega a fonte que está tocando para um efeito (freio, rebobinar) e deixa
@@ -354,6 +402,8 @@ export class Deck {
     for (const field of ['buffer', 'waveform', 'voice', 'loudnessDb', 'name', 'file', 'tempo', 'grid', 'rate', 'gridTouched']) {
       this[field] = other[field];
     }
+    this.#dropVoice();
+    if (other.voiceCover?.done) { this.voiceTrack = other.voiceTrack; this.voiceCover = other.voiceCover; }
     this.hotCues = other.hotCues.map((cue) => (cue ? { ...cue } : null));
     this.nudge = 1;
     this.glideTarget = null;
@@ -380,6 +430,7 @@ export class Deck {
     this.isLoading = false;
     this.isAnalyzing = false;
     for (const field of ['buffer', 'waveform', 'voice', 'loudnessDb', 'file', 'tempo', 'grid']) this[field] = null;
+    this.#dropVoice();
     this.name = '';
     this.rate = 1;
     this.glideTarget = null;

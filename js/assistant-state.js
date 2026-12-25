@@ -31,6 +31,7 @@ export function createAssistantState(env) {
       section: sectionAt(deck.sections, deck.position)?.kind ?? null,
       next: nextSection(deck.sections, deck.position),
       singing: singsNow(deck.voice, deck.position),
+      stem: deck.stem,
       audible: deck.isPlaying && deck.volume * env.faderOf(deck) > HEARD,
       low: deck.strip.state.low,
       filter: deck.strip.state.filter,

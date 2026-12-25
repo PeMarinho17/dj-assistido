@@ -100,7 +100,7 @@ export class SamplerBank {
     while (start < 0) start += 4 * grid.period;
     while (start + seconds > deck.duration && start - 4 * grid.period >= 0) start -= 4 * grid.period;
     ++this.tickets[index];
-    const buffer = cutBuffer(this.ctx, deck.buffer, start, seconds);
+    const buffer = cutBuffer(this.ctx, deck.soundingBuffer, start, seconds);
     const name = deck.name.slice(0, 40);
     const saved = await this.#putBuffer(index, buffer, wavFile(buffer), { name, mode: 'loop', beats });
     return `${beats} tempos do deck ${deck.label} no botão ${index % PADS + 1}, como loop.${saved}`;

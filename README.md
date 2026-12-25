@@ -141,6 +141,11 @@ Abra http://localhost:8000
 | `js/set-report.js`, `js/report-sheet.js` | Relatório de cada set: as contas e a janela |
 | `css/report.css` | Visual do relatório |
 | `js/extras-page.js` | Aba EXTRAS do mixer |
+| `js/voice-split.js`, `js/voice-split-worker.js` | Separa a voz da música com uma rede neural, num Worker |
+| `js/voice-maker.js` | Pede a separação, junta os pedaços e guarda enquanto a música está aberta |
+| `js/stem-source.js`, `js/stem-view.js`, `css/stems.css` | Toca música e voz juntas; botões Voz e Base |
+| `models/` | A rede (`voz.bin`, 10 MB) e o motor dela (`voz.wasm`, 18 KB); licença em `LICENCA.txt` |
+| `tools/voz/` | Código do motor (C) e o conversor da rede. `npm run voz` recompila |
 | `js/four-decks.js`, `css/four-decks.css` | Quatro decks: cria o C e o D, troca de painel e solta a memória |
 | `js/assistant.js` | Assistente: o que está errado, o que fazer e quando trocar (só regras e texto) |
 | `js/assistant-state.js` | Junta as medidas que o assistente usa |
@@ -284,6 +289,15 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
 
 - Início → **Seus sets** → **Relatório**: duração, BPM e energia médios, tempo por música, tons que combinaram, como as músicas entraram e a gravação salva.
 - **Mais tocadas** soma todos os sets. **Apagar este set** pede um segundo toque.
+
+## Só voz e só base
+
+No topo de cada canal do mixer: **Voz** toca só a voz e **Base** toca a música sem a voz. Tocar de novo volta ao normal. Ideia clássica: SYNC, **Voz** numa música e **Base** na outra.
+
+- A separação acontece no aparelho, só quando você pede, e começa pelo trecho que está tocando. Nada é enviado.
+- Na primeira vez baixa 10 MB; depois fica guardado e funciona sem internet. Use uma vez antes da festa.
+- Não é perfeito: sobra um pouco de synth ou eco na voz, e um resto de voz na base. Voz muito mexida (picotada, com muito efeito) sai pior.
+- Com **Voz** ligado, "Pegar do deck" no sampler grava só a voz.
 
 ## Quatro decks
 

@@ -194,7 +194,14 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - MIDI: não dá no Safari do iPad/iPhone (o Safari não tem Web MIDI)
 
 ## Mais tarde / limites
-- ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido
+- ⚠️ Separar também batida e baixo: exigiria mais redes (mais download e memória); por enquanto só voz e base
 - ❌ Controladora MIDI: o Safari do iPad não tem Web MIDI
 - ❌ Placa de som com várias saídas: o Safari não deixa escolher saída
 - ❌ Spotify: a política deles proíbe mixar
+
+## Só voz e só base (11.2) ✅
+- ✅ Botões Voz e Base em cada canal, com pitch, loop, cue, freio e sampler funcionando junto
+- Medido em 16 músicas reais contra um separador bem maior: 7,8 dB (44,1 kHz) e 7,5 dB (48 kHz); sem separar daria 1,4 dB
+- Decisão: rede Spleeter (MIT) só da voz, em 8 bits; a base é música menos voz, então voz + base = original
+- Decisão: motor próprio em WebAssembly (18 KB) em vez de uma biblioteca de 15 MB
+- Limite: a voz é mono e cada música separada usa mais ~50 MB enquanto está aberta
