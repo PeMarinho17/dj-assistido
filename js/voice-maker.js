@@ -1,22 +1,31 @@
-// Pede ao Worker a voz separada de uma música e junta os pedaços que chegam.
-// Cada música é feita uma vez só (enquanto ela estiver na memória).
+// Separa a voz de uma música: corta em pedaços, divide entre alguns Workers e junta
+// o que volta. Cada música é feita uma vez só (enquanto ela estiver na memória).
 //
 // Trabalho (job): { track, covered: { from, to } em segundos, progress 0–1, done, error }
-//   track   = AudioBuffer mono com a voz (o que ainda não chegou fica em silêncio)
+//   track   = AudioBuffer com a voz (o que ainda não chegou fica em silêncio)
 //   covered = trecho sem buracos, a partir de onde a música estava
 
-import { PIECE } from './voice-split.js';
+import { FADE, PIECE, listenTo, piecesInOrder } from './voice-split.js';
+import { loadVoiceFiles } from './voice-files.js';
 
-const IDLE_MS = 30000;   // sem trabalho: fecha o Worker e devolve ~110 MB
+const IDLE_MS = 30000;   // sem trabalho: fecha os Workers e devolve ~230 MB de cada
+
+// Mais Workers = pronto antes, mas gasta memória: o iPhone fica com 2.
+function crewSize() {
+  const cores = navigator.hardwareConcurrency || 4;
+  const isPhone = Math.min(screen.width, screen.height) < 600;
+  return cores < 4 ? 1 : cores < 8 || isPhone ? 2 : 3;
+}
 
 export class VoiceMaker {
   constructor(ctx, { onDownload } = {}) {
     this.ctx = ctx;
     this.onDownload = onDownload;
     this.byBuffer = new WeakMap();
-    this.running = new Map();   // id → { job, buffer }
+    this.running = new Map();   // id → { job, buffer, waiting: [pedaços], have: Set, order }
     this.nextId = 1;
-    this.worker = null;
+    this.files = null;
+    this.crew = [];             // { worker, task: { id, index } ou null }
     this.idleTimer = 0;
   }
 
@@ -29,14 +38,13 @@ export class VoiceMaker {
     const { sampleRate, length } = buffer;
     const id = this.nextId++;
     const job = { id, track: null, covered: null, progress: 0, done: false, error: null };
+    const order = piecesInOrder(length, Math.floor(startAt * sampleRate));
     this.byBuffer.set(buffer, job);
-    this.running.set(id, { job, buffer });
+    this.running.set(id, { job, buffer, order, waiting: [...order], have: new Set() });
+    clearTimeout(this.idleTimer);
     try {
-      job.track = this.ctx.createBuffer(1, length, sampleRate);
-      const left = buffer.getChannelData(0).slice();
-      const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1).slice() : left;
-      this.#start().postMessage({ id, left, right, startAt: Math.floor(startAt * sampleRate) },
-        right === left ? [left.buffer] : [left.buffer, right.buffer]);
+      job.track = this.ctx.createBuffer(Math.min(2, buffer.numberOfChannels), length, sampleRate);
+      this.#hire().catch((error) => this.#failAll(error));
     } catch (error) { this.#fail(id, error); }
     return job;
   }
@@ -45,44 +53,71 @@ export class VoiceMaker {
   cancel(buffer) {
     const job = this.jobOf(buffer);
     if (!job || job.done || job.error) return;
-    this.worker?.postMessage({ cancel: job.id });
     this.byBuffer.delete(buffer);
     this.#finish(job.id);
   }
 
-  #start() {
-    clearTimeout(this.idleTimer);
-    if (this.worker) return this.worker;
-    this.worker = new Worker(new URL('./voice-split-worker.js', import.meta.url), { type: 'module' });
-    this.worker.onmessage = ({ data }) => this.#receive(data);
-    this.worker.onerror = (event) => {
-      this.worker?.terminate();
-      this.worker = null;
-      for (const id of [...this.running.keys()]) this.#fail(id, new Error(event.message || 'O Worker da voz parou'));
-    };
-    return this.worker;
+  dismiss() {
+    for (const { worker } of this.crew) worker.terminate();
+    this.crew = [];
   }
 
-  #receive({ id, downloading, error, index, start, data, count }) {
-    if (downloading) { this.onDownload?.(); return; }
-    const waiting = this.running.get(id);
-    if (!waiting) return;
-    if (error) { this.#fail(id, new Error(error)); return; }
-    const { job } = waiting;
-    const { length, sampleRate } = job.track;
-    const voice = job.track.getChannelData(0);
-    // As pontas dos pedaços se cruzam: por isso soma.
-    for (let i = Math.max(0, -start); i < data.length && start + i < length; i++) voice[start + i] += data[i];
-    job.pieces = (job.pieces ?? 0) + 1;
-    job.progress = job.pieces / count;
-    job.done = job.pieces === count;
-    // O pedaço seguinte ainda vai somar na emenda: o trecho pronto acaba um pouco antes.
-    const from = job.covered && index * PIECE > job.covered.from * sampleRate ? job.covered.from : index === 0 ? 0 : (index * PIECE + 1024) / sampleRate;
-    const to = ((index + 1) * PIECE - 1024) / sampleRate;
-    if (job.done) job.covered = { from: 0, to: Infinity };
-    else if (!job.covered || index * PIECE > job.covered.from * sampleRate) job.covered = { from, to };
-    if (job.done) this.#finish(id);
+  async #hire() {
+    try {
+      this.files ??= loadVoiceFiles(this.onDownload);
+      const files = await this.files;
+      while (this.running.size && this.crew.length < crewSize()) {
+        const member = { worker: new Worker(new URL('./voice-split-worker.js', import.meta.url), { type: 'module' }), task: null };
+        member.worker.onmessage = ({ data }) => (data.error ? this.#lose(member, data.error) : this.#receive(member, data));
+        member.worker.onerror = (event) => this.#lose(member, event.message);
+        member.worker.postMessage(files);
+        this.crew.push(member);
+      }
+    } catch (error) { this.files = null; throw error; }
+    this.crew.forEach((member) => this.#feed(member));
   }
+
+  #feed(member) {
+    if (member.task) return;
+    const next = [...this.running.values()].find((run) => run.waiting.length);
+    if (!next) return;
+    const { job, buffer, waiting } = next;
+    member.task = { id: job.id, index: waiting.shift() };
+    const sides = [0, 1].map((side) => listenTo(buffer.getChannelData(Math.min(side, buffer.numberOfChannels - 1)), member.task.index));
+    member.worker.postMessage({ ...member.task, left: sides[0], right: sides[1] }, sides.map((side) => side.buffer));
+  }
+
+  #receive(member, { id, index, start, left, right }) {
+    member.task = null;
+    const run = this.running.get(id);
+    if (run) {
+      const { job, order, have } = run;
+      const { length, sampleRate, numberOfChannels } = job.track;
+      [left, right].slice(0, numberOfChannels).forEach((data, side) => {
+        const voice = job.track.getChannelData(side);
+        // As pontas dos pedaços se cruzam: por isso soma.
+        for (let i = Math.max(0, -start); i < data.length && start + i < length; i++) voice[start + i] += data[i];
+      });
+      have.add(index);
+      job.progress = have.size / order.length;
+      job.done = have.size === order.length;
+      job.covered = job.done ? { from: 0, to: Infinity } : coveredBy(have, order, sampleRate);
+      if (job.done) this.#finish(id);
+    }
+    this.#feed(member);
+  }
+
+  // Um Worker caiu (em geral, faltou memória): os outros assumem o pedaço dele.
+  #lose(member, reason) {
+    member.worker.terminate();
+    this.crew = this.crew.filter((other) => other !== member);
+    const run = member.task && this.running.get(member.task.id);
+    run?.waiting.unshift(member.task.index);
+    if (!this.crew.length) this.#failAll(new Error(reason || 'O Worker da voz parou'));
+    else this.crew.forEach((other) => this.#feed(other));
+  }
+
+  #failAll(error) { for (const id of [...this.running.keys()]) this.#fail(id, error); }
 
   #fail(id, error) {
     console.warn('Não deu para separar a voz', error);
@@ -96,6 +131,16 @@ export class VoiceMaker {
     this.running.delete(id);
     if (this.running.size) return;
     clearTimeout(this.idleTimer);
-    this.idleTimer = setTimeout(() => { this.worker?.terminate(); this.worker = null; }, IDLE_MS);
+    this.idleTimer = setTimeout(() => this.dismiss(), IDLE_MS);
   }
+}
+
+// Os pedaços chegam fora de ordem: conta só até o primeiro buraco. Perto da emenda
+// o pedaço vizinho ainda vai somar, então a beirada fica de fora.
+export function coveredBy(have, order, sampleRate) {
+  const [first] = order;
+  let last = first;
+  if (!have.has(first)) return null;
+  while (have.has(last + 1)) last += 1;
+  return { from: first ? (first * PIECE + FADE / 2) / sampleRate : 0, to: ((last + 1) * PIECE - FADE / 2) / sampleRate };
 }

@@ -1,10 +1,49 @@
-voz.bin: pesos da rede "Spleeter 2 stems" (parte da voz), da Deezer, em 8 bits.
-Origem: https://github.com/deezer/spleeter (convertida pelo projeto k2-fsa/sherpa-onnx).
-voz.wasm: compilado de tools/voz/motor.c, deste projeto.
+voz2.bin: pesos da rede "UVR-MDX-NET 3" (UVR_MDXNET_3_9662), convertidos para 8 bits.
+Crédito: Ultimate Vocal Remover (UVR) e seus desenvolvedores, Anjok07 e aufr33.
+https://github.com/Anjok07/ultimatevocalremovergui
 
+Por que pode ser usada aqui: ela foi lançada em 2022 com o UVR 5. O README oficial
+da época (versões 5.2 a 5.6) diz que as redes MDX-Net foram treinadas pelos próprios
+desenvolvedores do UVR e, na seção "License":
+  "For all third-party application developers who wish to use our models, please
+   honor the MIT license by providing credit to UVR and its developers."
+Observação: a licença do UVR 6, mais nova, cobre só o código e deixa os modelos
+com a licença de cada autor. Se os autores pedirem, a rede deve ser retirada.
+Este app não é feito nem aprovado pelo UVR.
+
+Arquitetura da rede: MDX-Net, de KUIELab e Woosung Choi (licença MIT).
+https://github.com/kuielab/mdx-net
+
+voz2.wasm e voz2-rapido.wasm: compilados de tools/voz/motor.c, deste projeto.
+
+---- Ultimate Vocal Remover ----
+MIT License
+-----------
+
+Copyright (c) 2022 Ultimate Vocal Remover
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---- MDX-Net ----
 MIT License
 
-Copyright (c) 2019-present, Deezer SA.
+Copyright (c) 2020 KINoAI
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

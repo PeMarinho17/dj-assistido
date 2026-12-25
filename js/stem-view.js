@@ -72,7 +72,7 @@ export function createStemView(maker, env) {
   function follow(deck, row, job) {
     if (job.error) {
       if (row.wanted) env.showMessage(navigator.onLine === false
-        ? 'Separar a voz precisa de internet só na primeira vez, para baixar 10 MB.'
+        ? 'Separar a voz precisa de internet só na primeira vez, para baixar 7 MB.'
         : 'Não consegui separar a voz neste aparelho. A música segue normal.');
       row.wanted = null;
       return;

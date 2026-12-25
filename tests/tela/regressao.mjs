@@ -768,7 +768,7 @@ await test('só voz e só base: separa, troca, segue junto no pitch, no loop e n
   });
   const full = await level();
   await page.click('#channel-a .btn-stem[data-stem=voice]');
-  await page.waitForFunction(() => dj.deckA.stem === 'voice', null, { timeout: 30000 });
+  await page.waitForFunction(() => dj.deckA.stem === 'voice', null, { timeout: 90000 });
   check(await page.evaluate(() => dj.deckA.isPlaying), 'a música parou');
   // A música de teste não tem voz: em "só voz" sobra quase nada, e a base fica igual.
   const voice = await level();
@@ -776,7 +776,12 @@ await test('só voz e só base: separa, troca, segue junto no pitch, no loop e n
   await page.click('#channel-a .btn-stem[data-stem=base]');
   const base = await level();
   check(base > full * 0.75, `só base: ${base.toFixed(3)} de ${full.toFixed(3)}`);
-  await page.waitForFunction(() => dj.voiceMaker.jobOf(dj.deckA.buffer).done && dj.deckA.voiceCover.done, null, { timeout: 60000 });
+  // Um dos Workers cai no meio (falta de memória): os outros terminam o serviço.
+  await page.waitForFunction(() => dj.voiceMaker.jobOf(dj.deckA.buffer).progress > 0.7, null, { timeout: 200000 });
+  await page.evaluate(() => { const { crew } = dj.voiceMaker; if (crew.length > 1) crew[0].worker.onerror({ message: 'teste' }); });
+  await page.waitForFunction(() => dj.voiceMaker.jobOf(dj.deckA.buffer).done && dj.deckA.voiceCover.done, null, { timeout: 200000 });
+  // Separar pode demorar mais que a música: garante que ela ainda está tocando.
+  await page.evaluate(() => { dj.deckA.seek(12); if (!dj.deckA.isPlaying) dj.deckA.play(); });
   // Prova de que as duas fontes andam juntas: "voz" = a própria música → a base tem que ZERAR.
   await page.evaluate(() => {
     const { deckA } = dj; const [l, r] = [0, deckA.buffer.numberOfChannels - 1].map((c) => deckA.buffer.getChannelData(c));
@@ -784,7 +789,7 @@ await test('só voz e só base: separa, troca, segue junto no pitch, no loop e n
     copy.getChannelData(0).set(l.map((v, i) => (v + r[i]) / 2));
     deckA.attachVoice(copy, { from: 0, to: Infinity, done: true }); deckA.setStem('base');
   });
-  const silent = async (when) => { const v = await level(); check(v < full * 0.01, `${when}: sobrou ${v.toFixed(4)} de ${full.toFixed(3)}`); };
+  const silent = async (when) => { const v = await level(); check(await page.evaluate(() => dj.deckA.isPlaying), `${when}: parou`); check(v < full * 0.01, `${when}: sobrou ${v.toFixed(4)} de ${full.toFixed(3)}`); };
   await silent('parado no lugar');
   await page.evaluate(() => dj.deckA.setRate(1.04)); await silent('mais rápido');
   await page.evaluate(() => dj.deckA.seek(30)); await silent('depois do pulo');
@@ -792,16 +797,17 @@ await test('só voz e só base: separa, troca, segue junto no pitch, no loop e n
   await page.evaluate(() => { const p = dj.deckA.position; dj.deckA.setLoop({ start: p, end: p + 0.4, beats: 1 }); }); await silent('no loop');
   // Tocar de novo volta ao normal; música nova começa inteira.
   await page.click('#channel-a .btn-stem[data-stem=base]');
+  await page.evaluate(() => { dj.deckA.setLoop(null); dj.deckA.seek(12); });
   check(await level() > full * 0.8, 'não voltou');
   await page.evaluate(() => dj.deckA.stop());
   await page.setInputFiles('#deck-a .file-input', SONGS[1]);
   await page.waitForFunction(() => dj.deckA.grid && !dj.deckA.isLoading, null, { timeout: 15000 });
   check(await page.evaluate(() => dj.deckA.stem === 'full' && dj.deckA.voiceTrack === null), 'voz da música antiga');
   // Guardada no aparelho: da segunda vez, sem internet.
-  await page.evaluate(() => { dj.voiceMaker.worker?.terminate(); dj.voiceMaker.worker = null; });
+  await page.evaluate(() => { dj.voiceMaker.dismiss(); });
   await context.route('**/models/**', (route) => route.abort());
   await page.click('#channel-a .btn-stem[data-stem=voice]');
-  await page.waitForFunction(() => dj.deckA.stem === 'voice', null, { timeout: 40000 });
+  await page.waitForFunction(() => dj.deckA.stem === 'voice', null, { timeout: 90000 });
   await context.close();
 });
 await test('Auto DJ mistura sozinho', () => autoDjTest(false));

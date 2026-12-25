@@ -205,3 +205,11 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - Decisão: rede Spleeter (MIT) só da voz, em 8 bits; a base é música menos voz, então voz + base = original
 - Decisão: motor próprio em WebAssembly (18 KB) em vez de uma biblioteca de 15 MB
 - Limite: a voz é mono e cada música separada usa mais ~50 MB enquanto está aberta
+
+## Voz mais limpa (11.3) ✅
+- ✅ Rede nova (MDX-Net, do Ultimate Vocal Remover), menor para baixar (7 MB) e bem mais limpa
+- ✅ Voz em estéreo: em mono, o que estava só de um lado sobrava na base
+- ✅ Motor refeito: convolução de Winograd e 2 ou 3 Workers dividindo a música; se um cai por falta de memória, os outros terminam
+- Medido em 16 funks e mandelões contra um separador de 640 MB: limpeza da voz de 3,3 para 8,4 dB; voz que sobra na base de −9,7 para −15,7 dB
+- Testado e descartado, porque não melhorou: 2 passadas, filtro de Wiener, porta de ruído, rede de 66 MB
+- Limite: ~230 MB por Worker enquanto separa, e a voz pronta gasta a mesma memória que a música

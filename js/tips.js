@@ -7,7 +7,7 @@ export const TIPS = [
   ['.phase-meter', 'Encaixe: mostra se as batidas dos decks caem juntas. Verde = perfeito. Acima de 20 ms já dá para ouvir dobrado.'],
   ['#bass-swap', 'Trocar grave: no próximo compasso, o grave sai de um deck e entra no outro. Nunca deixe dois bumbos juntos.'],
   ['.sampler-page', 'Sampler: sons que tocam por cima da música. Toque num + para pôr um som; Editar muda nome, volume e jeito de tocar. Loops entram no compasso e seguem o BPM.'],
-  ['.btn-stem', 'Voz = só a voz. Base = a música sem a voz. Tocar de novo volta ao normal. Na primeira vez baixa 10 MB; depois funciona sem internet.'],
+  ['.btn-stem', 'Voz = só a voz. Base = a música sem a voz. Tocar de novo volta ao normal. Na primeira vez baixa 7 MB; depois funciona sem internet.'],
   ['.extra-btn[data-icon=bulb]', 'Assistente: olha o que está tocando e diz o que arrumar, o que tocar depois e quando trocar.'],
   ['.extra-btn[data-icon=vinyl]', '4 decks: abre o C (lado do A) e o D (lado do B). Usa mais memória.'],
   ['.deck-flip', 'Mostra o outro deck deste lado. Aceso = ele está tocando. O som não muda.'],

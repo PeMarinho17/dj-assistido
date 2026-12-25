@@ -701,7 +701,7 @@ const cueView = createCueView(cueBus, [deckA, deckB], $('.mixer'), showMessage);
 
 // --- Só voz / só base (stem-view.js) ---
 const voiceMaker = new VoiceMaker(ctx, {
-  onDownload: () => showMessage('Baixando a IA que separa a voz (10 MB, só na primeira vez)…'),
+  onDownload: () => showMessage('Baixando a IA que separa a voz (7 MB, só na primeira vez)…'),
 });
 const stemView = createStemView(voiceMaker, { showMessage, lockReason: padsLockReason });
 [deckA, deckB].forEach(stemView.addDeck);

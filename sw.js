@@ -9,7 +9,7 @@
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const VERSION = '210d184ef3c0';
+const VERSION = '9c2ccc617b28';
 const FILES = [
   './',
   'index.html',
@@ -147,6 +147,7 @@ const FILES = [
   'js/transition-planner.js',
   'js/transition-styles.js',
   'js/voice-detect.js',
+  'js/voice-files.js',
   'js/voice-maker.js',
   'js/voice-model.js',
   'js/voice-regions.js',

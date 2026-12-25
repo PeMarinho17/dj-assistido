@@ -1,44 +1,47 @@
-"""Transforma a rede Spleeter (ONNX) no arquivo que o motor.c lê: models/voz.bin.
+"""Transforma a rede MDX-Net (ONNX) no arquivo que o motor.c lê: models/voz2.bin.
 
-  python3 pesos.py vocals.fp16.onnx ../../models/voz.bin      (precisa de: pip install onnx numpy)
+  python3 pesos.py UVR_MDXNET_3_9662.onnx ../../models/voz2.bin   (precisa de: pip install onnx numpy)
 
-Fonte: Spleeter 2 stems, Deezer (licença MIT, ver models/LICENCA.txt), convertida
-pelo projeto sherpa-onnx (release "source-separation-models"). Só a rede da VOZ.
-Formato: [bytes dos pesos em 8 bits][floats: escala, bias e batch norm de cada camada].
+Fonte: Ultimate Vocal Remover (ver models/LICENCA.txt).
+Formato: [quantos bytes][quantos floats][pesos em 8 bits][floats: escala, bias e batch norm].
+As camadas entram na ordem em que a rede as usa, que é a ordem do setup() no motor.c.
 """
 import sys
 import numpy as np
 import onnx
 from onnx import numpy_helper
 
-EPS = 1e-3
 graph = onnx.load(sys.argv[1]).graph
 get = {t.name: numpy_helper.to_array(t).astype(np.float32) for t in graph.initializer}
 small, floats = [], []
 
 
-def layer(conv, bias, norm, stats, transposed):
-    w = get[f'{conv}.weight']
-    if transposed:
-        w = w.transpose(1, 0, 2, 3)          # [saída][entrada][5][5]
-    scale = np.abs(w).max(axis=(1, 2, 3)) / 127
-    small.append(np.round(w / scale[:, None, None, None]).astype(np.int8).ravel())
-    gain = get[f'{norm}.weight'] / np.sqrt(get[f'{stats}.running_var'] + EPS)
-    shift = get[f'{norm}.bias'] - get[f'{stats}.running_mean'] * gain
-    floats.extend([scale, get[f'{conv}.bias'], gain, shift])
+def dense(w):                                   # w = [saída][resto]
+    flat = w.reshape(len(w), -1)
+    scale = np.maximum(np.abs(flat).max(1), 1e-12) / 127
+    small.append(np.round(flat / scale[:, None]).astype(np.int8).ravel())
+    floats.append(scale)
 
 
-for i in range(5):
-    name = str(i) if i else ''
-    layer(f'conv{name}', None, f'bn{name}', f'bn{name}', False)
-# A última descida não tem batch norm: escala 1, soma 0.
-get['one.weight'] = np.ones(512, np.float32); get['one.bias'] = np.zeros(512, np.float32)
-get['one.running_var'] = np.full(512, 1 - EPS, np.float32); get['one.running_mean'] = np.zeros(512, np.float32)
-layer('conv5', None, 'one', 'one', False)
-shared = {5: 'bn4', 6: 'bn3', 7: 'bn2', 8: 'bn1', 9: 'bn', 10: 'bn10'}   # médias repetidas no arquivo
-for i in range(1, 7):
-    layer(f'up{i}', None, f'bn{i + 4}', shared[i + 4], True)
-floats.extend([get['up7.weight'].ravel(), get['up7.bias']])
+for node in graph.node:
+    use = [get.get(name) for name in node.input]
+    if node.op_type == 'Conv':
+        w = use[1]
+        if w.shape[2] == 2:                     # passo 2: [saída][canto do 2x2][entrada]
+            w = w.reshape(*w.shape[:2], 4).transpose(0, 2, 1)
+        dense(w)
+        floats.append(use[2])
+    elif node.op_type == 'ConvTranspose':       # [canto do 2x2 e saída][entrada]; o bias entra no batch norm
+        w = use[1]
+        dense(w.reshape(*w.shape[:2], 4).transpose(2, 1, 0).reshape(-1, w.shape[0]))
+        bias = use[2]
+    elif node.op_type == 'MatMul':
+        dense(use[1].T)
+        bias = 0
+    elif node.op_type == 'BatchNormalization':
+        eps = next((a.f for a in node.attribute if a.name == 'epsilon'), 1e-5)
+        gain = use[1] / np.sqrt(use[4] + eps)
+        floats.extend([gain, use[2] + (bias - use[3]) * gain])
 
 small, floats = np.concatenate(small), np.concatenate(floats).astype('<f4')
 with open(sys.argv[2], 'wb') as f:
