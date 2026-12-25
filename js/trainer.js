@@ -1,94 +1,138 @@
-// TREINO DE BATIDA (beatmatching de ouvido): a habilidade nº 1 de DJ.
+// TREINO: roda uma lição (lessons.js) nos dois decks e diz o que faltou.
 //
-// A mesma música toca nos dois decks, mas o A está numa velocidade sorteada e
-// a batida do B começa fora do lugar. BPM, SYNC e o medidor ficam escondidos.
-// Só com o ouvido, você acerta o B pelo pitch (velocidade) e pelo nudge
-// (encaixe). "Conferir" mostra o quanto faltou.
+// Antes de começar guarda o mixer do jeito que estava, e devolve ao sair.
+// Não existe "nota": cada critério é uma medida com uma meta. Passou em todos,
+// a lição conta como feita (fica salvo no aparelho).
 
-import { phaseError } from './phase-meter.js';
+import { LESSONS } from './lessons.js';
 
-const MAX_OFFSET = 0.04;      // A até ±4% de velocidade
-const MIN_OFFSET = 0.01;
-const PRACTICE_START = 16;    // começa 16 tempos depois do 1º compasso forte
-const GREAT = { bpm: 0.1, ms: 20 };
-const GOOD = { bpm: 0.4, ms: 45 };
-
-// Nota de 0 a 100: metade pela velocidade, metade pelo encaixe.
-export function gradeAttempt(bpmError, msError) {
-  const speed = Math.max(0, 1 - bpmError / 2);
-  const phase = Math.max(0, 1 - Math.max(0, msError - 10) / 150);
-  const score = Math.round(100 * (0.5 * speed + 0.5 * phase));
-  if (bpmError <= GREAT.bpm && msError <= GREAT.ms) return { score, text: 'Perfeito! Isso é nível de festa.' };
-  if (bpmError <= GOOD.bpm && msError <= GOOD.ms) return { score, text: 'Muito bom: dá para misturar por alguns compassos.' };
-  if (bpmError > GOOD.bpm) return { score, text: 'A velocidade ainda está diferente: mexa no PITCH até as batidas pararem de se afastar.' };
-  return { score, text: 'A velocidade está boa, falta encaixar: segure o NUDGE até os bumbos virarem um só.' };
-}
+const KEY = 'dj-practice';
+const NEUTRAL = { low: 0, mid: 0, high: 0, filter: 0 };
 
 export class Trainer {
-  // env: { deckA, deckB, crossfader, cloneDeck(from, to), onChange() }
-  constructor(env) {
+  // env: { deckA, deckB, crossfader, chord(tons), cloneDeck(from, to), onMixer(), onChange() }
+  constructor(env, storage = safeStorage()) {
     this.env = env;
-    this.active = false;
-    this.message = '';
-    this.best = 0;
+    this.storage = storage;
+    this.lesson = null;
+    this.state = null;
+    this.result = null;    // critérios da última tentativa: [{ ok, text }]
+    this.before = null;    // como o mixer estava
+    this.done = {};        // lição → quantas vezes você passou
+    try { this.done = JSON.parse(storage?.getItem(KEY) ?? '{}') || {}; } catch { /* nada salvo */ }
+    this.stage = {
+      deckA: env.deckA,
+      deckB: env.deckB,
+      crossfader: env.crossfader,
+      chord: env.chord,
+      now: () => env.deckA.ctx.currentTime,
+      setEq: (deck, band, db) => { deck.strip.setEq(band, db); env.onMixer(); },
+    };
   }
 
-  start() {
-    const { deckA, deckB, crossfader } = this.env;
-    const base = [deckA, deckB].find((d) => d.grid);
-    if (!base) return 'Treino: carregue uma música com batida clara num dos decks.';
-    if (deckA.isPlaying && deckB.isPlaying) return 'Treino: pare os decks antes (ele usa os dois).';
-    if (base !== deckA) this.env.cloneDeck(base, deckA);
-    deckA.stop();
-    this.env.cloneDeck(deckA, deckB);
-    deckA.setKeylock(false);
-    deckB.setKeylock(false);
-    this.active = true;
-    crossfader.setPosition(0.5);
-    this.shuffle();
+  get active() { return this.lesson !== null; }
+
+  // Começa uma lição. Devolve o motivo se não der.
+  start(id) {
+    const { deckA, deckB } = this.env;
+    const lesson = LESSONS.find((l) => l.id === id);
+    const base = [deckA, deckB].find((d) => d.isLoaded && d.grid);
+    if (!lesson.noMusic && !base) return 'Treino: carregue uma música com batida clara num dos decks.';
+    if (!this.active && !lesson.noMusic && (deckA.isPlaying || deckB.isPlaying)) return 'Treino: pare a música antes (ele usa os dois decks).';
+    if (this.active) this.stop();
+    this.lesson = lesson;
+    if (!lesson.noMusic) {
+      this.before = this.#saveMixer();
+      if (base !== deckA) this.env.cloneDeck(base, deckA);
+      deckA.stop();
+      this.env.cloneDeck(deckA, deckB);
+    }
+    this.again();
     return '';
   }
 
-  // Sorteia outra velocidade e outro ponto de partida.
-  shuffle() {
+  // Outra tentativa, com outro sorteio.
+  again() {
     const { deckA, deckB } = this.env;
-    const amount = MIN_OFFSET + Math.random() * (MAX_OFFSET - MIN_OFFSET);
-    deckA.stop();
-    deckB.stop();
-    deckA.setRate(1 + (Math.random() < 0.5 ? -amount : amount));
-    deckB.setRate(1);
-    const start = deckA.grid.firstBeat + (deckA.grid.phraseOffset + PRACTICE_START) * deckA.grid.period;
-    deckA.seek(start);
-    deckB.seek(start + (0.2 + 0.6 * Math.random()) * deckB.grid.period);
-    deckA.play();
-    deckB.play();
-    this.#say('Escute: o A é a referência. Acerte o B: PITCH para a velocidade, NUDGE para o encaixe.');
+    if (!this.lesson.noMusic) {
+      if (!deckA.grid) { this.stop(); return; }   // trocaram a música por uma sem batida
+      for (const deck of [deckA, deckB]) {
+        deck.stop();
+        deck.setNudge(1);
+        deck.setKeylock(false);
+        deck.setVolume(1);
+        deck.strip.apply(NEUTRAL);
+      }
+      this.env.onMixer();
+    }
+    this.result = null;
+    this.state = this.lesson.setup(this.stage) ?? {};
+    this.env.onChange();
   }
 
-  check() {
-    const { deckA, deckB } = this.env;
-    if (!deckA.isPlaying || !deckB.isPlaying) {
-      this.#say('Os dois decks precisam estar tocando. Toque em "Outra".');
+  // A cada quadro: a lição observa o que você faz.
+  tick() {
+    if (!this.active || this.result) return;
+    if (!this.lesson.noMusic && !this.env.deckA.isPlaying) {
+      this.#finish([{ ok: false, text: 'O deck A parou. Toque em "Outra vez" para recomeçar.' }]);
       return;
     }
-    const bpm = Math.abs(deckA.currentBpm - deckB.currentBpm);
-    const ms = Math.abs(phaseError(deckB, deckA)) * 1000;
-    const { score, text } = gradeAttempt(bpm, ms);
-    this.best = Math.max(this.best, score);
-    this.#say(`${score} pontos: ${bpm.toFixed(2).replace('.', ',')} BPM e ${Math.round(ms)} ms de diferença. ${text} (melhor: ${this.best})`);
+    this.#finish(this.lesson.watch?.(this.stage, this.state));
+  }
+
+  press() { if (!this.result) this.#finish(this.lesson.press?.(this.stage, this.state)); }
+  choose(option) { if (!this.result) this.#finish(this.lesson.choose?.(this.stage, this.state, option)); }
+
+  get hint() { return this.lesson?.hint?.(this.stage, this.state) ?? ''; }
+  get choices() { return this.result ? [] : this.lesson?.choices?.(this.stage, this.state) ?? []; }
+  get passed() { return Boolean(this.result?.every((c) => c.ok)); }
+
+  // O Auto DJ assumiu: sai sem mexer no som.
+  leave() {
+    this.lesson = null;
+    this.result = null;
+    this.env.onChange();
   }
 
   stop() {
     if (!this.active) return;
-    this.active = false;
-    this.env.deckB.stop();
-    this.env.deckA.setRate(1);
-    this.env.deckB.setRate(1);
+    const { deckA, deckB } = this.env;
+    if (!this.lesson.noMusic) {
+      for (const deck of [deckA, deckB]) { deck.stop(); deck.setNudge(1); deck.setRate(1); }
+      this.#restoreMixer(this.before);
+    }
+    this.lesson = null;
+    this.result = null;
     this.env.onChange();
   }
 
-  #say(text) {
-    this.message = text;
+  #finish(checks) {
+    if (!checks) return;
+    this.result = checks;
+    if (this.passed) {
+      this.done[this.lesson.id] = (this.done[this.lesson.id] ?? 0) + 1;
+      try { this.storage?.setItem(KEY, JSON.stringify(this.done)); } catch { /* sem espaço */ }
+    }
     this.env.onChange();
   }
+
+  #saveMixer() {
+    const { deckA, deckB, crossfader } = this.env;
+    return { position: crossfader.position, decks: [deckA, deckB].map((d) => ({ eq: { ...d.strip.state }, volume: d.volume, keylock: d.keylock })) };
+  }
+
+  #restoreMixer({ position, decks }) {
+    const { deckA, deckB, crossfader } = this.env;
+    crossfader.setPosition(position);
+    [deckA, deckB].forEach((deck, i) => {
+      deck.strip.apply(decks[i].eq);
+      deck.setVolume(decks[i].volume);
+      deck.setKeylock(decks[i].keylock);
+    });
+    this.env.onMixer();
+  }
+}
+
+function safeStorage() {
+  try { return globalThis.localStorage ?? null; } catch { return null; }
 }

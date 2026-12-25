@@ -141,7 +141,9 @@ Abra http://localhost:8000
 | `js/set-report.js`, `js/report-sheet.js` | Relatório de cada set: as contas e a janela |
 | `css/report.css` | Visual do relatório |
 | `js/extras-page.js` | Aba EXTRAS do mixer |
-| `js/trainer.js`, `js/practice-view.js` | Treino de batida (beatmatching de ouvido) com nota |
+| `js/trainer.js` | Roda uma lição do treino nos dois decks e devolve o mixer depois |
+| `js/lessons.js`, `js/lesson-checks.js` | As 10 lições, e as medidas com a meta de cada uma |
+| `js/practice-view.js`, `css/practice.css` | Lista de lições, barra do treino e a checagem da festa |
 | `js/gig-check.js` | Checagem automática antes da festa |
 | `js/song-store.js` | Guarda as músicas no aparelho (IndexedDB) |
 | `js/grid-memory.js` | Lembra as correções de BPM e de "1" que você fez |

@@ -1,18 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gradeAttempt } from '../js/trainer.js';
 import { gigCheck } from '../js/gig-check.js';
 import { CURVES, curveGains } from '../js/crossfader.js';
 import { phaseError } from '../js/phase-meter.js';
 import { nextSection } from '../js/track-sections.js';
 
 const deck = (position, rate = 1, firstBeat = 0, period = 0.5) => ({ position, rate, isPlaying: true, currentBpm: (60 / period) * rate, grid: { firstBeat, period, phraseOffset: 0 } });
-
-test('treino: igual dá 100 e quem não acerta a velocidade ouve falar do pitch', () => {
-  assert.equal(gradeAttempt(0, 0).score, 100);
-  assert.match(gradeAttempt(1.5, 0).text, /PITCH/);
-  assert.match(gradeAttempt(0.05, 120).text, /NUDGE/);
-});
 
 test('encaixe: mede o menor caminho entre as batidas', () => {
   assert.ok(Math.abs(phaseError(deck(10), deck(20))) < 1e-9);

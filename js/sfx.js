@@ -106,6 +106,35 @@ export class Sfx {
     this.siren = null;
   }
 
+  // Acordes dos tons pedidos (código da roda), um por vez e depois juntos:
+  // é assim que se ouve se dois tons combinam.
+  chord(codes) {
+    const start = this.ctx.currentTime + 0.05;
+    codes.forEach((code, i) => this.#triad(code, start + i * 0.9, 0.8));
+    if (codes.length > 1) for (const code of codes) this.#triad(code, start + codes.length * 0.9, 1.6);
+  }
+
+  #triad(code, when, length) {
+    const { ctx } = this;
+    const minor = code.endsWith('A');
+    // 8B = Dó maior e 8A = Lá menor; cada número a mais sobe 7 semitons.
+    const root = ((((minor ? 9 : 0) + 7 * (parseInt(code, 10) - 8)) % 12) + 12) % 12;
+    const level = gain(ctx, 0);
+    level.gain.setValueAtTime(0, when);
+    level.gain.linearRampToValueAtTime(0.12, when + 0.03);
+    level.gain.setValueAtTime(0.12, when + length * 0.6);
+    level.gain.linearRampToValueAtTime(0, when + length);
+    level.connect(this.bus);
+    for (const step of [0, minor ? 3 : 4, 7, 12]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = 220 * 2 ** ((root + step - 9) / 12);
+      osc.connect(level);
+      osc.start(when);
+      osc.stop(when + length + 0.02);
+    }
+  }
+
   // Pa · pa · paaaa
   horn() {
     let when = this.ctx.currentTime + 0.01;

@@ -1,5 +1,5 @@
 // Aba EXTRAS do mixer: sons de festa, truques de toca-discos, duplicar deck,
-// curva do crossfader, treino de batida e checagem da festa.
+// curva do crossfader, treino e checagem da festa.
 
 import { CURVES } from './crossfader.js';
 
@@ -28,7 +28,7 @@ export function createExtrasPage(root, crossfader, actions, showMessage) {
     group('Sons de festa', [tap('Subida', 'rise', actions.riser), tap('Impacto', 'impact', actions.impact), siren, tap('Buzina', 'horn', actions.horn)], 4),
     group('Toca-discos', [tap('Freio', 'brake', actions.brake), tap('Rebobinar', 'rewind', actions.spinback), tap('Duplicar', 'copy', actions.duplicate)], 3),
     group('Curva do crossfader', curves.map((c) => c.b), 3),
-    group('Aprender e preparar', [tap('Treino de batida', 'ear', actions.train), tap('Checar a festa', 'check', actions.check)], 2),
+    group('Aprender e preparar', [tap('Treino', 'ear', actions.train), tap('Checar a festa', 'check', actions.check)], 2),
   );
 
   function tap(label, icon, action) {

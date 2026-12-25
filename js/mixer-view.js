@@ -61,6 +61,7 @@ export function createChannelView(deck, root) {
     const { state } = deck.strip;
     for (const band of ['high', 'mid', 'low']) sliders[band].value = String(Math.round(sliderFromEqDb(state[band]) * 100));
     sliders.filter.value = String(Math.round(state.filter * 100));
+    sliders.volume.value = String(Math.round(deck.volume * 100));
   }
 
   return { setAutomated, syncFromState };

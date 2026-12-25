@@ -340,13 +340,47 @@ async function proTests() {
     await page.setInputFiles(`${B}.file-input`, SONGS[1]);
     await page.waitForFunction((name) => dj.deckB.name === name && dj.deckB.grid, old); await wait(200);
   });
-  await test('treino: começa, dá nota e sai', async () => {
-    await at(() => { dj.deckA.stop(); dj.deckB.stop(); }); await extra('Treino').click(); await wait(400);
+  await test('treino: abre as lições, mede, devolve o mixer e sai', async () => {
+    const lesson = (n) => page.locator('.lesson').nth(n - 1).click();
+    const again = async (n) => { await page.click('.trainer-list'); await lesson(n); };
+    const checks = () => at(() => [...document.querySelectorAll('.trainer-checks li')].map((li) => `${li.className}: ${li.textContent}`));
+    await at(() => { dj.deckA.stop(); dj.deckB.stop(); dj.deckA.strip.setFilter(0.4); dj.deckB.setVolume(0.6); dj.crossfader.setPosition(0.2); });
+    await extra('Treino').click(); await lesson(1); await wait(300);
     check(await at(() => dj.trainer.active && dj.deckA.isPlaying && dj.deckB.isPlaying), 'não começou');
+    check(await at(() => getComputedStyle(document.querySelector('#wave-a')).visibility) === 'hidden', 'deu para ver a onda');
     await page.click('.trainer-check');
-    check(/pontos/.test(await page.textContent('.trainer-text')), 'sem nota');
-    await page.click('.trainer-exit');
-    check(await at(() => !dj.trainer.active), 'não saiu');
+    check((await checks()).length === 2 && await at(() => !dj.trainer.passed), await checks());
+    // Encaixar: põe no lugar por código e confere.
+    await again(3); await wait(200);
+    await at(() => { const e = dj.deckA.position - dj.deckB.position; dj.deckB.shiftBy(e); }); await wait(200);
+    await page.click('.trainer-check');
+    check(await at(() => dj.trainer.passed), await checks());
+    // Grave: pelos controles de verdade, em cima da frase.
+    await page.click('.trainer-list'); check(/feito 1×/.test(await page.locator('.lesson').nth(2).textContent()), 'não contou como feita');
+    await lesson(5); await mixerPage('mixer'); await wait(100);
+    check(await page.locator('#channel-b .fader').nth(2).inputValue() === '-100', 'grave do B não apareceu zerado');
+    await page.waitForFunction(() => /Próxima frase em 1\./.test(document.querySelector('.trainer-hint').textContent), null, { timeout: 15000, polling: 20 });
+    await at(() => { for (const [id, v] of [['a', -100], ['b', 0]]) { const f = document.querySelectorAll(`#channel-${id} .fader`)[2]; f.value = v; f.dispatchEvent(new Event('input')); } });
+    await page.waitForFunction(() => dj.trainer.result, null, { timeout: 5000 });
+    check(await at(() => dj.trainer.passed), await checks());
+    // Loop de 4 num compasso, pelos botões.
+    await again(8); await wait(100);
+    await at(() => { const { grid } = dj.deckA; dj.deckA.seek(grid.firstBeat + (grid.phraseOffset + 32) * grid.period); });
+    await page.click('#deck-a .pad-tab:text("LOOP")'); await page.click('#deck-a .pad:text-is("4")');
+    await wait(4400); await page.click('#deck-a .pad:text-is("4")');
+    await page.waitForFunction(() => dj.trainer.result, null, { timeout: 3000 });
+    check((await checks())[0].startsWith('is-ok') && (await checks())[2].startsWith('is-ok'), await checks());
+    // Tons: responde certo as cinco.
+    await again(10);
+    for (let i = 0; i < 5; i++) {
+      const right = await at(() => { const s = dj.trainer.state; return s.questions[s.answers.length].right; });
+      await page.click(`.trainer-choices .btn:text-is("${right}")`);
+    }
+    check(await at(() => dj.trainer.passed), await checks());
+    await again(1); await page.click('.trainer-exit');
+    const after = await at(() => [dj.trainer.active, dj.deckB.isPlaying, dj.playHistory.entries.length]);
+    check(!after[0] && !after[1], after);
+    await at(() => { dj.deckA.strip.setFilter(0); dj.deckB.setVolume(1); });
     await page.setInputFiles(`${B}.file-input`, SONGS[1]);
     await page.waitForFunction(() => dj.deckB.name === 'Baile 128' && dj.deckB.grid); await wait(200);
   });

@@ -9,13 +9,14 @@
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const VERSION = 'fd529dcb58a8';
+const VERSION = 'f4af83b8f5ac';
 const FILES = [
   './',
   'index.html',
   'manifest.json',
   'css/icons.css',
   'css/library.css',
+  'css/practice.css',
   'css/pro.css',
   'css/report.css',
   'css/sampler.css',
@@ -71,6 +72,8 @@ const FILES = [
   'js/key-detect.js',
   'js/keylock-worklet.js',
   'js/kick-phase.js',
+  'js/lesson-checks.js',
+  'js/lessons.js',
   'js/library-bar.js',
   'js/library-filter.js',
   'js/library-meta.js',

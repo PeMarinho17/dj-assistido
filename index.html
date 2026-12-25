@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="css/set.css">
   <link rel="stylesheet" href="css/sampler.css">
   <link rel="stylesheet" href="css/report.css">
+  <link rel="stylesheet" href="css/practice.css">
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -60,7 +61,7 @@
       <button class="btn home-link" type="button" data-go="openVisual" data-icon="visual"><span><b>Tela Visual</b><small>Só a capa, sem botões</small></span></button>
       <button class="btn home-link" type="button" data-go="openCheck" data-icon="check"><span><b>Checar a festa</b><small>O que conferir antes</small></span></button>
     </div>
-    <p class="app-version">Versão 24/12, nº 10.4</p>
+    <p class="app-version">Versão 24/12, nº 10.5</p>
   </div>
 
   <main class="app">
@@ -381,12 +382,18 @@
     <p class="library-empty history-empty">Ainda não tocou nada. Cada música que o público ouvir entra aqui, com a hora, o BPM, o tom e como ela entrou.</p>
   </section>
 
-  <!-- Treino de batida (trainer.js): barra por cima dos decks -->
-  <section id="trainer" class="trainer" hidden aria-label="Treino de batida">
-    <p class="trainer-text" role="status"></p>
+  <!-- Treino (trainer.js, lessons.js): barra por cima dos decks -->
+  <section id="trainer" class="trainer" hidden aria-label="Treino">
+    <div class="trainer-body">
+      <p class="trainer-text"></p>
+      <p class="trainer-hint"></p>
+      <ul class="trainer-checks" role="status"></ul>
+    </div>
     <div class="trainer-buttons">
+      <span class="trainer-choices"></span>
       <button class="btn trainer-check" type="button" data-icon="check">Conferir</button>
-      <button class="btn trainer-new" type="button" data-icon="skip">Outra</button>
+      <button class="btn trainer-new" type="button" data-icon="rewind">Outra vez</button>
+      <button class="btn trainer-list" type="button" data-icon="ear">Lições</button>
       <button class="btn trainer-exit" type="button" data-icon="close">Sair</button>
     </div>
   </section>

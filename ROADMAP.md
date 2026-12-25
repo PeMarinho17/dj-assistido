@@ -172,6 +172,13 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - Decisão: só entra número que foi registrado. Set antigo, sem energia, diz que não tem
 - Decisão: o treino não entra no histórico; a gravação só entra depois de salva
 
+## V10, etapa 13: Practice Mode (10.5) ✅
+- ✅ 10 lições: beatmatching, BPM, encaixe, pitch, troca de grave, filtro, transição, loop, frases e tons
+- ✅ Cada lição mostra critérios medidos, com a meta e o que fazer quando faltou; guarda quantas vezes você passou
+- Mudou: saiu a nota de 0 a 100 do treino antigo (era uma conta arbitrária); no lugar, as medidas
+- Decisão: o treino usa a sua música nos dois decks, guarda o mixer antes e devolve ao sair
+- Decisão: não começa com música tocando, para não cortar o som numa festa
+
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido
 - ❌ Controladora MIDI: o Safari do iPad não tem Web MIDI

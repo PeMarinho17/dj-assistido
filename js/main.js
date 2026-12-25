@@ -524,7 +524,12 @@ const trick = (action, name) => () => {
   const deck = referenceDeck();
   return deck && action(deck) ? `${name} no deck ${deck.label}: solte a outra música!` : `${name}: precisa de uma música tocando.`;
 };
-const trainer = new Trainer({ deckA, deckB, crossfader, cloneDeck, onChange: () => practice.render() });
+const trainer = new Trainer({ deckA, deckB, crossfader, cloneDeck, chord: (codes) => sfx.chord(codes), onMixer: syncMixer, onChange: () => practice.render() });
+// Alguém mexeu no mixer por código: os controles vão para o lugar certo.
+function syncMixer() {
+  for (const channel of channels) channel.syncFromState();
+  slider.value = Math.round(crossfader.position * 1000);
+}
 const practice = setupPracticeViews({ trainer, showMessage, checkInfo: () => ({
   entries: library.entries,
   audioRunning: ctx.state === 'running',
@@ -554,7 +559,7 @@ createExtrasPage($('.extras-page'), crossfader, {
     cloneDeck(from, to);
     return `A mesma música está no deck ${to.label}, no mesmo ponto: use para repetir o drop ou fazer cortes.`;
   },
-  train: () => (padsLockReason() || practice.startTraining()),
+  train: () => padsLockReason() || practice.openLessons(),
   check: () => practice.openCheck(),
 }, showMessage);
 
@@ -586,7 +591,7 @@ function observeHistory() {
 const HEARD_SECONDS = 30;
 const heard = { track: null, since: 0, done: false };
 function rememberHeard() {
-  const deck = referenceDeck();
+  const deck = trainer.active ? null : referenceDeck();
   const track = deck && isOnAir(deck) ? deck.waveform : null;
   if (track !== heard.track) Object.assign(heard, { track, since: ctx.currentTime, done: false });
   if (!track || heard.done || ctx.currentTime - heard.since < HEARD_SECONDS) return;
@@ -734,6 +739,9 @@ function renderLoop() {
   fxView.render();
   phaseMeter.render();
   samplerPage.render();
+  if (trainer.active && autoDj.enabled) trainer.leave();
+  trainer.tick();
+  practice.update();
   extrasView.render();
   for (const render of meterBars) render();
   // O Chrome às vezes informa uma redução "velha" com silêncio: só acende se

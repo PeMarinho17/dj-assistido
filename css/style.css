@@ -817,23 +817,6 @@ button, input { font-family: inherit; }
 }
 .btn-stop.is-holding::after { transform: scaleX(1); transition: transform 0.6s linear; }
 
-/* Treino de batida */
-.trainer {
-  position: fixed; z-index: 25; left: 50%; transform: translateX(-50%);
-  top: max(10px, env(safe-area-inset-top)); width: min(760px, calc(100vw - 24px));
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center;
-  padding: 12px 14px 12px 18px; border-radius: 18px;
-  background: var(--solid);
-  box-shadow: 0 24px 60px -20px #000;
-}
-.trainer-text { margin: 0; font-size: 0.98rem; line-height: 1.35; }
-.trainer-buttons { display: flex; gap: 6px; }
-.trainer-buttons .btn { min-height: 50px; padding: 0 12px; font-size: 0.88rem; }
-.trainer-check { background: var(--on); color: var(--on-text); }
-.is-training .deck-tempo, .is-training .phase-meter, .is-training .tempo-buttons,
-.is-training .wave-zoom, .is-training .wave-overview { visibility: hidden; }
-.is-training #deck-a .pitch-row { visibility: hidden; }
-
 /* Checagem da festa */
 .checkup-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
 .checkup-item {
@@ -864,8 +847,6 @@ button, input { font-family: inherit; }
 .autodj-more[open] summary::before { content: "–"; }
 
 @media (max-width: 700px), (max-height: 500px) {
-  .trainer { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 12px; }
-  .trainer-buttons .btn { flex: 1; min-height: 44px; }
   .extra-btn { font-size: 0.74rem; }
 }
 /* Avisos: balão embaixo, por cima de qualquer painel (não bloqueia toques) */
