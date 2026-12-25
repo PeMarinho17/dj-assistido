@@ -570,7 +570,7 @@ const extrasView = createExtrasView({ recorder, history: playHistory, historyRoo
 // Registra no histórico quando a música que o público ouve muda.
 function observeHistory() {
   const deck = referenceDeck();
-  if (!deck || !deck.isPlaying || !deck.waveform) return;
+  if (!deck || !deck.isPlaying || !deck.waveform || trainer.active) return;   // treino não é set
   // Entrou por uma transição (do Auto DJ ou do botão)? Quem fez diz qual técnica usou.
   const entry = [performer.lastEntry, autoTransition.lastEntry].find((e) => e?.track === deck.waveform);
   const via = entry?.label ?? (autoDj.enabled ? 'Auto DJ' : 'manual');
@@ -578,6 +578,7 @@ function observeHistory() {
     name: deck.name,
     bpm: deck.currentBpm,
     key: deckCamelot(deck) || '',
+    energy: entryOf(deck)?.summary?.energy,
     via,
   });
 }

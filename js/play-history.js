@@ -6,31 +6,66 @@
 // mesmas duas músicas não repete a entrada.
 
 const STORAGE_KEY = 'dj-history';
-const MAX_ENTRIES = 300;
+const RECORDINGS_KEY = 'dj-recordings';
+const MAX_ENTRIES = 2000;       // uns 60 sets, menos de 400 KB
+const SAVE_EVERY_MS = 15000;    // o tempo no ar é salvo de tempos em tempos
+const MAX_GAP_MS = 5000;        // relógio parado mais que isso não conta como tocando
 
 export class PlayHistory {
   constructor() {
-    this.entries = load();   // mais antiga primeiro: { at, name, bpm, key, via }
+    // Mais antiga primeiro: { at, name, bpm, key, energy, via, seconds (tempo no ar) }
+    this.entries = load(STORAGE_KEY);
+    this.recordings = load(RECORDINGS_KEY);   // gravações salvas: { at, seconds, filename }
     this.lastTrack = null;   // objeto que identifica a música atual (waveform do deck)
     this.recentTracks = [];
+    this.rows = new WeakMap();   // música → a entrada dela no histórico
+    this.seenAt = 0;
+    this.savedAt = 0;
   }
 
-  // Chamado a cada quadro com a música que o público ouve agora.
-  observe(track, info) {
+  // Chamado o tempo todo com a música que o público ouve agora.
+  observe(track, info, now = Date.now()) {
+    this.#countTime(track, now);
     if (!track || track === this.lastTrack) return false;
     this.lastTrack = track;
     if (this.recentTracks.includes(track)) return false; // voltou para uma das últimas
     this.recentTracks = [track, ...this.recentTracks].slice(0, 2);
-    this.entries.push({ at: Date.now(), ...info });
+    const entry = { at: now, ...info, seconds: 0 };
+    this.entries.push(entry);
+    this.rows.set(track, entry);
     if (this.entries.length > MAX_ENTRIES) this.entries.splice(0, this.entries.length - MAX_ENTRIES);
-    save(this.entries);
+    save(STORAGE_KEY, this.entries);
     return true;
+  }
+
+  // Soma o tempo no ar da música que já estava tocando.
+  #countTime(track, now) {
+    const passed = now - this.seenAt;
+    this.seenAt = now;
+    const entry = track && track === this.lastTrack && this.rows.get(track);
+    if (!entry || passed <= 0 || passed > MAX_GAP_MS) return;
+    entry.seconds += passed / 1000;
+    if (now - this.savedAt < SAVE_EVERY_MS) return;
+    this.savedAt = now;
+    save(STORAGE_KEY, this.entries);
+  }
+
+  addRecording(recording) {
+    this.recordings = [...this.recordings, recording].slice(-100);
+    save(RECORDINGS_KEY, this.recordings);
+  }
+
+  removeSet(set) {
+    this.entries = this.entries.filter((entry) => !set.entries.includes(entry));
+    save(STORAGE_KEY, this.entries);
   }
 
   clear() {
     this.entries = [];
+    this.recordings = [];
     this.recentTracks = [];
-    save(this.entries);
+    save(STORAGE_KEY, this.entries);
+    save(RECORDINGS_KEY, this.recordings);
   }
 
   // Tracklist em texto, um bloco por set: "22:15  Nome — 128 BPM · 8A · Troca de grave"
@@ -77,15 +112,15 @@ function dayText(time) {
   return new Date(time).toLocaleDateString('pt-BR');
 }
 
-function load() {
+function load(key) {
   try {
-    const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    const list = JSON.parse(localStorage.getItem(key) || '[]');
     return Array.isArray(list) ? list : [];
   } catch {
     return [];
   }
 }
 
-function save(entries) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); } catch { /* sem salvar */ }
+function save(key, entries) {
+  try { localStorage.setItem(key, JSON.stringify(entries)); } catch { /* sem salvar */ }
 }

@@ -1,0 +1,24 @@
+/* Relatório do set (report-sheet.js) */
+.report-title { margin-top: 0 !important; font: 800 1.35rem/1.2 var(--display) !important; font-stretch: 85% !important; }
+.report-facts { display: grid; grid-template-columns: max-content 1fr; gap: 9px 20px; margin: 16px 0 0; }
+.report-facts dt { color: var(--muted); }
+.report-facts dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.report-chart { height: 84px; }
+.report-chart .set-bar { cursor: default; }
+.report-bars { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.report-bars li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 28px; align-items: center; gap: 12px; }
+.report-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report-bar { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--deck-a) calc(var(--part) * 100%), var(--well) 0); }
+.report-bars b { text-align: right; font-variant-numeric: tabular-nums; }
+.report-note { margin: 14px 0 0; color: var(--muted); font-size: 0.86rem; }
+.report-remove { margin-right: auto; color: #ff8f99; }
+.history-day { display: flex; align-items: center; gap: 12px; }
+.history-day > span { flex: 1; min-width: 0; }
+.history-day > span::first-letter { text-transform: uppercase; }
+.history-day .btn { min-height: 46px; padding: 0 16px; font: 700 0.95rem/1 var(--font, inherit); color: var(--text); }
+.history-most { color: var(--text); }
+@media (max-width: 700px) {
+  .history .library-header { flex-wrap: wrap; }
+  .history .library-header .btn:not(.history-close) { order: 1; flex: 1 1 auto; }
+  .history .library-header .btn { min-height: 46px; padding: 0 10px; font-size: 0.86rem; }
+}

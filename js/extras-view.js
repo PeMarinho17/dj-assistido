@@ -3,6 +3,7 @@
 import { saveFile } from './set-recorder.js';
 import { clock, dayLabel, splitSets } from './play-history.js';
 import { formatTime } from './format.js';
+import { openMostPlayed, openReport } from './report-sheet.js';
 
 const SAVE_ERRORS = {
   declined: 'Você não confirmou: nada foi salvo. Toque de novo quando quiser.',
@@ -48,6 +49,7 @@ export function createExtrasView({ recorder, history, historyRoot, showMessage }
     const outcome = await saveFile(result.filename, result.blob);
     saving = false;
     if (outcome.ok) {
+      history.addRecording({ at: result.at, seconds: result.seconds, filename: result.filename });   // entra no relatório do set
       recorder.discard();
       showMessage(`Set salvo! iPad: app Arquivos › Downloads.`);
     } else {
@@ -90,6 +92,8 @@ export function createExtrasView({ recorder, history, historyRoot, showMessage }
     setStatus(outcome.ok ? 'Tracklist salva.' : (SAVE_ERRORS[outcome.code] || 'Não consegui salvar aqui.'));
   });
 
+  historyRoot.querySelector('.history-most').addEventListener('click', () => openMostPlayed(history.entries));
+
   function setStatus(text) {
     status.textContent = text;
   }
@@ -108,6 +112,7 @@ export function createExtrasView({ recorder, history, historyRoot, showMessage }
     if (historyRoot.hidden || shownCount === history.entries.length) return;
     shownCount = history.entries.length;
     empty.hidden = shownCount > 0;
+    for (const name of ['most', 'save', 'copy', 'clear']) historyRoot.querySelector(`.history-${name}`).disabled = !shownCount;
     if (!status.textContent || /música/.test(status.textContent)) {
       status.textContent = shownCount ? `${shownCount} música(s)` : '';
     }
@@ -116,7 +121,15 @@ export function createExtrasView({ recorder, history, historyRoot, showMessage }
       const heading = document.createElement('li');
       heading.className = 'history-day';
       const count = set.entries.length;
-      heading.textContent = `${dayLabel(set.start)}, das ${clock(set.start)} às ${clock(set.end)}: ${count} ${count === 1 ? 'música' : 'músicas'}`;
+      const title = document.createElement('span');
+      title.textContent = `${dayLabel(set.start)}, das ${clock(set.start)} às ${clock(set.end)}: ${count} ${count === 1 ? 'música' : 'músicas'}`;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn';
+      button.dataset.icon = 'chart';
+      button.textContent = 'Relatório';
+      button.addEventListener('click', () => openReport(set, { recordings: history.recordings, remove: (old) => { history.removeSet(old); shownCount = -1; } }));
+      heading.append(title, button);
       return [heading, ...set.entries.map(historyRow).reverse()];
     }));
   }

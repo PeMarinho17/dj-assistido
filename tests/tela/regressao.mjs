@@ -603,6 +603,36 @@ await test('sampler: toca, segura, loop no compasso, arquivo, pegar do deck, SOS
   check((await pads.nth(0).textContent()).includes('Vinheta'), await pads.nth(0).textContent());
   await context.close();
 });
+await test('relatório: conta o set, apaga um, e cabe no iPad e no iPhone', async () => {
+  const setup = () => {
+    if (localStorage.getItem('dj-history')) return;
+    const hour = 3600000; const old = Date.now() - 50 * hour;
+    const vias = ['Auto DJ', 'Troca de grave', 'Mistura longa', 'Troca de grave', 'Corte no 1'];
+    localStorage.setItem('dj-history', JSON.stringify(vias.map((via, i) => ({ at: old + i * 180000, name: `Uma música de nome bem comprido ${i % 4}`, bpm: 124 + i, key: '8A', energy: 3 + i, via, seconds: 180 }))));
+  };
+  for (const viewport of [IPAD, { width: 393, height: 852 }]) {
+    const { context, page } = await openApp({ viewport, setup });
+    if (viewport === IPAD) {   // uma tocada de verdade entra com energia e tempo no ar
+      await page.setInputFiles('#deck-a .file-input', SONGS[0]);
+      await allReady(page, 1);
+      await page.evaluate(() => { dj.crossfader.setPosition(0); dj.deckA.play(); });
+      await page.waitForFunction(() => dj.playHistory.entries.length === 6 && dj.playHistory.entries.at(-1).seconds > 1.5 && dj.playHistory.entries.at(-1).energy, null, { timeout: 8000 });
+      const live = await page.evaluate(() => dj.playHistory.entries.at(-1));
+      check(live.energy >= 1 && live.name === 'Casa 124', live);
+      await page.evaluate(() => dj.deckA.stop());
+    }
+    await page.click('.open-home'); await page.click('[data-go=openHistory]');
+    await page.locator('.history-day .btn').last().click();
+    const text = await page.textContent('.report-sheet');
+    check(/15 min/.test(text) && /5, 4 diferentes/.test(text) && /126, de 124 a 128/.test(text) && /Troca de grave2/.test(text), text);
+    const over = await page.evaluate(() => { const d = document.querySelector('.report-sheet'); const h = document.querySelector('#history .library-header'); return [d.scrollWidth - d.clientWidth, h.scrollWidth - h.clientWidth]; });
+    check(Math.max(...over) <= 1, over);
+    const before = await page.evaluate(() => dj.playHistory.entries.length);
+    await page.click('.report-remove'); await page.click('.report-remove');
+    check(await page.evaluate(() => dj.playHistory.entries.length) === before - 5, 'não apagou só o set');
+    await context.close();
+  }
+});
 await test('Auto DJ mistura sozinho', () => autoDjTest(false));
 await test('Auto DJ mistura mesmo com a tela parada', () => autoDjTest(true));
 await test('Início: leva a tudo e volta, sem mexer no som', async () => {

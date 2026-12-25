@@ -165,7 +165,12 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - Decisão: o loop muda de velocidade (e de tom) para caber na música, como um disco
 - ⏸ Quatro decks: ficou para depois (tela e memória do iPad; o Auto DJ e o crossfader foram feitos para dois)
 - ❌ Controladora MIDI: o Safari do iPad não tem Web MIDI
-- Próxima: etapa 12, 13 ou 14; a 9, Google Drive, fica por último (precisa de uma chave do Google)
+
+## V10, etapa 12: Performance Analytics (10.4) ✅
+- ✅ Cada música tocada guarda também a energia e o tempo no ar; a gravação salva fica ligada ao set
+- ✅ Relatório por set e lista das mais tocadas
+- Decisão: só entra número que foi registrado. Set antigo, sem energia, diz que não tem
+- Decisão: o treino não entra no histórico; a gravação só entra depois de salva
 
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido

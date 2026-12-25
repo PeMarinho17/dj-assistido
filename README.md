@@ -138,6 +138,8 @@ Abra http://localhost:8000
 | `js/sampler-page.js`, `js/sampler-sheet.js` | Aba Sampler e a janela de cada botão |
 | `js/wav.js` | Corta um trecho de áudio e transforma em `.wav` |
 | `css/sampler.css` | Visual do sampler |
+| `js/set-report.js`, `js/report-sheet.js` | Relatório de cada set: as contas e a janela |
+| `css/report.css` | Visual do relatório |
 | `js/extras-page.js` | Aba EXTRAS do mixer |
 | `js/trainer.js`, `js/practice-view.js` | Treino de batida (beatmatching de ouvido) com nota |
 | `js/gig-check.js` | Checagem automática antes da festa |
@@ -270,6 +272,11 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
 - **Editar** e depois um botão: nome, volume, "Toca inteiro", "Enquanto seguro" ou "Loop".
 - Loops entram no começo do compasso e seguem o BPM da música no ar. **No tempo** faz os outros sons esperarem a batida.
 - Toque de novo no banco aberto para mudar o nome dele. No PC, as teclas 1 a 8 tocam os botões. **SOS** também para tudo.
+
+## Relatório dos sets
+
+- Início → **Seus sets** → **Relatório**: duração, BPM e energia médios, tempo por música, tons que combinaram, como as músicas entraram e a gravação salva.
+- **Mais tocadas** soma todos os sets. **Apagar este set** pede um segundo toque.
 
 ## Extras (etapa 11)
 

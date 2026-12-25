@@ -22,7 +22,7 @@ export class SetRecorder {
     this.recorder = null;
     this.chunks = [];
     this.startedAt = 0;
-    this.result = null; // { blob, seconds, filename } da última gravação
+    this.result = null; // { blob, at, seconds, filename } da última gravação
   }
 
   get supported() {
@@ -59,10 +59,11 @@ export class SetRecorder {
   stop() {
     if (!this.isRecording) return Promise.resolve(this.result);
     const seconds = this.elapsed;
+    const at = Date.now() - seconds * 1000;   // a que horas começou
     return new Promise((resolve) => {
       this.recorder.addEventListener('stop', () => {
         const blob = new Blob(this.chunks, { type: this.format.mime });
-        this.result = { blob, seconds, filename: `set-${stamp()}.${this.format.extension}` };
+        this.result = { blob, at, seconds, filename: `set-${stamp()}.${this.format.extension}` };
         this.chunks = [];
         resolve(this.result);
       }, { once: true });
