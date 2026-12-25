@@ -179,6 +179,13 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - Decisão: o treino usa a sua música nos dois decks, guarda o mixer antes e devolve ao sair
 - Decisão: não começa com música tocando, para não cortar o som numa festa
 
+## V10, etapa 14: DJ Assistant (11.0) ✅
+- ✅ Explica a música no ar, aponta problemas (BPM, encaixe, dois graves, duas vozes, tom, volume, filtro esquecido, loop comprido, BPM incerto) e resolve com um toque
+- ✅ Sugere a próxima, a hora e a técnica da troca; responde 10 perguntas e leva à lição do treino
+- Decisão: são regras em cima das medidas do app, não um chat com IA (isso exigiria internet, conta e custo)
+- Decisão: só abre quando você pede; com o Auto DJ ligado não oferece botão que mexa nos decks
+- Falta do plano: etapa 9 (Google Drive, precisa de uma chave que só você pode criar) e os quatro decks
+
 ## Mais tarde / limites
 - ⚠️ Stems (voz, batida, baixo): só como pré-processamento lento (~1 min por música num PC com WebGPU); no iPad não foi medido
 - ❌ Controladora MIDI: o Safari do iPad não tem Web MIDI

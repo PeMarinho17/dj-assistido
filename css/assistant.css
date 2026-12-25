@@ -1,0 +1,28 @@
+/* Assistente (assistant-view.js) */
+.assistant { width: min(760px, calc(100vw - 24px)); }
+.assistant-title { margin: 0 !important; font: 800 1.35rem/1.2 var(--display) !important; font-stretch: 85% !important; }
+.assistant-now { margin-top: 8px; color: var(--muted); }
+.assistant-now p { margin: 0 0 3px; line-height: 1.4; }
+.assistant-todo { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.assistant-item { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 10px 8px 14px; border-radius: 14px; background: var(--raised); }
+.assistant-item::before { content: ""; flex: none; width: 22px; height: 22px; background: var(--muted); -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+.assistant-item[data-icon="check"]::before { background: var(--go); }
+.assistant-item.is-urgent::before { background: var(--warn); }
+.assistant-text { flex: 1; min-width: 0; line-height: 1.35; }
+.assistant-act { flex: none; min-height: 46px; padding: 0 14px; font-size: 0.92rem; background: var(--on); color: var(--on-text); }
+.assistant-said { margin: 10px 2px 0; color: var(--go); line-height: 1.35; }
+.assistant-said:empty { display: none; }
+.assistant-song { display: flex; align-items: center; gap: 12px; padding: 6px 10px 6px 6px; border-radius: 14px; background: var(--raised); }
+.assistant-song .assistant-act { background: var(--panel); color: var(--text); }
+.assistant-help { display: grid; gap: 4px; }
+.assistant-help summary { min-height: 46px; display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer; list-style: none; touch-action: manipulation; }
+.assistant-help summary::-webkit-details-marker { display: none; }
+.assistant-help summary::before { content: "+"; width: 1em; text-align: center; font: 900 1.2rem/1 var(--display); color: var(--muted); }
+.assistant-help details[open] summary::before { content: "–"; }
+.assistant-help p { margin: 0 0 10px 27px; color: var(--muted); line-height: 1.5; max-width: 62ch; }
+.assistant-help .assistant-act { margin: 0 0 12px 27px; background: var(--raised); color: var(--text); }
+@media (max-width: 700px) {
+  .assistant-item { flex-wrap: wrap; }
+  .assistant-item .assistant-text { flex: 1 1 70%; }
+  .assistant-item .assistant-act { margin-left: 34px; }
+}

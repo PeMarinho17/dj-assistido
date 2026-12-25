@@ -13,7 +13,7 @@ import { dayLabel, splitSets } from './play-history.js';
 const REFRESH_MS = 400;   // contas e textos: não precisa ser a cada quadro
 
 // env: { library, history, mode(), playing() → deck ou null,
-//        enter(mode), openSets(), openLibrary(), openHistory(), openVisual(), openCheck() }
+//        enter(mode), openSets(), openLibrary(), openHistory(), openVisual(), openCheck(), openAssistant() }
 export function createHome(root, env) {
   const $ = (selector) => root.querySelector(selector);
   const now = $('.home-now');

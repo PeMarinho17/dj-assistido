@@ -9,11 +9,12 @@
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const VERSION = 'f4af83b8f5ac';
+const VERSION = 'b21c861fb6c2';
 const FILES = [
   './',
   'index.html',
   'manifest.json',
+  'css/assistant.css',
   'css/icons.css',
   'css/library.css',
   'css/practice.css',
@@ -32,6 +33,10 @@ const FILES = [
   'js/analysis-worker.js',
   'js/analyzer.js',
   'js/ask.js',
+  'js/assistant-help.js',
+  'js/assistant-state.js',
+  'js/assistant-view.js',
+  'js/assistant.js',
   'js/audio-engine.js',
   'js/audio-params.js',
   'js/audio-unlock.js',

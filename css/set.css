@@ -40,9 +40,6 @@
 .fix-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fix-text small { color: var(--muted); }
 
-/* Início: cinco atalhos, o primeiro ocupa a linha */
-.home-link[data-go="openSets"] { grid-column: 1 / -1; }
-
 @media (max-width: 700px), (max-height: 500px) {
   .set-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .set-tools .btn { flex: none; }
@@ -55,7 +52,6 @@
   .library-header .btn:not(.btn-add)::before { display: none; }
 }
 @media (max-height: 500px) {
-  .home-links { grid-template-columns: repeat(5, 1fr); }
-  .home-link[data-go="openSets"] { grid-column: auto; }
+  .home-links { grid-template-columns: repeat(3, 1fr); }
   .set-chart, .set-phases { display: none; }
 }

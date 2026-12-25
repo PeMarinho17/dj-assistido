@@ -667,6 +667,36 @@ await test('relatório: conta o set, apaga um, e cabe no iPad e no iPhone', asyn
     await context.close();
   }
 });
+await test('assistente: vê o problema, o botão resolve, e a música não para', async () => {
+  const { context, page } = await openApp();
+  await page.setInputFiles('.library-add-input, #library input[type=file]', SONGS);
+  await allReady(page, 3);
+  const open = async () => { await page.click('.mixer-tab[data-page=extras]'); await page.locator('.extra-btn', { hasText: 'Assistente' }).click(); };
+  const act = (name) => page.locator('.assistant-act', { hasText: name }).first().click();
+  await open();
+  await act('Pôr no A'); await page.waitForFunction(() => dj.deckA.grid && !dj.deckA.isLoading, null, { timeout: 15000 });
+  await act('Tocar o A'); check(await page.evaluate(() => dj.deckA.isPlaying), 'não tocou');
+  await act('Pôr no B'); await page.waitForFunction(() => dj.deckB.grid && !dj.deckB.isLoading, null, { timeout: 15000 });
+  check(/Boa saída|Já dá para trocar/.test(await page.textContent('.assistant-todo')), await page.textContent('.assistant-todo'));
+  // Grave esquecido no zero: ele percebe sozinho e devolve.
+  await page.evaluate(() => dj.deckA.strip.setEq('low', -26));
+  await page.waitForSelector('.assistant-act:text("Devolver o grave")'); await act('Devolver o grave');
+  check(await page.evaluate(() => dj.deckA.strip.state.low) === 0, 'grave não voltou');
+  // Dois tocando em velocidades diferentes.
+  await page.evaluate(() => { dj.crossfader.setPosition(0.4); dj.deckB.setRate(1.03); dj.deckB.play(); });
+  await page.waitForSelector('.assistant-act:text("SYNC no B")'); await act('SYNC no B');
+  check(await page.evaluate(() => Math.abs(dj.deckA.currentBpm - dj.deckB.currentBpm)) < 0.05, 'SYNC');
+  await page.waitForSelector('.assistant-act:text("Trocar grave")'); await act('Trocar grave');
+  await page.waitForFunction(() => dj.deckA.strip.state.low < -20 && dj.deckB.strip.state.low === 0, null, { timeout: 5000 });
+  check(await page.evaluate(() => dj.deckA.isPlaying && dj.deckB.isPlaying), 'algo parou');
+  await page.locator('.assistant .sheet-actions .btn').click();
+  check(await page.locator('.assistant').count() === 0, 'não fechou');
+  // Pergunta que leva à lição.
+  await page.evaluate(() => { dj.deckA.stop(); dj.deckB.stop(); });
+  await open(); await page.locator('.assistant-help summary').nth(4).click(); await page.locator('.assistant-help details[open] .assistant-act').click();
+  check(await page.evaluate(() => dj.trainer.lesson?.id) === 'eq', 'lição errada');
+  await context.close();
+});
 await test('Auto DJ mistura sozinho', () => autoDjTest(false));
 await test('Auto DJ mistura mesmo com a tela parada', () => autoDjTest(true));
 await test('Início: leva a tudo e volta, sem mexer no som', async () => {
@@ -682,7 +712,7 @@ await test('Início: leva a tudo e volta, sem mexer no som', async () => {
     await page.click('.autodj .open-home');
     await page.waitForFunction(() => !document.querySelector('.home-now').hidden);
     check((await page.textContent('[data-info=library]')).startsWith('3 músicas'), size + 'resumo da biblioteca');
-    for (const [go, panel, close] of [['openSets', '#sets', '.library-close'], ['openLibrary', '#library', '.library-close'], ['openHistory', '#history', '.history-close'], ['openCheck', '#checkup', '.library-close'], ['openVisual', '#visual', '']]) {
+    for (const [go, panel, close] of [['openSets', '#sets', '.library-close'], ['openLibrary', '#library', '.library-close'], ['openHistory', '#history', '.history-close'], ['openCheck', '#checkup', '.library-close'], ['openAssistant', '.assistant', '.sheet-actions .btn'], ['openVisual', '#visual', '']]) {
       await page.click(`[data-go=${go}]`);
       check(await page.isVisible(panel), size + go);
       await page.click(`${panel} ${close}`);   // o toque só chega se o painel estiver por cima

@@ -67,6 +67,8 @@ import { brake, spinback } from './deck-tricks.js';
 import { createExtrasPage } from './extras-page.js';
 import { Trainer } from './trainer.js';
 import { setupPracticeViews } from './practice-view.js';
+import { createAssistantState } from './assistant-state.js';
+import { openAssistant } from './assistant-view.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -357,6 +359,7 @@ const home = createHome($('#start-overlay'), {
   openHistory: () => extrasView.openHistory(),
   openVisual: () => nowPlaying.open(),
   openCheck: () => practice.openCheck(),
+  openAssistant: () => showAssistant(),
 });
 for (const button of document.querySelectorAll('.open-home')) button.addEventListener('click', home.open);
 
@@ -560,8 +563,60 @@ createExtrasPage($('.extras-page'), crossfader, {
     return `A mesma música está no deck ${to.label}, no mesmo ponto: use para repetir o drop ou fazer cortes.`;
   },
   train: () => padsLockReason() || practice.openLessons(),
+  assist: () => showAssistant(),
   check: () => practice.openCheck(),
 }, showMessage);
+
+// --- Assistente: olha o que toca e sugere (assistant*.js) ---
+const assistantState = createAssistantState({
+  decks: [deckA, deckB],
+  library,
+  entryOf,
+  keyOf: deckCamelot,
+  faderOf: (deck) => curveGains(crossfader.curve, crossfader.position)[deck.label.toLowerCase()],
+  reference: referenceInfo,
+  referenceDeck,
+  audioOn: () => ctx.state === 'running',
+  autoOn: () => autoDj.enabled,
+  inTransition: () => autoTransition.isRunning || performer.isRunning,
+  limitDb: () => limiterReduction(limiter),
+  memory: nightMemory,
+  taste,
+});
+// O que cada botão do assistente faz (os mesmos controles da tela).
+const assistantActions = {
+  library: () => { document.querySelector('.assistant')?.close(); openLibrary(); },
+  play: (deck) => { crossfader.setPosition(deck === deckA ? 0 : 1); deck.setVolume(1); deck.play(); syncMixer(); },
+  open: (deck) => { crossfader.setPosition(deck === deckA ? 0 : 1); deck.setVolume(1); syncMixer(); return `Deck ${deck.label} aberto.`; },
+  sync: (deck) => syncDeck(deck, deck === deckA ? deckB : deckA),
+  swap: () => bassSwap.swap(deckA, deckB, referenceDeck()),
+  eq: (deck) => { deck.strip.setEq('low', 0); syncMixer(); return `Grave do deck ${deck.label} de volta.`; },
+  filter: (deck) => { deck.strip.setFilter(0); syncMixer(); return `Filtro do deck ${deck.label} fechado.`; },
+  loop: (deck) => { deck.setLoop(loopRange(deck.grid, deck.position, 8)); return `Deck ${deck.label} em loop: escolha a próxima com calma.`; },
+  unloop: (deck) => { deck.setLoop(null); return `Deck ${deck.label} saiu do loop.`; },
+  transition: () => { autoButton.click(); return $('#message').textContent; },
+};
+function showAssistant() {
+  openAssistant({
+    state: assistantState,
+    act: ({ id, deck }) => {
+      if (id !== 'library' && id !== 'open' && padsLockReason()) return padsLockReason();
+      if (id === 'loop' && !decksByLabel[deck].grid) return 'Esta música não tem BPM: não dá para fazer loop.';
+      return assistantActions[id](decksByLabel[deck]);
+    },
+    canLoad: (label) => !autoDj.enabled && !decksByLabel[label].isPlaying && !decksByLabel[label].isLoading,
+    load: async (entry, label) => {
+      try { await loadIntoDeck(entry, label); return `"${entry.name}" no deck ${label}.`; } catch { return `Não consegui abrir "${entry.name}".`; }
+    },
+    openLesson: (id) => {
+      if (padsLockReason()) { showMessage(padsLockReason()); return; }
+      if (home.isOpen) home.close();
+      modes.setMode('pro');
+      const problem = trainer.start(id);
+      if (problem) showMessage(problem);
+    },
+  });
+}
 
 // --- Pré-escuta no fone (CUE) ---
 const cueBus = new CueBus(ctx, limiter, [deckA, deckB]);

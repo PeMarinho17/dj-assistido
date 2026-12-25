@@ -141,6 +141,10 @@ Abra http://localhost:8000
 | `js/set-report.js`, `js/report-sheet.js` | Relatório de cada set: as contas e a janela |
 | `css/report.css` | Visual do relatório |
 | `js/extras-page.js` | Aba EXTRAS do mixer |
+| `js/assistant.js` | Assistente: o que está errado, o que fazer e quando trocar (só regras e texto) |
+| `js/assistant-state.js` | Junta as medidas que o assistente usa |
+| `js/assistant-help.js` | Perguntas e respostas de quem está começando |
+| `js/assistant-view.js`, `css/assistant.css` | Janela do assistente |
 | `js/trainer.js` | Roda uma lição do treino nos dois decks e devolve o mixer depois |
 | `js/lessons.js`, `js/lesson-checks.js` | As 10 lições, e as medidas com a meta de cada uma |
 | `js/practice-view.js`, `css/practice.css` | Lista de lições, barra do treino e a checagem da festa |
@@ -279,6 +283,11 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
 
 - Início → **Seus sets** → **Relatório**: duração, BPM e energia médios, tempo por música, tons que combinaram, como as músicas entraram e a gravação salva.
 - **Mais tocadas** soma todos os sets. **Apagar este set** pede um segundo toque.
+
+## Assistente e Treino
+
+- **Assistente** (Início ou aba Extras): explica a música no ar, aponta o que arrumar com um botão que resolve, sugere a próxima e a hora de trocar. São regras do próprio app: funciona sem internet e nada sai do aparelho.
+- **Treino** (aba Extras): 10 lições com medidas e metas. Usa a sua música nos dois decks e devolve o mixer como estava. Não começa com música tocando.
 
 ## Extras (etapa 11)
 
