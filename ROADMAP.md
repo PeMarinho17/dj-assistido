@@ -221,3 +221,10 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - Decisão: com a voz separada, ela é medida; se quase não aparece, não fica sozinha
 - Medido em 992 pares de músicas reais: tempo previsto com duas vozes juntas cai 77%
 - Falta: ouvido de verdade; tempo e bateria no iPhone e no iPad
+
+## Voz afinada e picote de voz (11.5) ✅
+- ✅ Voz por cima e Voz na frente: a voz é afinada até 2 semitons (e o acerto fino da velocidade) enquanto canta sobre a outra
+- ✅ Técnica nova: Picote de voz, com a sílaba achada no som da voz separada
+- Medido em músicas reais: pedindo 2 semitons para cima ou para baixo, o som girou exatamente isso nas 12 medições
+- Limite: em 82% de 992 pares (quase tudo funk) o tom de uma das duas é incerto, e aí a voz não é mexida
+- Testado e descartado: achar o tom comparando a voz com a base da outra. Acertou 13 de 48, quase um chute

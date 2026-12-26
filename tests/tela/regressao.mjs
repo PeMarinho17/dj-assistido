@@ -752,11 +752,8 @@ await test('quatro decks: C e D tocam no lado certo, trocam de painel e saem da 
   check(await page.locator('#deck-a').isVisible() && await page.locator('.waves canvas:visible').count() === 2, 'voltou a dois');
   await context.close();
 });
-await test('voz nas transições: uma voz por vez, cancela limpo e termina inteira', async () => {
-  const { context, page } = await openApp();
-  await page.setInputFiles('#deck-a .file-input', SONGS[0]);
-  await page.setInputFiles('#deck-b .file-input', SONGS[1]);
-  await page.waitForFunction(() => dj.deckA.grid && dj.deckB.grid && !dj.deckA.isLoading && !dj.deckB.isLoading, null, { timeout: 20000 });
+// Dois decks com a "voz" já pronta, A tocando aos 20 s.
+async function fakeVoices(page) {
   // "Voz" de mentira, já pronta: aqui o que se testa é a transição, não a rede.
   await page.evaluate(() => {
     dj.transitionVoices.maker.prepare = () => {};
@@ -768,6 +765,13 @@ await test('voz nas transições: uma voz por vez, cancela limpo e termina intei
     }
     dj.crossfader.setPosition(0); dj.deckA.seek(20); dj.deckA.play();
   });
+}
+await test('voz nas transições: uma voz por vez, cancela limpo e termina inteira', async () => {
+  const { context, page } = await openApp();
+  await page.setInputFiles('#deck-a .file-input', SONGS[0]);
+  await page.setInputFiles('#deck-b .file-input', SONGS[1]);
+  await page.waitForFunction(() => dj.deckA.grid && dj.deckB.grid && !dj.deckA.isLoading && !dj.deckB.isLoading, null, { timeout: 20000 });
+  await fakeVoices(page);
   const gains = () => page.evaluate(() => [dj.deckA, dj.deckB].map((d) => [d.fullGain.gain.value, d.voiceGain.gain.value]));
   const start = () => page.evaluate(async () => {
     const { planStyled } = await import('/js/transition-planner.js');
@@ -796,6 +800,45 @@ await test('voz nas transições: uma voz por vez, cancela limpo e termina intei
   [a, b] = await gains();
   check(near(b[0], 1, 0.01) && near(b[1], 0, 0.01), { quando: 'no fim, a nova inteira', b });
   check(await page.evaluate(() => dj.deckB.isPlaying && !dj.deckA.isPlaying && dj.deckB.stem === 'full'), 'fim');
+  await context.close();
+});
+await test('voz nas transições: afina só na hora, picota no ritmo e volta ao normal', async () => {
+  const { context, page } = await openApp();
+  await page.setInputFiles('#deck-a .file-input', SONGS[0]);
+  await page.setInputFiles('#deck-b .file-input', SONGS[1]);
+  await page.waitForFunction(() => dj.deckA.grid && dj.deckB.grid && dj.deckA.keylockNode && !dj.deckA.isLoading && !dj.deckB.isLoading, null, { timeout: 20000 });
+  await fakeVoices(page);
+  const start = (style, tune) => page.evaluate(async ([forcedStyle, semis]) => {
+    const { planStyled } = await import('/js/transition-planner.js');
+    const { deckA, deckB, transitionVoices, performer } = dj;
+    performer.cancel(); deckB.stop(); deckA.setStem('full'); dj.crossfader.setPosition(0); deckA.seek(20); if (!deckA.isPlaying) deckA.play();
+    window.plan = { ...planStyled(deckA, deckB, { mixOutTime: 100, energy: 6 }, { dropTime: null, energy: 6 }, dj.ctx.currentTime,
+      { immediate: true, forcedStyle, keyLabel: 'mesmo tom', hasVoice: transitionVoices.ready, voiceHeard: () => 1 }), tune: semis };
+    performer.start(plan, deckA, deckB, 1);
+    return plan.style;
+  }, [style, tune]);
+  const until = (beat) => page.waitForFunction((b) => dj.ctx.currentTime > plan.startTime + b * plan.beatClock, beat, { timeout: 60000 });
+  const pitch = () => page.evaluate(() => dj.deckA.keylockNode.parameters.get('pitch').value);
+  check(await start('acapella', 2) === 'acapella', 'acapella não entrou');
+  await until(2);
+  check(near(await pitch(), 1, 0.001), 'afinou antes da troca');
+  await until(await page.evaluate(() => plan.swapBeat + 1));
+  check(near(await pitch(), 2 ** (2 / 12), 0.001), `voz não afinou: ${await pitch()}`);
+  await page.evaluate(() => dj.performer.cancel());
+  await page.waitForTimeout(150);
+  check(near(await pitch(), 1, 0.001), 'cancelou e a voz ficou afinada');
+  check(await start('chop', 0) === 'chop', 'picote não entrou');
+  await until(1);
+  const count = await page.evaluate(() => dj.performer.current.extraSources.length);
+  check(count > 10, `só ${count} pedaços`);
+  // Só a voz da música cala; a batida segue até os 2 últimos tempos.
+  check(await page.evaluate(() => Math.abs(dj.deckA.fullGain.gain.value - 1) < 0.05 && Math.abs(dj.deckA.voiceGain.gain.value + 1) < 0.05), 'voz original não calou');
+  await page.evaluate(() => dj.performer.cancel());
+  await page.waitForTimeout(150);
+  check(await page.evaluate(() => dj.deckA.stem === 'full' && Math.abs(dj.deckA.voiceGain.gain.value) < 0.05), 'cancelou o picote e a voz não voltou');
+  await start('chop', 0);
+  await page.waitForFunction(() => !dj.performer.isRunning, null, { timeout: 60000 });
+  check(await page.evaluate(() => dj.deckB.isPlaying && !dj.deckA.isPlaying), 'fim');
   await context.close();
 });
 await test('voz nas transições: o Auto DJ mistura e o botão desliga', async () => {

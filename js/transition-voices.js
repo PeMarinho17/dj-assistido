@@ -35,7 +35,7 @@ export class TransitionVoices {
   heard = (deck, from, to) => {
     if (!this.maker.covers(deck.buffer, from, to)) return null;
     const { track } = this.maker.jobOf(deck.buffer);
-    if (!this.measured.has(deck.buffer)) this.measured.set(deck.buffer, { level: loudness(deck.buffer, 0, deck.duration), windows: new Map() });
+    this.#measure(deck);
     const { level, windows } = this.measured.get(deck.buffer);
     const first = Math.max(0, Math.round(from / WINDOW_SECONDS));
     const last = Math.max(first + 1, Math.round(to / WINDOW_SECONDS));
@@ -46,6 +46,16 @@ export class TransitionVoices {
     }
     return sung / (last - first);
   };
+
+  // Volume médio da música (para o picote soar tão presente quanto ela).
+  loudnessOf(deck) {
+    this.#measure(deck);
+    return this.measured.get(deck.buffer).level;
+  }
+
+  #measure(deck) {
+    if (!this.measured.has(deck.buffer)) this.measured.set(deck.buffer, { level: loudness(deck.buffer, 0, deck.duration), windows: new Map() });
+  }
 
   prepare(plan, from, to) {
     if (!this.enabled || !plan.stems) return;

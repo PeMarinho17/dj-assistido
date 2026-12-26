@@ -205,7 +205,8 @@ function volumes(state) {
 // Ganho (potência) do EQ, da voz separada e, por alto, do filtro nesta banda.
 function power(eq, band, sings) {
   if (!eq) return 1;
-  const { beat = 1, voice = 1 } = eq;
+  const { beat = 1, chop = 0 } = eq;
+  const voice = Math.max(chop, eq.voice ?? 1);
   const share = sings ? VOICE_SHARE[band] : 0;
   const p = 10 ** (eq[band] / 10) * ((1 - share) * beat ** 2 + share * voice ** 2);
   if (eq.filter > 0.05) return p * (band === 'low' ? lowLeft(eq.filter) : band === 'mid' ? 1 - 0.6 * eq.filter : 1);

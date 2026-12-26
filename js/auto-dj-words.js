@@ -1,6 +1,8 @@
 // O que o Auto DJ pensa, em palavras de quem nunca discotecou.
 // (A versão técnica continua em "ajustes finos".)
 
+import { shiftWords } from './voice-key.js';
+
 const HARMONIC = ['mesmo tom', 'tom relativo', 'tom vizinho', 'tom diagonal', 'salto de energia'];
 
 // "mesma velocidade, tons que combinam, mais animada"
@@ -32,6 +34,7 @@ export function howItEnters(plan) {
     case 'reverb': return 'A de agora se desmancha no reverb e a nova entra.';
     case 'roll': return 'A de agora repete cada vez mais rápido e a nova entra.';
     case 'brake': return 'A de agora freia como um disco parando e a nova entra.';
+    case 'chop': return 'Uma sílaba da voz fica repetindo no ritmo, e a nova cai de uma vez.';
     case 'cut': return 'Troca seca, no tempo certo.';
     default: return 'Uma abaixa enquanto a outra sobe.';
   }
@@ -40,6 +43,9 @@ export function howItEnters(plan) {
 // As vozes na troca. '' enquanto o app não sabe onde tem voz.
 export function voiceWords(plan) {
   if (plan.stems && plan.kind === 'mix' && !['acapella', 'tease'].includes(plan.style) && plan.fromSings) return 'A voz passa de uma para a outra, uma de cada vez.';
+  const tuned = shiftWords(plan.tune);
+  if (tuned) return `${tuned[0].toUpperCase()}${tuned.slice(1)}.`;
+  if (plan.style === 'chop') return '';
   if (plan.stems && plan.kind === 'cut' && plan.fromSings) return 'Antes disso a batida para e a voz fica sozinha.';
   if (plan.voices == null) return '';
   if (plan.voices < 2) return 'Sem duas vozes brigando.';
@@ -47,9 +53,9 @@ export function voiceWords(plan) {
 }
 
 // Problema de compatibilidade, ou '' se está tudo bem.
-export function matchWarning(match, unsure = false) {
+export function matchWarning(match, unsure = false, tune = 0) {
   if (match && !match.canMix) return 'As velocidades são bem diferentes: não dá para misturar, então a troca é rápida.';
-  if (match?.keyLabel === 'tom choca') return 'Os tons não combinam: as duas ficam pouco tempo juntas.';
+  if (match?.keyLabel === 'tom choca' && !tune) return 'Os tons não combinam: as duas ficam pouco tempo juntas.';
   if (unsure) return 'Não tenho certeza da batida de uma delas: preste atenção na hora da troca.';
   return '';
 }

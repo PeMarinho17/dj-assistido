@@ -227,7 +227,7 @@ export function createAutoDjView(autoDj, root, helpers) {
     return {
       plan,
       reason: `${whyThisSong(match, Boolean(autoDj.chosenId))} ${howItEnters(plan)} ${voiceWords(plan)}`.trim(),
-      warning: matchWarning(match, unsure),
+      warning: matchWarning(match, unsure, plan.tune),
       why: describe(plan),
     };
   }

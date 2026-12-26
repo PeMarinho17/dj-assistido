@@ -6,6 +6,7 @@
 //   from/to: EQ (dB) e filtro (−1 a 1) de cada canal
 //   level: { from, to } volume de cada canal (0 a 1), quando a receita precisa
 //          dos dois cheios ao mesmo tempo; sem ele, vale a curva do crossfader
+//   from.chop: 1 enquanto a voz da que sai está picotada (ver voice-chop.js)
 //   echo / reverb: quanto da que sai vai para o eco / reverb (0 a 1)
 //   from/to .beat e .voice: volume da batida (tudo menos a voz) e da voz, quando
 //          a voz do trecho já foi separada (p.stems, ver transition-voices.js).
@@ -15,7 +16,8 @@
 // Tipos:
 //   MISTURAS (as duas tocam juntas, no mesmo BPM): blend, bassSwap, filter e as
 //          duas que só existem com a voz separada: acapella e tease
-//   CORTES (a nova entra de uma vez num começo de frase): echo, roll, brake, reverb, cut
+//   CORTES (a nova entra de uma vez num começo de frase): echo, roll, brake, reverb, cut e
+//          chop (só com a voz separada)
 //   Nos cortes, "anchor" é o tempo do corte; antes dele vem a preparação.
 //
 // Como soar natural (e não "de computador"):
@@ -34,6 +36,7 @@
 
 import { KILL_DB } from './channel-strip.js';
 import { MIX_LIMIT } from './compatibility.js';
+import { shiftWords } from './voice-key.js';
 
 const DROP_GAP_BEATS = 1;     // vazio de grave antes do drop
 const SOFT_STEP = 0.25;       // troca de grave: um quarto de tempo
@@ -145,7 +148,9 @@ export const STYLES = {
     label: 'Voz por cima',
     kind: 'mix',
     needsVoice: true,
-    describe: (p) => `a batida troca ${swapPlace(p)} e a voz da que sai canta mais ${VOICE_TAIL_BEATS} tempos em cima da nova, até sair no eco`,
+    describe: (p) => `a batida troca ${swapPlace(p)} e a voz da que sai canta mais ${VOICE_TAIL_BEATS} tempos em cima da nova, até sair no eco${tunePlace(p)}`,
+    // Enquanto só a voz soa neste lado, ela pode ser afinada (ver voice-key.js).
+    tunes: { side: 'from', beats: (p) => [p.swapBeat, p.lengthBeats] },
     state(b, p, base) {
       const m = mixBase(b, { ...p, fromSings: true }, base);
       const L = p.lengthBeats;
@@ -166,7 +171,8 @@ export const STYLES = {
     label: 'Voz na frente',
     kind: 'mix',
     needsVoice: true,
-    describe: (p) => `a voz da nova canta ${p.swapBeat} tempos em cima da batida da que sai, e a batida dela entra ${swapPlace(p)}`,
+    describe: (p) => `a voz da nova canta ${p.swapBeat} tempos em cima da batida da que sai, e a batida dela entra ${swapPlace(p)}${tunePlace(p)}`,
+    tunes: { side: 'to', beats: (p) => [0, p.swapBeat - SOFT_STEP / 2] },
     state(b, p, base) {
       const m = mixBase(b, p, base);
       return {
@@ -277,6 +283,40 @@ export const STYLES = {
     },
   },
 
+  // Uma sílaba da voz repetida no ritmo do funk, cada vez mais rápido, até a nova cair.
+  chop: {
+    label: 'Picote de voz',
+    kind: 'cut',
+    anchor: 8,
+    tail: 4,
+    needsVoice: true,
+    describe: (p) => `uma sílaba da voz da que sai repete no ritmo por 8 tempos, a batida some no final e a nova entra ${swapPlace(p)}`,
+    // [começo, tamanho, volume] em batidas. Primeiro o balanço do tamborzão, depois
+    // dobra a velocidade duas vezes; ¼ de tempo de silêncio antes do 1.
+    chops: [
+      [0, 0.6, 0.8], [0.75, 0.6, 0.7], [1.5, 0.45, 0.8], [2, 0.6, 0.8], [2.75, 0.6, 0.7], [3.5, 0.45, 0.8],
+      ...[4, 4.5, 5, 5.5].map((b) => [b, 0.42, 0.85]),
+      ...[6, 6.25, 6.5, 6.75, 7, 7.25, 7.5].map((b) => [b, 0.22, 1]),
+    ],
+    state(b, p, base) {
+      const cut = p.anchor;
+      return {
+        xf: step(b, cut, 0, 1),
+        from: {
+          ...base,
+          low: ease(b, cut - 2, base.low, KILL_DB),
+          filter: ramp(b, cut - 4, cut, base.filter, Math.max(base.filter, 0.4)),
+          beat: ease(b, cut - 2, 1, 0),
+          voice: ramp(b, 0, STEP_WIDTH, 1, 0),
+          chop: b < cut ? 1 : 0,
+        },
+        to: neutral(),
+        echo: b < cut ? ramp(b, cut - 1.5, cut - 0.25, 0, 0.45) : 0,
+        reverb: b < cut ? ramp(b, cut - 2, cut, 0, 0.2) : 0,
+      };
+    },
+  },
+
   // Sem beatgrid não dá para nada no tempo: só um fade de 4 s.
   fade: {
     label: 'Fade simples',
@@ -291,24 +331,26 @@ export const STYLES = {
 // Jeito das trocas, do Modo Fácil: só inclina a escolha, não proíbe nada.
 export const FEELS = [
   { id: 'soft', label: 'Suaves', hint: 'mais misturas longas, quase nenhum truque',
-    weights: { blend: 1.3, acapella: 0.9, tease: 0.9, cut: 0.5, roll: 0.4, brake: 0.3 } },
+    weights: { blend: 1.3, acapella: 0.9, tease: 0.9, cut: 0.5, chop: 0.4, roll: 0.4, brake: 0.3 } },
   { id: 'normal', label: 'Equilibradas', hint: 'mistura quando dá, efeito de vez em quando', weights: {} },
   { id: 'bold', label: 'Marcantes', hint: 'mais cortes, ecos e viradas',
-    weights: { blend: 0.6, bassSwap: 0.8, filter: 0.9, acapella: 1.3, tease: 1.3, echo: 1.6, reverb: 1.6, brake: 1.8, cut: 2, roll: 2.2 } },
+    weights: { blend: 0.6, bassSwap: 0.8, filter: 0.9, acapella: 1.3, tease: 1.3, echo: 1.6, reverb: 1.6, brake: 1.8, cut: 2, chop: 1.8, roll: 2.2 } },
 ];
 export const feelWeight = (feel, style) => FEELS.find((f) => f.id === feel)?.weights[style] ?? 1;
 
-export const STYLE_IDS = ['blend', 'bassSwap', 'filter', 'acapella', 'tease', 'echo', 'roll', 'brake', 'reverb', 'cut'];
+export const STYLE_IDS = ['blend', 'bassSwap', 'filter', 'acapella', 'tease', 'echo', 'roll', 'brake', 'reverb', 'cut', 'chop'];
 
 // Dá nota (0 a 1) para cada técnica neste contexto e explica o porquê.
 // ctx: { gap (|velocidade − 1|), hasGrids, keyLabel, energyDelta, hasDrop,
-//        outroBeats, introBeats, stems (dá para contar com a voz separada?) }
+//        outroBeats, introBeats, stems (dá para contar com a voz separada?),
+//        canTune (tons que chocam, mas afinando a voz combina?) }
 // history: estilos usados por último (o mais recente primeiro) — para variar.
 // weightOf(id): gosto aprendido com os 👍/👎 (ver taste.js).
 export function rankStyles(ctx, history = [], weightOf = () => 1) {
   const canSync = ctx.hasGrids && ctx.gap <= MIX_LIMIT;
   const harmonic = ['mesmo tom', 'tom relativo', 'tom vizinho', 'tom diagonal'].includes(ctx.keyLabel);
   const clash = ctx.keyLabel === 'tom choca';
+  const sour = clash && !ctx.canTune;   // nem afinando a voz combina
   const dE = ctx.energyDelta ?? 0;
   const roomy = (ctx.outroBeats ?? 0) >= 32 && (ctx.introBeats ?? 0) >= 32;
   const pct = `${Math.round(ctx.gap * 100)}%`;
@@ -331,12 +373,12 @@ export function rankStyles(ctx, history = [], weightOf = () => 1) {
       : [0, 'BPMs muito diferentes para misturar'],
     // Se alguém canta mesmo na hora certa, quem vê é o planejador (optionsFor).
     acapella: canSync && ctx.stems
-      ? [clash ? 0.2 : harmonic ? 1 : 0.85, clash ? 'os tons chocam: a voz ia desafinar'
-        : 'a que sai está cantando: a voz dela segura a pista em cima da batida nova']
+      ? [sour ? 0.2 : harmonic ? 1 : clash ? 0.95 : 0.85, sour ? 'os tons chocam: a voz ia desafinar'
+        : clash ? 'os tons chocam, mas a voz da que sai é afinada para o tom da nova' : 'a que sai está cantando: a voz dela segura a pista em cima da batida nova']
       : [0, 'precisa do mesmo BPM e da voz separada'],
     tease: canSync && ctx.stems
-      ? [clash ? 0.2 : harmonic ? 0.98 : 0.85, clash ? 'os tons chocam: a voz ia desafinar'
-        : 'a nova começa cantando: a voz dela apresenta a música antes da batida']
+      ? [sour ? 0.2 : harmonic ? 0.98 : clash ? 0.92 : 0.85, sour ? 'os tons chocam: a voz ia desafinar'
+        : clash ? 'os tons chocam, mas a voz da nova é afinada para o tom da que sai' : 'a nova começa cantando: a voz dela apresenta a música antes da batida']
       : [0, 'precisa do mesmo BPM e da voz separada'],
     echo: !canSync ? [0.95, `o BPM muda ${pct}: o eco segura o clima enquanto a nova entra no tempo dela`]
       : dE <= -2 ? [0.6, 'a energia desce: o eco deixa a música ir embora devagar'] : [0.3, 'eco para variar'],
@@ -349,6 +391,10 @@ export function rankStyles(ctx, history = [], weightOf = () => 1) {
       : !canSync ? [0.75, `o BPM muda ${pct}: o reverb esconde a troca de tempo`] : [0.2, 'reverb para variar'],
     cut: !canSync ? [ctx.hasDrop ? 0.9 : 0.7, `o BPM muda ${pct}: corte limpo no fim da frase`]
       : ctx.hasDrop && dE >= 2 ? [0.6, 'a energia sobe muito: corte limpo direto no drop'] : [0.3, 'corte limpo para variar'],
+    chop: !ctx.stems ? [0, 'precisa da voz separada']
+      : !ctx.hasDrop ? [0.3, 'picote de voz para variar']
+        : !canSync ? [0.9, `o BPM muda ${pct}: a voz picotada segura a pista até a nova cair`]
+          : dE >= 1 ? [0.75, 'a energia sobe: a voz picotada cria tensão para o drop da nova'] : [0.55, 'picote de voz para variar'],
   };
 
   return STYLE_IDS
@@ -358,7 +404,7 @@ export function rankStyles(ctx, history = [], weightOf = () => 1) {
       if (history[0] === id) score *= 0.55;
       else if (history[1] === id) score *= 0.8;
       score *= weightOf(id);
-      return { id, score, reason, possible: STYLES[id].kind === 'cut' || (canSync && (!STYLES[id].needsVoice || Boolean(ctx.stems))) };
+      return { id, score, reason, possible: (STYLES[id].kind === 'cut' || canSync) && (!STYLES[id].needsVoice || Boolean(ctx.stems)) };
     })
     .sort((a, b) => b.score - a.score);
 }
@@ -373,6 +419,7 @@ export function ramp(b, b0, b1, v0, v1) {
 
 const swapPlace = (p) => (p.dropLanding ? 'no drop da nova' : p.buildBeats ? beforeDrop(p) : 'no 1 da frase');
 const voicePlace = (p) => (p.stems && p.fromSings ? ', e a voz passa de uma para a outra junto, com eco' : '');
+const tunePlace = (p) => { const words = shiftWords(p.tune); return words && `; ${words}`; };
 const beforeDrop = (p) => `${p.buildBeats} tempos antes do drop da nova (ele cai sozinho)`;
 
 // Fader: curva de potência constante (sobe rápido e assenta; desce sem degrau).

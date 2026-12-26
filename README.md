@@ -77,8 +77,9 @@ Abra http://localhost:8000
 | `js/ask.js` | Janelinha que pede um nome |
 | `css/library.css` | Visual da biblioteca e da ficha |
 | `js/auto-dj-plan.js` | Contas do Auto DJ: quanto tocar de cada música e onde sair |
-| `js/transition-styles.js` | As 10 técnicas de transição (receitas tempo a tempo) e a escolha pelo contexto |
+| `js/transition-styles.js` | As 11 técnicas de transição (receitas tempo a tempo) e a escolha pelo contexto |
 | `js/transition-voices.js` | Prepara a voz separada do trecho da troca e mede se tem alguém cantando |
+| `js/voice-key.js`, `js/voice-chop.js` | Quanto afinar a voz para combinar com a outra; picote de voz |
 | `js/transition-planner.js` | Planeja a transição: qual técnica, quando, de onde a nova entra (casando o drop) |
 | `js/transition-performer.js` | Executa a técnica no motor de áudio (curvas de crossfader, EQ, filtro, eco, roll, freio) |
 | `js/send-fx.js` | Eco e reverb que continuam soando depois do corte ("rabo" do echo out) |
@@ -227,6 +228,7 @@ internet. Se esquecer, o `npm test` avisa.
 | Freio de vinil | raro: troca de clima |
 | Lavagem de reverb | energia descendo bastante |
 | Corte no 1 | BPM muito diferente |
+| Picote de voz | nova com drop: uma sílaba da voz repete no ritmo por 8 tempos e a nova cai |
 
 Com até 8% de diferença as duas se encontram no meio: a que toca anda metade do
 caminho, devagar, antes da troca. Antes de cada transição o app **ensaia** as opções
@@ -242,6 +244,10 @@ Todas mexem em mais de uma coisa ao mesmo tempo (receitas em `transition-styles.
 A voz do trecho da troca é separada antes, com calma (`transition-voices.js`). Não ficou
 pronta, ou ninguém canta ali? A técnica acontece igual, só com grave, filtro, volume e
 efeito. Dá para desligar em Auto DJ → Ajustes finos → Voz separada nas trocas (gasta menos bateria).
+
+**Voz afinada** (`voice-key.js`): na Voz por cima e na Voz na frente, se os tons chocam, a voz
+sobe ou desce até 2 semitons para combinar com a batida da outra. Só acontece quando o app
+tem certeza do tom das duas; em muito funk ele não tem, e aí não mexe.
 
 Ele evita repetir a mesma técnica seguida. Referências: [Native Instruments](https://blog.native-instruments.com/dj-transitions/),
 [Digital DJ Tips](https://www.digitaldjtips.com/the-only-five-dj-transitions-youll-ever-need/),

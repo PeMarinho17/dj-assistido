@@ -5,7 +5,7 @@
 // curvas de uma vez (setValueCurveAtTime): crossfader, EQ e filtro dos dois
 // canais, volume da batida e da voz, envio de eco e de reverb. Fica preciso mesmo
 // se a tela travar.
-// Loop roll e freio são agendados à parte (mexem na fonte do som).
+// Loop roll, freio e picote de voz são agendados à parte (mexem na fonte do som).
 //
 // Mesma "cara" do AutoTransition: start, cancel, isRunning, isWaiting…
 
@@ -13,6 +13,7 @@ import { equalPowerGains } from './crossfader.js';
 import { filterFrequencies } from './channel-strip.js';
 import { STEM_LEVELS, createStemSource } from './stem-source.js';
 import { STYLES } from './transition-styles.js';
+import { pickSyllable, scheduleChops } from './voice-chop.js';
 
 const SAMPLE_SECONDS = 0.01;
 const MAX_POINTS = 8192;
@@ -70,6 +71,11 @@ export class TransitionPerformer {
     const extraSources = [];
     if (style.rolls) extraSources.push(...this.#scheduleRoll(plan, style.rolls, from));
     if (style.brake) this.#scheduleBrake(plan, style.brake, from);
+    if (style.chops) extraSources.push(...this.#scheduleChops(plan, style.chops, from));
+    if (plan.tune) {
+      const [start, end] = style.tunes.beats(plan).map((b) => plan.startTime + b * plan.beatClock);
+      (style.tunes.side === 'from' ? from : to).tuneBetween(plan.tune, start, end);
+    }
 
     this.current = { plan, from, to, stateAt, base, fx, extraSources, xfToPosition };
     this.lastEntry = { track: to.waveform, label: style.label };
@@ -89,6 +95,7 @@ export class TransitionPerformer {
     to.strip.cancelAutomation();
     fx.close();
     for (const source of extraSources) stopQuietly(source);
+    for (const deck of [from, to]) deck.clearTuning();
     if (from.source) {
       from.source.playbackRate.cancelScheduledValues(this.ctx.currentTime);
       from.source.playbackRate.setValueAtTime(from.rate, this.ctx.currentTime);
@@ -115,6 +122,7 @@ export class TransitionPerformer {
     this.crossfader.finishRamp();
     for (const source of extraSources) stopQuietly(source);
     from.stop();
+    for (const deck of [from, to]) deck.clearTuning();
     if (plan.stems) { from.releaseStems(); to.releaseStems(); }
     from.strip.cancelAutomation();
     to.strip.cancelAutomation();
@@ -208,6 +216,19 @@ export class TransitionPerformer {
     });
   }
 
+  // Picote: uma sílaba da voz deste trecho, repetida no ritmo (voice-chop.js).
+  #scheduleChops(plan, hits, from) {
+    const longest = Math.max(...hits.map(([, size]) => size)) * plan.period;
+    const syllable = pickSyllable(from.voiceTrack, plan.musicStart, plan.outPoint, longest);
+    if (!syllable) return [];
+    return scheduleChops(this.ctx, from.voiceTrack, syllable, hits, {
+      clock: (b) => plan.startTime + b * plan.beatClock,
+      rate: from.rate,
+      loudness: this.voices.loudnessOf(from),
+      destination: from.sourceInput,
+    });
+  }
+
   // Freio de vinil: a velocidade cai até quase zero (o tom despenca junto).
   #scheduleBrake(plan, [b0, b1], from) {
     if (!from.source) return;
@@ -235,7 +256,8 @@ function restartAfterRoll(from, plan, now) {
 }
 
 // Cancelou no meio: fica no jeito mais parecido com o que está soando.
-function nearestStem({ beat = 1, voice = 1 }) {
+function nearestStem({ beat = 1, voice = 1, chop = 0 }) {
+  if (chop) return 'full';
   return beat < 0.5 && voice > 0.5 ? 'voice' : voice < 0.5 && beat > 0.5 ? 'base' : 'full';
 }
 

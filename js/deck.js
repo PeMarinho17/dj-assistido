@@ -42,6 +42,7 @@ export class Deck {
     this.stem = 'full';          // 'full', 'voice' (só voz) ou 'base' (sem voz)
     this.voiceTrack = null;      // a voz separada (ver voice-maker.js)
     this.voiceCover = null;      // que trecho dela já está pronto: { from, to, done }
+    this.voiceTuning = null;     // voz afinada por uns segundos: { ratio, start, end } (ver tuneBetween)
     this.stemsAutomated = false; // uma transição está mexendo em música e voz?
     this.input.connect(this.strip.input);
     this.strip.output.connect(this.preFader);
@@ -128,7 +129,27 @@ export class Deck {
   #updateKeylock() {
     if (!this.keylockNode) return;
     const pitch = this.keylock ? 1 / this.#playbackRate : 1;
-    this.keylockNode.parameters.get('pitch').setValueAtTime(pitch, this.ctx.currentTime);
+    const param = this.keylockNode.parameters.get('pitch');
+    const now = this.ctx.currentTime;
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(pitch, now);
+    if (!this.voiceTuning || now >= this.voiceTuning.end) return;
+    const { ratio, start, end } = this.voiceTuning;
+    param.setValueAtTime(pitch * ratio, Math.max(now, start));
+    param.setValueAtTime(pitch, end);
+  }
+
+  // Sobe ou desce o tom deste deck só entre dois instantes. As transições usam
+  // enquanto ele toca SÓ a voz, para ela combinar com a batida do outro.
+  tuneBetween(semitones, start, end) {
+    this.voiceTuning = { ratio: 2 ** (semitones / 12), start, end };
+    this.#updateKeylock();
+  }
+
+  clearTuning() {
+    if (!this.voiceTuning) return;
+    this.voiceTuning = null;
+    this.#updateKeylock();
   }
 
   get isLoaded() { return this.buffer !== null; }
@@ -390,6 +411,7 @@ export class Deck {
   #dropVoice() {
     this.voiceTrack = null;
     this.voiceCover = null;
+    this.clearTuning();
     this.stemsAutomated = false;
     this.stem = 'full';
     this.#applyStem();

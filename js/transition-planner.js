@@ -23,7 +23,8 @@ import { MIX_LIMIT } from './compatibility.js';
 import { isSteadyBeat } from './groove.js';
 import { isBusy, rehearse, singingShare, voicesTogether } from './rehearsal.js';
 import { STYLES, VOICE_TAIL_BEATS, rankStyles } from './transition-styles.js';
-import { syncRate } from './tempo-sync.js';
+import { semitones, syncRate } from './tempo-sync.js';
+import { voiceShift } from './voice-key.js';
 import { voiceParts } from './transition-voices.js';
 
 const LEAD_SECONDS = 0.5;
@@ -41,6 +42,7 @@ const COST = { early: 0.03, late: 0.05, shorter: 0.05, quick: 0.15, noDrop: 0.12
 const BUILD_BEATS = [16, 32, 8, 4];   // espera entre a troca e o drop da nova (batida quebrada)
 const BUILD_MIXES = [16, 32, 8];   // tempos juntas antes disso: a voz da nova sobre a batida da outra
 const SINGS_SOLO = 0.6;        // para a voz segurar sozinha, tem que cantar em 60% do trecho
+const SINGS_CHOP = 0.35;       // para picotar basta uma sílaba boa
 const SINGS_A_BIT = 0.1;       // menos que isto a que sai não canta: a voz da nova já pode aparecer
 const CLOSE_ENOUGH = 0.5;      // técnicas com menos de metade da nota da melhor nem são ensaiadas
 
@@ -67,6 +69,10 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
   const gap = immediate || !from.bpm || !to.bpm ? Math.abs(rate - 1) : Math.abs(syncRate(from.bpm, to.bpm) - 1);
   const tooFast = immediate && gap > HURRY_LIMIT;
 
+  // Quanto afinar a voz de uma para cantar sobre a batida da outra (voice-key.js).
+  const tune = tunings(from, to, fromSummary, toSummary, rate);
+  const clash = keyLabel === 'tom choca';
+
   const ranking = rankStyles({
     gap: tooFast ? MIX_LIMIT + gap : gap,
     hasGrids: Boolean(to.grid),
@@ -75,14 +81,16 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
     hasDrop: drop != null,
     outroBeats: mixOut != null ? (from.duration - mixOut) / period : 0,
     introBeats: drop != null ? drop / to.grid.period : 0,
+    canTune: tune.from != null && tune.to != null,
     stems: Boolean(hasVoice),   // se ela serve em cada ponto, quem vê é withVoice
   }, history, styleWeight).filter((option) => option.possible);
 
   const forced = forcedStyle && ranking.find((option) => option.id === forcedStyle);
-  const context = { from, to, position, rate, drop, steady, mixOut, immediate, energyDelta, hasVoice, voiceHeard, clash: keyLabel === 'tom choca' };
+  const context = { from, to, position, rate, drop, steady, mixOut, immediate, energyDelta, hasVoice, voiceHeard, clash };
   const choice = (forced && rehearseAll([forced], context)) ?? rehearseAll(ranking, context);
   const style = STYLES[choice.id];
-  const { anchor, outPoint, toOffset, swapBeat, lengthBeats, dropLanding, buildBeats = 0, busy, clash, stems, fromSings } = choice.option;
+  const { anchor, outPoint, toOffset, swapBeat, lengthBeats, dropLanding, buildBeats = 0, busy, stems, fromSings } = choice.option;
+  const shift = style.tunes ? tune[style.tunes.side] ?? 0 : 0;
   const toStartBeat = anchor;
   const toRate = style.kind === 'mix' ? rate : 1;   // no corte ela entra sozinha: velocidade (e tom) original
 
@@ -94,7 +102,7 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
     label: style.label,
     kind: style.kind,
     reason: choice.id === forcedStyle ? 'escolhida por você'
-      : forcedStyle ? `${STYLES[forcedStyle].label} não dá aqui (${STYLES[forcedStyle].needsVoice ? 'precisa do mesmo BPM, da voz separada e de alguém cantando na hora certa' : 'BPM muito diferente para misturar'}), então: ${choice.reason}`
+      : forcedStyle ? `${STYLES[forcedStyle].label} não dá aqui (${STYLES[forcedStyle].needsVoice ? `precisa ${STYLES[forcedStyle].kind === 'mix' ? 'do mesmo BPM, ' : ''}da voz separada e de alguém cantando na hora certa` : 'BPM muito diferente para misturar'}), então: ${choice.reason}`
         : choice.reason,
     alternatives: ranking.filter((o) => o.id !== choice.id).slice(0, 2).map((o) => STYLES[o.id].label),
     anchor,
@@ -117,15 +125,24 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
     buildBeats,              // tempos entre a troca e o drop da nova (0 = não se aplica)
     busy,
     clash,
+    tune: shift,             // semitons da voz enquanto ela canta sobre a outra
     stems,                   // usa a voz separada?
     fromSings,               // a que sai está cantando na hora da troca?
     voiceParts: choice.option.voiceParts,
     voices: voicesTogether(from, to, choice.option, choice.option.fold),   // tempos com voz nas duas (null = não sei)
     quality: choice.quality,   // nota do ensaio (0 a 1)
     onPhrase: true,
-    describe: style.describe({ lengthBeats, swapBeat, dropLanding, buildBeats, stems, fromSings })
+    describe: style.describe({ lengthBeats, swapBeat, dropLanding, buildBeats, stems, fromSings, tune: shift })
       + (style.kind === 'cut' && buildBeats ? `, ${buildBeats} tempos antes do drop dela` : ''),
   };
+}
+
+// Semitons para a voz da que sai (from) e para a da nova (to). null = não dá.
+function tunings(from, to, fromSummary, toSummary, rate) {
+  if (!from.keylockNode || !to.keylockNode) return { from: null, to: null };   // navegador sem o processador
+  const out = { key: fromSummary?.keyOut ?? fromSummary?.key, semitones: from.keylock ? 0 : semitones(from.rate) };
+  const into = { key: toSummary?.keyIn ?? toSummary?.key, semitones: to.keylock ? 0 : semitones(rate) };
+  return { from: voiceShift(out, into), to: voiceShift(into, out) };
 }
 
 function planFade(from, to, summary, now, immediate) {
@@ -188,7 +205,8 @@ function optionsFor(id, context) {
     if (style.kind === 'cut') {
       const fold = to.bpm && from.currentBpm ? to.bpm / from.currentBpm : 1;
       const lengthBeats = anchor + style.tail;
-      if (drop != null && !steady) {
+      // (No picote a preparação é ele mesmo: a nova já pode cair no drop.)
+      if (drop != null && !steady && !style.needsVoice) {
         for (const build of builds(to, drop)) add({ toOffset: build.time, dropLanding: false, buildBeats: build.beats, lengthBeats, fold }, build.cost);
         continue;
       }
@@ -254,12 +272,13 @@ function withVoice(option, { from, to, hasVoice, voiceHeard }) {
     const share = singing(from, swapTime, swapTime + VOICE_TAIL_BEATS * period);
     if (share == null || share < SINGS_SOLO) return null;
   }
+  if (option.style === 'chop' && (sings(option.anchor) ?? 0) < SINGS_CHOP) return null;
   if (option.style === 'tease') {
     const share = singing(to, option.toOffset, option.toOffset + option.swapBeat * option.fold * to.grid.period);
     if (share == null || share < SINGS_SOLO) return null;
   }
   // Não sei onde tem voz? Na mistura, conta que tem; no corte, não arrisca o vazio.
-  const fromSings = kind === 'cut' ? (sings(2) ?? 0) >= SINGS_SOLO : (sings(Math.min(16, option.swapBeat)) ?? 1) >= SINGS_A_BIT;
+  const fromSings = option.style === 'chop' || (kind === 'cut' ? (sings(2) ?? 0) >= SINGS_SOLO : (sings(Math.min(16, option.swapBeat)) ?? 1) >= SINGS_A_BIT);
   return { ...option, stems, fromSings, voiceParts: parts, busy: false };
 }
 
