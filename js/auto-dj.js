@@ -30,11 +30,13 @@ import { feelWeight } from './transition-styles.js';
 const SCHEDULE_AHEAD_SECONDS = 12;  // agenda a transição só perto da hora (dá para mudar de ideia)
 const GLIDE_STOP_SECONDS = 14;      // perto da transição a velocidade para de mudar
 const ENERGIES_KEPT = 8;            // quantas músicas passadas a tela mostra no gráfico de energia
+const LAST_CALL_SECONDS = 4;        // a voz separada não ficou pronta até aqui? Vai sem ela
 const MEET_SECONDS = 80;            // a partir daqui, anda até o ponto de encontro com a próxima
 
 export class AutoDj {
   // env: { ctx, decks: [A, B], crossfader, performer, library,
-  //        loadIntoDeck(entry, label), entryIdOf(label), reference(), onMessage(text), taste, memory }
+  //        loadIntoDeck(entry, label), entryIdOf(label), reference(), onMessage(text), taste, memory,
+  //        voices (a voz separada nas trocas, ver transition-voices.js) }
   constructor(env) {
     this.env = env;
     this.enabled = false;
@@ -292,6 +294,11 @@ export class AutoDj {
     this.#repick();
   }
 
+  setVoices(on) {
+    this.env.voices.setEnabled(on);
+    this.#cancelWaiting();
+  }
+
   setLength(id) {
     this.length = id;
     this.#cancelWaiting();
@@ -371,7 +378,10 @@ export class AutoDj {
 
     const summaries = this.#summaries(next);
     const match = compatibility(this.env.reference(), summaries.to, this.wanted());
-    const plan = planStyled(this.current, next, summaries.from, summaries.to, ctx.currentTime, {
+    const { voices } = this.env;
+    const planWith = (hasVoice) => planStyled(this.current, next, summaries.from, summaries.to, ctx.currentTime, {
+      hasVoice,
+      voiceHeard: voices?.heard,
       immediate: this.skipRequested,
       history: this.history,
       forcedStyle: this.styleChoice === 'auto' ? null : this.styleChoice,
@@ -379,11 +389,18 @@ export class AutoDj {
       exitAt: exitTime(summaries.from, this.enteredAt, this.length),
       styleWeight: (id) => (this.env.taste?.styleWeight(id) ?? 1) * feelWeight(this.feel, id),
     });
+    // Conta com a voz separada e já manda preparar o trecho. Pulou, ou a hora
+    // chegou antes de ela ficar pronta: só vale o que já existe.
+    let plan = planWith(this.skipRequested ? voices?.ready : voices?.hope);
+    const isReady = !plan.stems || voices.isReady(plan, this.current, next);
+    if (!isReady) voices.prepare(plan, this.current, next);
+    const isLastCall = plan.startTime - ctx.currentTime < LAST_CALL_SECONDS;
+    if (!isReady && isLastCall) plan = planWith(voices.ready);
     plan.report = { match, change: plan.toRate - 1 };
     this.preview = { ...plan, name: next.name };
     this.#glide(plan.startTime - ctx.currentTime, plan.kind === 'mix' ? meetingRate(this.current.bpm, next.bpm) : 1);
     if (this.held) return;
-    if (!this.skipRequested && plan.startTime - ctx.currentTime > SCHEDULE_AHEAD_SECONDS) return;
+    if (!this.skipRequested && plan.startTime - ctx.currentTime > (isReady || isLastCall ? SCHEDULE_AHEAD_SECONDS : 0)) return;
 
     const target = next === this.env.decks[1] ? 1 : 0;
     // Na hora H: "ouve" as duas e acerta a entrada (bumbo com bumbo).

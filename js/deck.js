@@ -42,6 +42,7 @@ export class Deck {
     this.stem = 'full';          // 'full', 'voice' (só voz) ou 'base' (sem voz)
     this.voiceTrack = null;      // a voz separada (ver voice-maker.js)
     this.voiceCover = null;      // que trecho dela já está pronto: { from, to, done }
+    this.stemsAutomated = false; // uma transição está mexendo em música e voz?
     this.input.connect(this.strip.input);
     this.strip.output.connect(this.preFader);
     this.preFader.connect(this.output);
@@ -360,9 +361,28 @@ export class Deck {
     this.#applyStem();
   }
 
+  // A voz deste ponto da música já está separada?
+  get hasVoiceHere() {
+    return Boolean(this.voiceTrack) && (this.voiceCover.done || (this.position >= this.voiceCover.from && this.position < this.voiceCover.to));
+  }
+
+  // Na transição, quem manda nestes dois volumes é a receita (transition-performer.js).
+  automateStems(full, voice, start, duration) {
+    this.stemsAutomated = true;
+    for (const [param, curve] of [[this.fullGain.gain, full], [this.voiceGain.gain, voice]]) {
+      param.cancelScheduledValues(this.ctx.currentTime);
+      param.setValueCurveAtTime(curve, start, duration);
+    }
+  }
+
+  releaseStems(stem = 'full') {
+    this.stemsAutomated = false;
+    this.setStem(stem);
+  }
+
   #applyStem() {
-    const covered = this.voiceTrack && (this.voiceCover.done || (this.position >= this.voiceCover.from && this.position < this.voiceCover.to));
-    const [full, voice] = STEM_LEVELS[covered ? this.stem : 'full'];
+    if (this.stemsAutomated) return;
+    const [full, voice] = STEM_LEVELS[this.hasVoiceHere ? this.stem : 'full'];
     smoothSetParam(this.fullGain.gain, full, this.ctx);
     smoothSetParam(this.voiceGain.gain, voice, this.ctx);
   }
@@ -370,6 +390,7 @@ export class Deck {
   #dropVoice() {
     this.voiceTrack = null;
     this.voiceCover = null;
+    this.stemsAutomated = false;
     this.stem = 'full';
     this.#applyStem();
   }

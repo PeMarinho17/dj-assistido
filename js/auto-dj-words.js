@@ -26,6 +26,8 @@ export function howItEnters(plan) {
     case 'blend': return `A nova sobe devagar por ${together} s, até assumir.`;
     case 'bassSwap': return `As duas tocam juntas por ${together} s; aí o grave passa para a nova.`;
     case 'filter': return `A nova vai abrindo por cima durante ${together} s, até assumir.`;
+    case 'acapella': return 'A batida da nova entra e a voz da de agora continua cantando por cima.';
+    case 'tease': return `A voz da nova aparece em cima da batida de agora; ${together} s depois, a batida dela entra.`;
     case 'echo': return 'A de agora vai embora no eco e a nova entra de uma vez.';
     case 'reverb': return 'A de agora se desmancha no reverb e a nova entra.';
     case 'roll': return 'A de agora repete cada vez mais rápido e a nova entra.';
@@ -37,6 +39,8 @@ export function howItEnters(plan) {
 
 // As vozes na troca. '' enquanto o app não sabe onde tem voz.
 export function voiceWords(plan) {
+  if (plan.stems && plan.kind === 'mix' && !['acapella', 'tease'].includes(plan.style) && plan.fromSings) return 'A voz passa de uma para a outra, uma de cada vez.';
+  if (plan.stems && plan.kind === 'cut' && plan.fromSings) return 'Antes disso a batida para e a voz fica sozinha.';
   if (plan.voices == null) return '';
   if (plan.voices < 2) return 'Sem duas vozes brigando.';
   return `As duas têm voz juntas por uns ${Math.max(1, Math.round(plan.voices * plan.beatClock))} s.`;

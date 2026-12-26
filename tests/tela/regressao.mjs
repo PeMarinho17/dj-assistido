@@ -752,6 +752,68 @@ await test('quatro decks: C e D tocam no lado certo, trocam de painel e saem da 
   check(await page.locator('#deck-a').isVisible() && await page.locator('.waves canvas:visible').count() === 2, 'voltou a dois');
   await context.close();
 });
+await test('voz nas transições: uma voz por vez, cancela limpo e termina inteira', async () => {
+  const { context, page } = await openApp();
+  await page.setInputFiles('#deck-a .file-input', SONGS[0]);
+  await page.setInputFiles('#deck-b .file-input', SONGS[1]);
+  await page.waitForFunction(() => dj.deckA.grid && dj.deckB.grid && !dj.deckA.isLoading && !dj.deckB.isLoading, null, { timeout: 20000 });
+  // "Voz" de mentira, já pronta: aqui o que se testa é a transição, não a rede.
+  await page.evaluate(() => {
+    dj.transitionVoices.maker.prepare = () => {};
+    for (const deck of [dj.deckA, dj.deckB]) {
+      const { buffer } = deck;
+      const track = dj.ctx.createBuffer(1, buffer.length, buffer.sampleRate);
+      track.getChannelData(0).set(buffer.getChannelData(0).map((v) => v * 0.5));
+      dj.voiceMaker.byBuffer.set(buffer, { id: 0, track, have: new Set(), count: 1, progress: 1, done: true, error: null });
+    }
+    dj.crossfader.setPosition(0); dj.deckA.seek(20); dj.deckA.play();
+  });
+  const gains = () => page.evaluate(() => [dj.deckA, dj.deckB].map((d) => [d.fullGain.gain.value, d.voiceGain.gain.value]));
+  const start = () => page.evaluate(async () => {
+    const { planStyled } = await import('/js/transition-planner.js');
+    const v = dj.transitionVoices;
+    const plan = planStyled(dj.deckA, dj.deckB, { mixOutTime: 100, energy: 6 }, { dropTime: null, energy: 6 }, dj.ctx.currentTime,
+      { immediate: true, forcedStyle: 'bassSwap', keyLabel: 'mesmo tom', hasVoice: v.ready });
+    dj.performer.start(plan, dj.deckA, dj.deckB, 1);
+    window.plan = plan;
+    return { stems: plan.stems, style: plan.style, fromSings: plan.fromSings };
+  });
+  const until = (beat) => page.waitForFunction((b) => dj.ctx.currentTime > plan.startTime + b * plan.beatClock, beat, { timeout: 60000 });
+  const chosen = await start();
+  check(chosen.stems && chosen.style === 'bassSwap', chosen);
+  await until(4);
+  let [a, b] = await gains();
+  check(near(a[0], 1, 0.02) && near(a[1], chosen.fromSings ? 0 : -1, 0.05), { quando: 'antes da troca, a que sai', a });
+  if (chosen.fromSings) check(near(b[0], 1, 0.02) && near(b[1], -1, 0.05), { quando: 'antes da troca, a nova sem voz', b });
+  await page.evaluate(() => dj.performer.cancel());
+  await page.waitForTimeout(150);
+  check(await page.evaluate(() => !dj.deckA.stemsAutomated && !dj.deckB.stemsAutomated), 'cancelou e a voz ficou presa');
+  // De novo, agora até o fim.
+  await page.evaluate(() => { dj.deckB.stop(); dj.deckB.seek(0); dj.deckB.setStem('full'); dj.crossfader.setPosition(0); dj.deckA.setStem('full'); dj.deckA.seek(20); if (!dj.deckA.isPlaying) dj.deckA.play(); });
+  await start();
+  await page.waitForFunction(() => !dj.performer.isRunning, null, { timeout: 90000 });
+  await page.waitForTimeout(100);
+  [a, b] = await gains();
+  check(near(b[0], 1, 0.01) && near(b[1], 0, 0.01), { quando: 'no fim, a nova inteira', b });
+  check(await page.evaluate(() => dj.deckB.isPlaying && !dj.deckA.isPlaying && dj.deckB.stem === 'full'), 'fim');
+  await context.close();
+});
+await test('voz nas transições: o Auto DJ mistura e o botão desliga', async () => {
+  const { context, page } = await openApp({ mode: 'easy' });
+  await page.setInputFiles('.autodj-empty .autodj-add-input', SONGS);
+  await allReady(page, 3);
+  await page.evaluate(() => { window.asked = 0; dj.voiceMaker.prepare = () => { asked += 1; }; });
+  await page.click('.btn-autodj-toggle');
+  await page.waitForFunction(() => window.asked > 0, null, { timeout: 30000 });
+  await page.click('.autodj-more summary');
+  await page.locator('.autodj-voices button').nth(1).click();
+  await page.waitForTimeout(700);
+  const asked = await page.evaluate(() => window.asked);
+  await page.waitForTimeout(1500);
+  check(await page.evaluate(() => window.asked) === asked, 'desligado e continua separando');
+  check(await page.evaluate(() => !dj.transitionVoices.enabled), 'botão');
+  await context.close();
+});
 await test('só voz e só base: separa, troca, segue junto no pitch, no loop e no pulo', async () => {
   const { context, page } = await openApp();
   await page.setInputFiles('#deck-a .file-input', SONGS[0]);

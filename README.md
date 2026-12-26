@@ -77,7 +77,8 @@ Abra http://localhost:8000
 | `js/ask.js` | Janelinha que pede um nome |
 | `css/library.css` | Visual da biblioteca e da ficha |
 | `js/auto-dj-plan.js` | Contas do Auto DJ: quanto tocar de cada música e onde sair |
-| `js/transition-styles.js` | As 8 técnicas de transição (receitas tempo a tempo) e a escolha pelo contexto |
+| `js/transition-styles.js` | As 10 técnicas de transição (receitas tempo a tempo) e a escolha pelo contexto |
+| `js/transition-voices.js` | Prepara a voz separada do trecho da troca e mede se tem alguém cantando |
 | `js/transition-planner.js` | Planeja a transição: qual técnica, quando, de onde a nova entra (casando o drop) |
 | `js/transition-performer.js` | Executa a técnica no motor de áudio (curvas de crossfader, EQ, filtro, eco, roll, freio) |
 | `js/send-fx.js` | Eco e reverb que continuam soando depois do corte ("rabo" do echo out) |
@@ -219,6 +220,8 @@ internet. Se esquecer, o `npm test` avisa.
 | Mistura longa (fader devagar) | mesmo BPM, tons que combinam, energia parecida |
 | Troca de grave | mesmo BPM (o clássico de clube) |
 | Filtro cruzado | mesmo BPM, tons que chocam ou para variar |
+| Voz por cima | mesmo BPM e a que sai está cantando: a voz dela fica 16 tempos sobre a batida nova |
+| Voz na frente | mesmo BPM e a nova começa cantando: a voz dela chega antes da batida |
 | Eco (echo out) | BPM muito diferente (mais de 8%) |
 | Loop roll | raro: energia subindo, nova com drop |
 | Freio de vinil | raro: troca de clima |
@@ -228,6 +231,17 @@ internet. Se esquecer, o `npm test` avisa.
 Com até 8% de diferença as duas se encontram no meio: a que toca anda metade do
 caminho, devagar, antes da troca. Antes de cada transição o app **ensaia** as opções
 (onde sair, onde entrar, por quanto tempo) e fica com a que vai soar melhor.
+
+Todas mexem em mais de uma coisa ao mesmo tempo (receitas em `transition-styles.js`):
+
+- **Grave**: só uma música tem grave por vez.
+- **Filtro**: sobe na que sai nos 8 tempos antes do drop, para dar tensão.
+- **Voz**: uma de cada vez nas misturas, e a última palavra sai no eco. Nos cortes, a batida some e a voz segura sozinha até a nova entrar.
+- **Eco e reverb**: só no finzinho.
+
+A voz do trecho da troca é separada antes, com calma (`transition-voices.js`). Não ficou
+pronta, ou ninguém canta ali? A técnica acontece igual, só com grave, filtro, volume e
+efeito. Dá para desligar em Auto DJ → Ajustes finos → Voz separada nas trocas (gasta menos bateria).
 
 Ele evita repetir a mesma técnica seguida. Referências: [Native Instruments](https://blog.native-instruments.com/dj-transitions/),
 [Digital DJ Tips](https://www.digitaldjtips.com/the-only-five-dj-transitions-youll-ever-need/),

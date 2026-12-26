@@ -3,13 +3,15 @@
 // A receita da técnica (transition-styles.js) diz como tudo deve estar em
 // cada instante. Aqui a gente "amostra" a receita a cada 10 ms e agenda as
 // curvas de uma vez (setValueCurveAtTime): crossfader, EQ e filtro dos dois
-// canais, envio de eco e de reverb. Fica preciso mesmo se a tela travar.
+// canais, volume da batida e da voz, envio de eco e de reverb. Fica preciso mesmo
+// se a tela travar.
 // Loop roll e freio são agendados à parte (mexem na fonte do som).
 //
 // Mesma "cara" do AutoTransition: start, cancel, isRunning, isWaiting…
 
 import { equalPowerGains } from './crossfader.js';
 import { filterFrequencies } from './channel-strip.js';
+import { STEM_LEVELS, createStemSource } from './stem-source.js';
 import { STYLES } from './transition-styles.js';
 
 const SAMPLE_SECONDS = 0.01;
@@ -20,7 +22,9 @@ const EDGE_SECONDS = 0.004;
 
 export class TransitionPerformer {
   // fxOf(deck) → SendFx do deck (eco / reverb)
-  constructor(ctx, crossfader, fxOf) {
+  // voices → TransitionVoices (a voz separada do trecho da troca)
+  constructor(ctx, crossfader, fxOf, voices = null) {
+    this.voices = voices;
     this.ctx = ctx;
     this.crossfader = crossfader;
     this.fxOf = fxOf;
@@ -53,11 +57,15 @@ export class TransitionPerformer {
     // Eco de ¾ de tempo: o balanço clássico de dub, menos "metralhadora" que ½.
     fx.setEchoTime(plan.beatClock * (plan.style === 'roll' ? 0.5 : 0.75));
 
+    if (plan.stems) this.voices.attach(plan, from, to);
+    // A que sai já estava em "só voz" ou "só base"? A receita parte daí.
+    const stemBase = STEM_LEVELS[from.stem];
     this.#scheduleCurves(plan, stateAt, from, to, fx, xfToPosition);
 
     to.setRate(plan.toRate);
     to.seek(plan.toOffset);
     to.play(plan.toStartTime);
+    if (plan.stems) this.#scheduleStems(plan, stateAt, from, to, stemBase);
 
     const extraSources = [];
     if (style.rolls) extraSources.push(...this.#scheduleRoll(plan, style.rolls, from));
@@ -85,6 +93,9 @@ export class TransitionPerformer {
       from.source.playbackRate.cancelScheduledValues(this.ctx.currentTime);
       from.source.playbackRate.setValueAtTime(from.rate, this.ctx.currentTime);
     }
+    if (plan.stems) for (const [deck, side] of [[from, 'from'], [to, 'to']]) {
+      deck.releaseStems(wasWaiting ? 'full' : nearestStem(stateAt((this.ctx.currentTime - plan.startTime) / plan.beatClock)[side]));
+    }
     if (STYLES[plan.style].rolls) restartAfterRoll(from, plan, this.ctx.currentTime);
     if (wasWaiting) {
       from.strip.apply(base);
@@ -99,11 +110,12 @@ export class TransitionPerformer {
   }
 
   #finish() {
-    const { from, to, fx, extraSources } = this.current;
+    const { plan, from, to, fx, extraSources } = this.current;
     this.timer = null;
     this.crossfader.finishRamp();
     for (const source of extraSources) stopQuietly(source);
     from.stop();
+    if (plan.stems) { from.releaseStems(); to.releaseStems(); }
     from.strip.cancelAutomation();
     to.strip.cancelAutomation();
     from.strip.apply(NEUTRAL);
@@ -152,6 +164,22 @@ export class TransitionPerformer {
     }
   }
 
+  // Batida e voz de cada lado. A voz separada toca junto com a música inteira
+  // (stem-source.js): batida = música − voz, então a voz sai com a diferença.
+  #scheduleStems(plan, stateAt, from, to, [baseFull, baseVoice]) {
+    const points = Math.min(MAX_POINTS, Math.max(2, Math.ceil(plan.duration / SAMPLE_SECONDS) + 1));
+    for (const [side, deck] of [['from', from], ['to', to]]) {
+      const [full, voice] = [new Float32Array(points), new Float32Array(points)];
+      const [beatNow, voiceNow] = side === 'from' ? [baseFull, baseFull + baseVoice] : [1, 1];
+      for (let i = 0; i < points; i++) {
+        const state = stateAt((plan.lengthBeats * i) / (points - 1))[side];
+        full[i] = (state.beat ?? 1) * beatNow;
+        voice[i] = (state.voice ?? 1) * voiceNow - full[i];
+      }
+      if (deck.voiceTrack) deck.automateStems(full, voice, plan.startTime, plan.duration);
+    }
+  }
+
   // Loop roll: a fonte normal para, e entram pedaços em loop cada vez menores,
   // todos começando na mesma batida (o "gaguejar" clássico).
   #scheduleRoll(plan, rolls, from) {
@@ -159,19 +187,21 @@ export class TransitionPerformer {
     const loopStart = plan.musicStart + rolls[0][0] * plan.period;
     if (from.source) from.source.stop(clock(rolls[0][0]));
     return rolls.map(([b0, b1, size]) => {
-      const source = this.ctx.createBufferSource();
-      source.buffer = from.soundingBuffer;
+      // Entra e sai em 4 ms: pedaço cortado a seco estala.
+      const edges = [from.fullGain, from.voiceGain].map((destination) => {
+        const edge = this.ctx.createGain();
+        edge.gain.setValueAtTime(0, clock(b0));
+        edge.gain.linearRampToValueAtTime(1, clock(b0) + EDGE_SECONDS);
+        edge.gain.setValueAtTime(1, clock(b1) - EDGE_SECONDS);
+        edge.gain.linearRampToValueAtTime(0, clock(b1));
+        edge.connect(destination);
+        return edge;
+      });
+      const source = createStemSource(this.ctx, from.buffer, from.voiceTrack, ...edges);
       source.loop = true;
       source.loopStart = loopStart;
       source.loopEnd = loopStart + size * plan.period;
       source.playbackRate.value = from.rate;
-      // Entra e sai em 4 ms: pedaço cortado a seco estala.
-      const edge = this.ctx.createGain();
-      edge.gain.setValueAtTime(0, clock(b0));
-      edge.gain.linearRampToValueAtTime(1, clock(b0) + EDGE_SECONDS);
-      edge.gain.setValueAtTime(1, clock(b1) - EDGE_SECONDS);
-      edge.gain.linearRampToValueAtTime(0, clock(b1));
-      source.connect(edge).connect(from.sourceInput);
       source.start(clock(b0), loopStart);
       source.stop(clock(b1));
       return source;
@@ -202,6 +232,11 @@ function restartAfterRoll(from, plan, now) {
   if (from.isPlaying) from.seek(from.position);          // apaga a parada agendada
   else from.seek(Math.max(0, Math.min(from.duration, position)));
   if (!from.isPlaying) from.play();
+}
+
+// Cancelou no meio: fica no jeito mais parecido com o que está soando.
+function nearestStem({ beat = 1, voice = 1 }) {
+  return beat < 0.5 && voice > 0.5 ? 'voice' : voice < 0.5 && beat > 0.5 ? 'base' : 'full';
 }
 
 function stopQuietly(source) {

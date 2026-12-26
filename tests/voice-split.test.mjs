@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FADE, PIECE, createSplitter, listenTo, piecesInOrder } from '../js/voice-split.js';
-import { coveredBy } from '../js/voice-maker.js';
+import { coverOf, piecesOf } from '../js/voice-maker.js';
 import { synthTrack } from './synth.mjs';
 
 const read = (name) => { const b = readFileSync(new URL(`../models/${name}`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
@@ -16,12 +16,25 @@ test('separar voz: começa pelo trecho que está tocando e não esquece nenhum',
   assert.equal(piecesInOrder(PIECE * 4.5, PIECE * 2)[0], 1);
 });
 
-test('separar voz: pedaços fora de ordem só contam até o primeiro buraco', () => {
-  const order = [2, 3, 4, 0, 1];
-  assert.equal(coveredBy(new Set([3, 4]), order, 1), null);
-  assert.deepEqual(coveredBy(new Set([2, 4]), order, 1), { from: 2 * PIECE + FADE / 2, to: 3 * PIECE - FADE / 2 });
-  assert.deepEqual(coveredBy(new Set([4, 2, 3]), order, 1), { from: 2 * PIECE + FADE / 2, to: 5 * PIECE - FADE / 2 });
-  assert.equal(coveredBy(new Set([0]), [0, 1], 1).from, 0);
+test('separar voz: trecho pronto é o que está em volta da agulha, sem buraco', () => {
+  const half = FADE / 2;
+  assert.equal(coverOf(new Set([3, 4]), 6, 1, 2.5 * PIECE), null);
+  assert.deepEqual(coverOf(new Set([2, 4]), 6, 1, 2.5 * PIECE), { from: 2 * PIECE + half, to: 3 * PIECE - half, done: false });
+  assert.deepEqual(coverOf(new Set([4, 2, 3]), 6, 1, 3.5 * PIECE), { from: 2 * PIECE + half, to: 5 * PIECE - half, done: false });
+  assert.equal(coverOf(new Set([2]), 6, 1, 2 * PIECE + 1), null);   // na emenda falta o vizinho
+  assert.equal(coverOf(new Set([0]), 6, 1, 10).from, 0);
+  assert.equal(coverOf(new Set([5]), 6, 1, 5.5 * PIECE).to, Infinity);
+});
+
+test('separar voz: para um trecho, só os pedaços que ele usa', () => {
+  const song = { sampleRate: 1, length: PIECE * 5.5 };
+  assert.deepEqual(piecesOf(song, 2.2 * PIECE, 2.8 * PIECE), [2]);
+  assert.deepEqual(piecesOf(song, 2 * PIECE, 3 * PIECE), [1, 2, 3]);
+  assert.deepEqual(piecesOf(song, 0, 0.5 * PIECE), [0]);
+  assert.deepEqual(piecesOf(song, 5 * PIECE, 99 * PIECE), [4, 5]);
+  // Pedidos os pedaços, o trecho fica coberto de ponta a ponta.
+  const cover = coverOf(new Set(piecesOf(song, 2 * PIECE, 3 * PIECE)), 6, 1, 2 * PIECE);
+  assert.ok(cover.from <= 2 * PIECE && cover.to >= 3 * PIECE);
 });
 
 test('separar voz: batida sem voz dá quase silêncio; som parecido com canto passa bem mais', async () => {

@@ -32,6 +32,7 @@ import { AutoDj } from './auto-dj.js';
 import { createAutoDjView } from './auto-dj-view.js';
 import { SendFx } from './send-fx.js';
 import { TransitionPerformer } from './transition-performer.js';
+import { TransitionVoices } from './transition-voices.js';
 import { CueBus } from './cue-bus.js';
 import { createCueView } from './cue-view.js';
 import { BeatFx } from './beat-fx.js';
@@ -324,7 +325,12 @@ const sendFx = new Map([deckA, deckB].map((deck) => {
   deck.output.connect(fx.input);
   return [deck, fx];
 }));
-const performer = new TransitionPerformer(ctx, crossfader, (deck) => sendFx.get(deck));
+// A voz separada: botões Voz/Base (stem-view.js) e transições (transition-voices.js).
+const voiceMaker = new VoiceMaker(ctx, {
+  onDownload: () => showMessage('Baixando a IA que separa a voz (7 MB, só na primeira vez)…'),
+});
+const transitionVoices = new TransitionVoices(voiceMaker);
+const performer = new TransitionPerformer(ctx, crossfader, (deck) => sendFx.get(deck), transitionVoices);
 const nightMemory = new NightMemory();   // o que a pista já ouviu hoje
 const autoDj = new AutoDj({
   ctx,
@@ -338,6 +344,7 @@ const autoDj = new AutoDj({
   onMessage: showMessage,
   taste,
   memory: nightMemory,
+  voices: transitionVoices,
 });
 const autoDjView = createAutoDjView(autoDj, $('#autodj'), {
   keyText: deckKeyText,
@@ -700,9 +707,6 @@ function rememberHeard() {
 const cueView = createCueView(cueBus, [deckA, deckB], $('.mixer'), showMessage);
 
 // --- Só voz / só base (stem-view.js) ---
-const voiceMaker = new VoiceMaker(ctx, {
-  onDownload: () => showMessage('Baixando a IA que separa a voz (7 MB, só na primeira vez)…'),
-});
 const stemView = createStemView(voiceMaker, { showMessage, lockReason: padsLockReason });
 [deckA, deckB].forEach(stemView.addDeck);
 
@@ -792,10 +796,20 @@ function startStyledTransition({ from, to, target }) {
     history: manualHistory,
     keyLabel: match?.keyLabel ?? 'tom ?',
     styleWeight: (id) => taste.styleWeight(id),
+    hasVoice: transitionVoices.ready,
+    voiceHeard: transitionVoices.heard,
   }), from, to);
   performer.start(plan, from, to, target);
   manualHistory.unshift(plan.style);
   showMessage(`${plan.label}: ${plan.describe}. Por quê: ${plan.reason}.`);
+}
+
+// Uma toca e a outra está carregada: já vai separando a voz das duas, com calma,
+// para a transição automática poder usar. (O Auto DJ cuida disso sozinho.)
+function prepareVoices() {
+  if (autoDj.enabled || trainer.active || performer.isRunning || autoTransition.isRunning) return;
+  const [from, to] = deckA.isPlaying ? [deckA, deckB] : [deckB, deckA];
+  if (from.isPlaying && !to.isPlaying && from.grid && to.grid && !to.isLoading) transitionVoices.prepareBoth(from, to);
 }
 
 // --- Tela Visual: só a capa e o nome, sem controles ---
@@ -852,6 +866,7 @@ const CLOCK_MS = 100;
 startClock(CLOCK_MS, () => {
   for (const deck of allDecks) { syncName(deck); rememberGrid(deck); }
   autoDj.tick();
+  prepareVoices();
   observeHistory();
   rememberHeard();
 });
@@ -934,4 +949,4 @@ if ('serviceWorker' in navigator) {
 
 // Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
 // Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
-window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, nightMemory, trainer, sfx, sampler, taste, bassSwap, four, voiceMaker };
+window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, nightMemory, trainer, sfx, sampler, taste, bassSwap, four, voiceMaker, transitionVoices };

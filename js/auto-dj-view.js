@@ -16,6 +16,10 @@ import { createTransitionPicture } from './transition-picture.js';
 import { FEELS, STYLE_IDS, STYLES } from './transition-styles.js';
 
 const QUEUE_SHOWN = 6;
+const VOICES = [
+  { id: 'on', label: 'Ligada', hint: 'uma voz por vez, e transições que misturam a voz de uma com a batida da outra' },
+  { id: 'off', label: 'Desligada', hint: 'gasta menos bateria: usa só volume, grave, filtro e efeitos' },
+];
 
 export function createAutoDjView(autoDj, root, helpers) {
   const $ = (selector) => root.querySelector(selector);
@@ -71,6 +75,8 @@ export function createAutoDjView(autoDj, root, helpers) {
   const feelBar = chipRow($('.autodj-feels'), FEELS, (id) => autoDj.setFeel(id));
   const lengthBar = chipRow($('.autodj-lengths'), LENGTHS, (id) => autoDj.setLength(id));
 
+  const voicesBar = chipRow($('.autodj-voices'), VOICES, (id) => autoDj.setVoices(id === 'on'));
+
   // Nota da última transição: o Auto DJ aprende com ela (ver taste.js).
   rateBox.addEventListener('click', (e) => {
     const button = e.target.closest('[data-rate]');
@@ -117,6 +123,7 @@ export function createAutoDjView(autoDj, root, helpers) {
     intentBar.mark(autoDj.intent);
     feelBar.mark(autoDj.feel);
     lengthBar.mark(autoDj.length);
+    voicesBar.mark(autoDj.env.voices.enabled ? 'on' : 'off');
     renderRate(mixing);
     renderNow();
     const plan = planDescription(t, mixing);

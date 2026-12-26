@@ -21,14 +21,16 @@ import { entryDrop, firstFall, snapToPhrase } from './auto-dj-plan.js';
 import { firstPhraseStart, nextPhraseStart } from './beatgrid.js';
 import { MIX_LIMIT } from './compatibility.js';
 import { isSteadyBeat } from './groove.js';
-import { isBusy, rehearse, voicesTogether } from './rehearsal.js';
-import { STYLES, rankStyles } from './transition-styles.js';
+import { isBusy, rehearse, singingShare, voicesTogether } from './rehearsal.js';
+import { STYLES, VOICE_TAIL_BEATS, rankStyles } from './transition-styles.js';
 import { syncRate } from './tempo-sync.js';
+import { voiceParts } from './transition-voices.js';
 
 const LEAD_SECONDS = 0.5;
 const FADE_SECONDS = 4;
 const HURRY_LIMIT = 0.06;      // "Pular": sem tempo de encontrar no meio, a nova só anda até 6%
 const MIX_LENGTHS = { blend: [64, 32, 16], bassSwap: [32, 16], filter: [16, 32] };
+const VOICE_LENGTHS = { acapella: [16, 8], tease: [16, 32, 8] };
 const TAIL_BEATS = 8;          // depois da troca, a que sai some em 8 tempos
 const PHRASE = 16;
 const PHRASES_BEFORE = 6;      // sai até 6 frases antes do previsto…
@@ -38,12 +40,16 @@ const ENTRY_MAX_SHARE = 0.35;  // …sem pular mais de 35% dela
 const COST = { early: 0.03, late: 0.05, shorter: 0.05, quick: 0.15, noDrop: 0.12, entry: 0.03 };
 const BUILD_BEATS = [16, 32, 8, 4];   // espera entre a troca e o drop da nova (batida quebrada)
 const BUILD_MIXES = [16, 32, 8];   // tempos juntas antes disso: a voz da nova sobre a batida da outra
+const SINGS_SOLO = 0.6;        // para a voz segurar sozinha, tem que cantar em 60% do trecho
+const SINGS_A_BIT = 0.1;       // menos que isto a que sai não canta: a voz da nova já pode aparecer
 const CLOSE_ENOUGH = 0.5;      // técnicas com menos de metade da nota da melhor nem são ensaiadas
 
 // options: { immediate, history, forcedStyle, keyLabel,
-//            exitAt (s: sair antes do final), styleWeight(id) (gosto aprendido) }
+//            exitAt (s: sair antes do final), styleWeight(id) (gosto aprendido),
+//            hasVoice(deck, [de, até]): dá para contar com a voz separada ali?
+//            voiceHeard(deck, de, até): voz medida no trecho separado, 0 a 1 (null = não sei) }
 export function planStyled(from, to, fromSummary, toSummary, now, options = {}) {
-  const { immediate = false, history = [], forcedStyle = null, keyLabel = 'tom ?', exitAt = null, styleWeight } = options;
+  const { immediate = false, history = [], forcedStyle = null, keyLabel = 'tom ?', exitAt = null, styleWeight, hasVoice = null, voiceHeard = null } = options;
   // Relógio e posição têm que ser do MESMO instante. O ensaio leva dezenas de
   // milésimos e o áudio não espera: ler a posição depois atrasaria a entrada.
   const position = from.position;
@@ -69,13 +75,14 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
     hasDrop: drop != null,
     outroBeats: mixOut != null ? (from.duration - mixOut) / period : 0,
     introBeats: drop != null ? drop / to.grid.period : 0,
+    stems: Boolean(hasVoice),   // se ela serve em cada ponto, quem vê é withVoice
   }, history, styleWeight).filter((option) => option.possible);
 
   const forced = forcedStyle && ranking.find((option) => option.id === forcedStyle);
-  const context = { from, to, position, rate, drop, steady, mixOut, immediate, energyDelta, clash: keyLabel === 'tom choca' };
+  const context = { from, to, position, rate, drop, steady, mixOut, immediate, energyDelta, hasVoice, voiceHeard, clash: keyLabel === 'tom choca' };
   const choice = (forced && rehearseAll([forced], context)) ?? rehearseAll(ranking, context);
   const style = STYLES[choice.id];
-  const { anchor, outPoint, toOffset, swapBeat, lengthBeats, dropLanding, buildBeats = 0, busy, clash } = choice.option;
+  const { anchor, outPoint, toOffset, swapBeat, lengthBeats, dropLanding, buildBeats = 0, busy, clash, stems, fromSings } = choice.option;
   const toStartBeat = anchor;
   const toRate = style.kind === 'mix' ? rate : 1;   // no corte ela entra sozinha: velocidade (e tom) original
 
@@ -86,8 +93,8 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
     style: choice.id,
     label: style.label,
     kind: style.kind,
-    reason: forced ? 'escolhida por você'
-      : forcedStyle ? `${STYLES[forcedStyle].label} não dá aqui (BPM muito diferente para misturar), então: ${choice.reason}`
+    reason: choice.id === forcedStyle ? 'escolhida por você'
+      : forcedStyle ? `${STYLES[forcedStyle].label} não dá aqui (${STYLES[forcedStyle].needsVoice ? 'precisa do mesmo BPM, da voz separada e de alguém cantando na hora certa' : 'BPM muito diferente para misturar'}), então: ${choice.reason}`
         : choice.reason,
     alternatives: ranking.filter((o) => o.id !== choice.id).slice(0, 2).map((o) => STYLES[o.id].label),
     anchor,
@@ -110,10 +117,13 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
     buildBeats,              // tempos entre a troca e o drop da nova (0 = não se aplica)
     busy,
     clash,
+    stems,                   // usa a voz separada?
+    fromSings,               // a que sai está cantando na hora da troca?
+    voiceParts: choice.option.voiceParts,
     voices: voicesTogether(from, to, choice.option, choice.option.fold),   // tempos com voz nas duas (null = não sei)
     quality: choice.quality,   // nota do ensaio (0 a 1)
     onPhrase: true,
-    describe: style.describe({ lengthBeats, swapBeat, dropLanding, buildBeats })
+    describe: style.describe({ lengthBeats, swapBeat, dropLanding, buildBeats, stems, fromSings })
       + (style.kind === 'cut' && buildBeats ? `, ${buildBeats} tempos antes do drop dela` : ''),
   };
 }
@@ -169,9 +179,12 @@ function optionsFor(id, context) {
   const list = [];
   for (const out of outPoints(context, anchor)) {
     const musicLeft = (from.duration - out.time) / from.grid.period;
-    const add = (option, cost) => list.push({
-      style: id, anchor, outPoint: out.time, clash, busy: false, swapBeat: null, cost: out.cost + cost, ...option,
-    });
+    const add = (option, cost) => {
+      const full = withVoice({
+        style: id, anchor, outPoint: out.time, clash, busy: false, swapBeat: null, cost: out.cost + cost, ...option,
+      }, context);
+      if (full) list.push(full);
+    };
     if (style.kind === 'cut') {
       const fold = to.bpm && from.currentBpm ? to.bpm / from.currentBpm : 1;
       const lengthBeats = anchor + style.tail;
@@ -187,13 +200,24 @@ function optionsFor(id, context) {
     }
     const fold = to.bpm * rate > from.currentBpm * 1.5 ? 2 : to.bpm * rate < from.currentBpm * 0.75 ? 0.5 : 1;
     const addMix = (toOffset, swapBeat, dropLanding, cost, buildBeats = 0) => {
-      const tail = Math.min(TAIL_BEATS, Math.floor(musicLeft - swapBeat));
-      if (tail < 1) return;
+      const room = Math.floor(musicLeft - swapBeat);
+      const tail = id === 'acapella' ? VOICE_TAIL_BEATS : Math.min(TAIL_BEATS, room);
+      if (tail < 1 || tail > room) return;
       add({
         toOffset, swapBeat, dropLanding, buildBeats, fold, lengthBeats: swapBeat + tail,
         busy: isBusy(from, to, out.time, toOffset, swapBeat, fold),
-      }, cost + (buildBeats ? leaveCost(out, swapBeat) - out.cost : 0));
+      }, cost + (buildBeats || style.needsVoice ? leaveCost(out, swapBeat) - out.cost : 0));
     };
+    // Com a voz de uma e a batida da outra não falta preparação: a troca é no
+    // drop da nova, mesmo em funk.
+    if (style.needsVoice) {
+      VOICE_LENGTHS[id].forEach((L, index) => {
+        const toOffset = drop - L * fold * to.grid.period;
+        if (drop != null && toOffset >= 0) addMix(toOffset, L, true, index * COST.shorter);
+      });
+      if (drop == null) for (const entry of entries(to)) addMix(entry.time, 16, false, COST.noDrop + entry.cost);
+      continue;
+    }
     if (drop != null && !steady) {
       BUILD_MIXES.forEach((L, index) => {
         if (clash && L > 16) return;
@@ -213,6 +237,30 @@ function optionsFor(id, context) {
     }
   }
   return list;
+}
+
+// Completa a opção com o que a voz separada permite. null = a técnica depende da
+// voz e ela não serve aqui (ninguém canta na hora certa, ou ainda não separou).
+function withVoice(option, { from, to, hasVoice, voiceHeard }) {
+  const singing = (deck, start, end) => voiceHeard?.(deck, start, end) ?? singingShare(deck, start, end);
+  const { kind, needsVoice } = STYLES[option.style];
+  const { period } = from.grid;
+  const parts = voiceParts(option, kind, period, to.grid?.period ?? 0);
+  const stems = Boolean(hasVoice && hasVoice(from, parts.from) && (!parts.to || hasVoice(to, parts.to)));
+  if (!stems) return needsVoice ? null : { ...option, stems: false };
+  const swapTime = option.outPoint + (option.swapBeat ?? 0) * period;
+  const sings = (beats) => singing(from, swapTime - beats * period, swapTime);
+  if (option.style === 'acapella') {
+    const share = singing(from, swapTime, swapTime + VOICE_TAIL_BEATS * period);
+    if (share == null || share < SINGS_SOLO) return null;
+  }
+  if (option.style === 'tease') {
+    const share = singing(to, option.toOffset, option.toOffset + option.swapBeat * option.fold * to.grid.period);
+    if (share == null || share < SINGS_SOLO) return null;
+  }
+  // Não sei onde tem voz? Na mistura, conta que tem; no corte, não arrisca o vazio.
+  const fromSings = kind === 'cut' ? (sings(2) ?? 0) >= SINGS_SOLO : (sings(Math.min(16, option.swapBeat)) ?? 1) >= SINGS_A_BIT;
+  return { ...option, stems, fromSings, voiceParts: parts, busy: false };
 }
 
 // Começos de frase por onde a nova pode entrar.

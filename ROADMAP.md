@@ -213,3 +213,11 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - Medido em 16 funks e mandelões contra um separador de 640 MB: limpeza da voz de 3,3 para 8,4 dB; voz que sobra na base de −9,7 para −15,7 dB
 - Testado e descartado, porque não melhorou: 2 passadas, filtro de Wiener, porta de ruído, rede de 66 MB
 - Limite: ~230 MB por Worker enquanto separa, e a voz pronta gasta a mesma memória que a música
+
+## Transições com as mecânicas (11.4) ✅
+- ✅ Toda técnica usa grave, filtro, volume e voz separada juntos; a voz só entra na conta se já estiver pronta
+- ✅ Duas técnicas novas: Voz por cima e Voz na frente
+- ✅ Só o trecho da troca é separado, por um Worker, com antecedência
+- Decisão: com a voz separada, ela é medida; se quase não aparece, não fica sozinha
+- Medido em 992 pares de músicas reais: tempo previsto com duas vozes juntas cai 77%
+- Falta: ouvido de verdade; tempo e bateria no iPhone e no iPad

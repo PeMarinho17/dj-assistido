@@ -13,6 +13,7 @@
 //   - a nova chega na troca e não segura a pista sozinha.
 
 import { beatTime } from './beatgrid.js';
+import { filterFrequencies } from './channel-strip.js';
 import { STYLES } from './transition-styles.js';
 
 const STEP = 0.5;              // resolução: meio tempo
@@ -29,6 +30,10 @@ const LOUD = 0.16;              // as duas a menos de 8 dB do normal
 const FAINT = 0.02;             // a mais baixa ainda se ouve (17 dB abaixo)
 const NO_VOICES = 0.3;          // …e voz com batida, ou batida com batida, quase nada
 const BUSY_VOICES = 0.2;        // vozes juntas em mais de 1/5 do trecho: a nova espera atrás
+const HEARD_VOICE = 0.15;       // voz separada abaixo disso não se ouve
+// Alguém cantando: quanto do médio e do agudo é a voz (o resto é a batida).
+const VOICE_SHARE = { low: 0, mid: 0.6, high: 0.35 };
+const SOLO_DIP_DB = 7;          // voz sozinha antes do corte: vazio de propósito
 const cache = new WeakMap();   // grade → energia por meio tempo
 
 // Energia (potência) de cada banda em cada meio tempo da música.
@@ -69,14 +74,25 @@ function singsAt(deck, count) {
 
 const beatOf = (grid, time) => (time - grid.firstBeat) / grid.period;
 
+// Que parte deste trecho (em segundos da música) tem voz, de 0 a 1. null = não sei.
+export function singingShare(deck, from, to) {
+  const energy = beatEnergy(deck);
+  if (!energy?.sings) return null;
+  const first = Math.round(beatOf(deck.grid, from) / STEP);
+  const last = Math.max(first + 1, Math.round(beatOf(deck.grid, to) / STEP));
+  let sung = 0;
+  for (let i = first; i < last; i++) sung += energy.sings[i] ?? 0;
+  return sung / (last - first);
+}
+
 // Nota (0 a 1) da opção. option: { style, outPoint, toOffset, lengthBeats, swapBeat,
-// anchor, dropLanding, buildBeats, busy, clash }; fold = tempos da nova por tempo da que sai.
+// anchor, dropLanding, buildBeats, busy, clash, stems, fromSings }; fold = tempos da nova por tempo da que sai.
 export function rehearse(from, to, option, fold = 1) {
   const a = beatEnergy(from);
   const b = beatEnergy(to);
   if (!a || !b) return 1;
   const key = [option.style, option.outPoint.toFixed(2), option.toOffset.toFixed(2), option.lengthBeats, option.swapBeat,
-    option.clash, (from.trimDb - to.trimDb).toFixed(1), fold].join('|');
+    option.clash, option.stems, option.fromSings, (from.trimDb - to.trimDb).toFixed(1), fold].join('|');
   // A memória fica na música que entra e vale enquanto a que sai for a mesma.
   if (b.memoFor !== a) { b.memo.clear(); b.memoFor = a; }
   if (!b.memo.has(key)) b.memo.set(key, Math.exp(-cost(a, b, from, to, option, fold).total));
@@ -112,17 +128,19 @@ function cost(a, b, from, to, option, fold) {
     const { volumeA, volumeB } = volumes(state);
     const ia = Math.round((startBeat + beat) / STEP);
     const ib = Math.round((toBeat + (isCut ? beat - option.anchor : beat) * fold) / STEP);
+    const singsA = Boolean(a.sings?.[ia]);
+    const singsB = Boolean(b.sings?.[ib]);
     let midA = 0;
     let midB = 0;
     for (const band of BANDS) {
-      const pa = ia >= 0 && ia < a.count ? a[band][ia] * gainA * volumeA * power(state?.from, band) : 0;
+      const pa = ia >= 0 && ia < a.count ? a[band][ia] * gainA * volumeA * power(state?.from, band, singsA) : 0;
       const heard = isCut ? beat >= option.anchor : true;
-      const pb = heard && ib >= 0 && ib < b.count ? b[band][ib] * gainB * volumeB * power(state?.to, band) : 0;
+      const pb = heard && ib >= 0 && ib < b.count ? b[band][ib] * gainB * volumeB * power(state?.to, band, singsB) : 0;
       levels[band][i] = pa + pb;
       if (band === 'mid') { midA = pa; midB = pb; }
     }
     const weaker = Math.min(midA, midB);
-    const both = heardVoices && a.sings[ia] && b.sings[ib];
+    const both = heardVoices && singsA && singsB && (state?.from.voice ?? 1) > HEARD_VOICE && (state?.to.voice ?? 1) > HEARD_VOICE;
     if (weaker > LOUD * midRef) {
       if (both) voices++;
       clash += both ? TWO_VOICES : heardVoices ? NO_VOICES : 1;
@@ -141,7 +159,8 @@ function cost(a, b, from, to, option, fold) {
   // Entre a troca e o drop da nova, a pista espera o drop: vazio ali é de propósito.
   const swap = (option.swapBeat ?? option.anchor) / STEP;
   const drop = swap + (option.buildBeats ?? 0) / STEP / fold;
-  const waiting = (window, size) => (window + size > swap && window < drop ? BUILD_DIP_DB : 0);
+  const waiting = (window, size) => (window + size > swap && window < drop ? BUILD_DIP_DB
+    : isCut && option.stems && option.fromSings && window < swap ? SOLO_DIP_DB : 0);
   const dips = windows(all, 4).map((p, i) => db(Math.min(refA, refB)) - db(p) - waiting(i, 4));
   quietest = Math.max(...dips);
   loudest = Math.max(...windows(all, 8).map((p) => db(p) - db(Math.max(refA, refB))));
@@ -183,14 +202,18 @@ function volumes(state) {
   return { volumeA: Math.cos((state.xf * Math.PI) / 2) ** 2, volumeB: Math.sin((state.xf * Math.PI) / 2) ** 2 };
 }
 
-// Ganho (potência) do EQ e, por alto, do filtro nesta banda.
-function power(eq, band) {
+// Ganho (potência) do EQ, da voz separada e, por alto, do filtro nesta banda.
+function power(eq, band, sings) {
   if (!eq) return 1;
-  const p = 10 ** (eq[band] / 10);
-  if (eq.filter > 0.05) return p * (band === 'low' ? 0.05 : band === 'mid' ? 1 - 0.6 * eq.filter : 1);
+  const { beat = 1, voice = 1 } = eq;
+  const share = sings ? VOICE_SHARE[band] : 0;
+  const p = 10 ** (eq[band] / 10) * ((1 - share) * beat ** 2 + share * voice ** 2);
+  if (eq.filter > 0.05) return p * (band === 'low' ? lowLeft(eq.filter) : band === 'mid' ? 1 - 0.6 * eq.filter : 1);
   if (eq.filter < -0.05) return p * (band === 'high' ? 0.1 : band === 'mid' ? 1 + 0.7 * eq.filter : 1);
   return p;
 }
+// O bumbo mora perto de 80 Hz: o filtro só o apaga quando passa daí.
+const lowLeft = (filter) => 1 / (1 + (filterFrequencies(filter).highpassHz / 80) ** 4);
 
 function windows(values, size) {
   const out = [];

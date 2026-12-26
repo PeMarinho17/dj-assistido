@@ -37,8 +37,9 @@ export function createStemView(maker, env) {
       deck.setStem('full');
       return `Deck ${deck.label}: música inteira.`;
     }
-    if (deck.voiceTrack) {
+    if (deck.voiceTrack && deck.hasVoiceHere) {
       row.wanted = null;
+      maker.request(deck.buffer, deck.position);   // o resto da música, se ainda faltar
       deck.setStem(stem);
       return `Deck ${deck.label}: ${NAMES[stem].toLowerCase()}. Toque de novo para voltar.`;
     }
@@ -78,18 +79,21 @@ export function createStemView(maker, env) {
       return;
     }
     if (env.lockReason()) return;   // a transição está usando a fonte do deck
+    if (!row.wanted && deck.stem === 'full') return;
     const { position } = deck;
-    const ready = job.covered && position >= job.covered.from && (job.done || position < job.covered.to - NEAR_END);
+    const cover = maker.coverAt(deck.buffer, position);
+    const isEnough = cover && (cover.done || position < cover.to - NEAR_END);
     // Já toca com o começo pronto; troca pela versão maior quando ela acaba ou completa.
-    const isOld = deck.voiceTrack && !deck.voiceCover.done && (job.done || position > deck.voiceCover.to - NEAR_END);
-    if (ready && ((row.wanted && !deck.voiceTrack) || isOld)) deck.attachVoice(job.track, { ...job.covered, done: job.done });
+    const isOld = !deck.hasVoiceHere || (!deck.voiceCover.done && (job.done || position > deck.voiceCover.to - NEAR_END));
+    if (isEnough && isOld) deck.attachVoice(job.track, cover);
     // Aparelho lento: a agulha alcançou o fim do que está pronto. Volta a música
     // inteira e a voz entra de novo quando chegar mais.
-    if (deck.voiceTrack && !deck.voiceCover.done && deck.stem !== 'full' && position > deck.voiceCover.to - 0.3) {
+    if (deck.stem !== 'full' && (!deck.hasVoiceHere || (!deck.voiceCover.done && position > deck.voiceCover.to - 0.3))) {
       row.wanted = deck.stem;
       deck.setStem('full');
+      maker.request(deck.buffer, position);
     }
-    if (row.wanted && deck.voiceTrack && (deck.voiceCover.done || position < deck.voiceCover.to - NEAR_END)) { deck.setStem(row.wanted); row.wanted = null; }
+    if (row.wanted && deck.hasVoiceHere && (deck.voiceCover.done || position < deck.voiceCover.to - NEAR_END)) { deck.setStem(row.wanted); row.wanted = null; }
   }
 
   return { addDeck, toggle, render };
