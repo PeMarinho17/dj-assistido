@@ -53,3 +53,17 @@ test('acorde: volta ao tom certo e o volume de cada nota fica firme', () => {
     }
   }
 });
+
+test('tom na mão: de −6 a +6 semitons, cada nota cai no lugar e fica firme', () => {
+  for (const semitones of [-6, -3, -2, -1, 1, 2, 3, 6]) {
+    const ratio = 2 ** (semitones / 12);
+    const out = run(chord(6), ratio);
+    for (const hz of [220, 277.2, 329.6]) {
+      const levels = [1, 1.7, 2.4, 3.1, 3.8, 4.5].map((s) => tone(out, hz * ratio, Math.round(s * RATE), 8820));
+      const spread = 20 * Math.log10(Math.max(...levels) / Math.min(...levels));
+      if (process.env.SHOW) console.log(semitones, hz, levels.map((v) => v.toFixed(3)).join(' '), spread.toFixed(1), 'dB');
+      assert.ok(Math.min(...levels) > 0.1, `${semitones}: ${hz} Hz sumiu`);
+      assert.ok(spread < 4, `${semitones}: ${hz} Hz treme ${spread.toFixed(1)} dB`);
+    }
+  }
+});

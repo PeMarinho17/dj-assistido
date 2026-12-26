@@ -116,6 +116,6 @@ export class LibraryMeta {
   }
 }
 
-function safeStorage() {
+export function safeStorage() {
   try { return globalThis.localStorage ?? null; } catch { return null; }
 }

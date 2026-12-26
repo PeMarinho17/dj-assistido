@@ -4,6 +4,7 @@
 
 import { beatsUntilPhrase } from './beatgrid.js';
 import { formatDecimal, formatSigned, formatTime } from './format.js';
+import { pressCue, releaseCue } from './cue-button.js';
 import { createWaveformView } from './waveform-view.js';
 import { peekCover } from './cover-art.js';
 import { splitArtist } from './now-playing-view.js';
@@ -30,6 +31,7 @@ export function createDeckView(deck, root, showMessage, actions) {
   );
   const fileInput = root.querySelector('.file-input');
   const playButton = root.querySelector('.btn-play');
+  const cueButton = root.querySelector('.btn-cdj');
   const stopButton = root.querySelector('.btn-stop');
   const bpmText = root.querySelector('.deck-bpm');
   const confidenceTag = root.querySelector('.deck-confidence');
@@ -58,7 +60,8 @@ export function createDeckView(deck, root, showMessage, actions) {
   });
 
   playButton.addEventListener('click', () => {
-    if (deck.isPlaying) deck.pause();
+    if (deck.cueHeld) deck.cueHeld = false;   // segurando o CUE: segue tocando
+    else if (deck.isPlaying) deck.pause();
     else deck.play();
   });
 
@@ -77,6 +80,29 @@ export function createDeckView(deck, root, showMessage, actions) {
     if (!actions.onAir()) deck.stop();
     else showMessage(`O deck ${deck.label} está no ar: segure o Stop para parar.`);
   });
+  // CUE: age no toque (não ao soltar), senão atrasa. No ar, também precisa segurar.
+  let cueTimer = 0;
+  const cue = () => {
+    const text = pressCue(deck);
+    if (text) showMessage(text);
+  };
+  cueButton.addEventListener('pointerdown', (event) => {
+    if (cueButton.disabled) return;
+    if (actions.locked()) { showMessage(actions.locked()); return; }
+    try { cueButton.setPointerCapture(event.pointerId); } catch { /* o dedo já saiu */ }
+    if (!actions.onAir()) { cue(); return; }
+    cueButton.classList.add('is-holding');
+    showMessage(`O deck ${deck.label} está no ar: segure o CUE para voltar ao ponto.`);
+    cueTimer = setTimeout(() => { cueButton.classList.remove('is-holding'); cue(); }, HOLD_MS);
+  });
+  const endCue = () => {
+    clearTimeout(cueTimer);
+    cueButton.classList.remove('is-holding');
+    releaseCue(deck);
+  };
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) cueButton.addEventListener(type, endCue);
+  cueButton.addEventListener('contextmenu', (event) => event.preventDefault());
+
   root.querySelector('.btn-load').addEventListener('click', (event) => {
     if (!actions.onAir()) return;
     event.preventDefault();
@@ -121,7 +147,8 @@ export function createDeckView(deck, root, showMessage, actions) {
 
     const ready = deck.isLoaded && !deck.isLoading;
     playButton.disabled = !ready;
-    stopButton.disabled = !ready;
+    stopButton.disabled = cueButton.disabled = !ready;
+    cueButton.classList.toggle('is-held', deck.cueHeld);
     setText(playButton, deck.isPlaying ? 'Pause' : 'Play');
     playButton.dataset.icon = deck.isPlaying ? 'pause' : 'play';
     playButton.classList.toggle('is-playing', deck.isPlaying);

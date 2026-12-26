@@ -29,7 +29,7 @@ const CLEAR_MARGIN = 0.25;       // margem a partir da qual o tom é "certeza"
 // Perfis de Krumhansl–Kessler: peso de cada grau da escala (começando na tônica).
 const MAJOR_PROFILE = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
 const MINOR_PROFILE = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
-const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+export const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 
 // from/to (s): só um trecho da música (padrão: ela toda).
 export function detectKey(buffer, from = 0, to = Infinity) {

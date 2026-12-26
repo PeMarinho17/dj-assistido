@@ -7,7 +7,7 @@ import { formatDecimal, formatTime } from './format.js';
 import { splitArtist } from './now-playing-view.js';
 import { dayLabel } from './play-history.js';
 
-// env: { library, meta, isInUse(id), rename(entry, { artist, title }), say(text) }
+// env: { library, meta, isInUse(id), rename(entry, { artist, title }), fixKey(entry), say(text) }
 export function openSongSheet(entry, env) {
   const { library, meta } = env;
   const dialog = document.createElement('dialog');
@@ -38,6 +38,8 @@ export function openSongSheet(entry, env) {
     env.say(`"${entry.name}" vai ser analisada de novo.`);
     dialog.close();
   });
+  const key = button('Corrigir tom', '', () => { dialog.close(); env.fixKey(entry); });
+  key.disabled = !entry.summary;
   const remove = twoTaps(button('Tirar da biblioteca', 'trash'), 'Tirar mesmo?', () => {
     dialog.close();
     library.remove(entry.id);
@@ -55,7 +57,7 @@ export function openSongSheet(entry, env) {
     text('h3', 'Playlists'), lists,
     text('h3', 'Etiquetas'), tags,
     facts,
-    box('sheet-actions', again, remove, button('Pronto', '', () => dialog.close(), 'btn-add')),
+    box('sheet-actions', key, again, remove, button('Pronto', '', () => dialog.close(), 'btn-add')),
   );
 
   function draw() {
@@ -100,7 +102,7 @@ export function factsOf(entry, info, now = Date.now()) {
   return [
     ['Duração', s && formatTime(s.duration)],
     ['BPM', s?.bpm && formatDecimal(s.bpm)],
-    ['Tom', s?.key && `${s.key.camelot} (${s.key.name})${s.key.confidenceLabel === 'baixa' ? ', com dúvida' : ''}`],
+    ['Tom', s?.key && `${s.key.camelot} (${s.key.name})${s.key.confidenceLabel === 'baixa' ? ', com dúvida' : s.key.fixed ? ', você corrigiu' : ''}`],
     ['Energia', s && `${s.energy} de 10`],
     ['Álbum', entry.tags?.album],
     ['Gênero', entry.tags?.genre],

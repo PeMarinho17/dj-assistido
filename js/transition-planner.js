@@ -140,8 +140,8 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
 // Semitons para a voz da que sai (from) e para a da nova (to). null = não dá.
 function tunings(from, to, fromSummary, toSummary, rate) {
   if (!from.keylockNode || !to.keylockNode) return { from: null, to: null };   // navegador sem o processador
-  const out = { key: fromSummary?.keyOut ?? fromSummary?.key, semitones: from.keylock ? 0 : semitones(from.rate) };
-  const into = { key: toSummary?.keyIn ?? toSummary?.key, semitones: to.keylock ? 0 : semitones(rate) };
+  const out = { key: fromSummary?.keyOut ?? fromSummary?.key, semitones: (from.keylock ? 0 : semitones(from.rate)) + (from.keyShift ?? 0) };
+  const into = { key: toSummary?.keyIn ?? toSummary?.key, semitones: (to.keylock ? 0 : semitones(rate)) + (to.keyShift ?? 0) };
   return { from: voiceShift(out, into), to: voiceShift(into, out) };
 }
 

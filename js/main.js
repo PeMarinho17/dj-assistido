@@ -15,13 +15,19 @@ import { createDeckView } from './deck-view.js';
 import { createPadsView } from './pads-view.js';
 import { createPitchView } from './pitch-view.js';
 import { autoCues } from './deck-tools.js';
+import { fillEmptyCues, rememberCues } from './cue-memory.js';
+import { keyNameOf, withFixedKey } from './key-names.js';
+import { openKeySheet } from './key-sheet.js';
+import { SongMemory } from './song-memory.js';
+import { voiceShift } from './voice-key.js';
+import { shiftText } from './pad-actions.js';
 import { createChannelView } from './mixer-view.js';
 import { AutoTransition, planTransition } from './auto-transition.js';
 import { formatDecimal } from './format.js';
 import { planEntry } from './phrase-timing.js';
 import { syncDeck } from './sync-deck.js';
 import { alignEntry, alignPlan, alignText } from './beat-align.js';
-import { areInSync, semitones } from './tempo-sync.js';
+import { areInSync } from './tempo-sync.js';
 import { Library } from './library.js';
 import { LibraryMeta } from './library-meta.js';
 import { createLibraryView } from './library-view.js';
@@ -102,10 +108,15 @@ let phraseBeats = 16;
 // Qual item da biblioteca está em cada deck (para mostrar o tom e comparar).
 const deckEntryIds = { A: null, B: null, C: null, D: null };
 const gridMemory = new GridMemory();
+const cueMemory = new SongMemory('dj-cues');   // hot cues que você salvou
+const keyMemory = new SongMemory('dj-keys');   // tons que você corrigiu
 const taste = new Taste();
 const library = new Library(ctx, () => libraryView?.markDirty(), (entry) => {
   const fixed = gridMemory.get(entry.id);   // BPM que você corrigiu numa outra vez
   if (fixed) entry.summary = { ...entry.summary, bpm: fixed.bpm, bpmConfidence: 'alta' };
+  const { key, keyIn, keyOut } = entry.summary;
+  entry.foundKeys = { key, keyIn, keyOut };   // o que o app achou, para poder voltar
+  entry.summary = withFixedKey(entry.summary, entry.foundKeys, keyMemory.get(entry.id));
 }, new LibraryMeta());
 const entryOf = (deck) => library.find(deckEntryIds[deck.label]);
 
@@ -115,8 +126,7 @@ function deckCamelot(deck, side) {
   const summary = entryOf(deck)?.summary;
   const key = summary?.[side] ?? summary?.key;
   if (!key || key.confidenceLabel === 'baixa') return null;
-  if (deck.keylock) return key.camelot; // keylock: o tom não muda com a velocidade
-  return shiftCamelot(key.camelot, semitones(deck.rate));
+  return shiftCamelot(key.camelot, deck.pitchSemitones);   // velocidade (sem keylock) + tom na mão
 }
 
 const BETWEEN_KEYS_CENTS = 35;
@@ -124,11 +134,46 @@ const BETWEEN_KEYS_CENTS = 35;
 function deckKeyText(deck) {
   const key = entryOf(deck)?.summary?.key;
   if (!key) return '';
-  if (key.confidenceLabel === 'baixa') return `tom ${key.camelot}?`;
+  if (key.confidenceLabel === 'baixa') return `tom ${key.camelot}?${deck.keyShift ? ` ${shiftText(deck.keyShift)}` : ''}`;
   const now = deckCamelot(deck);
   // Velocidade no meio do caminho entre dois tons: soa desafinado com qualquer uma.
-  const between = !deck.keylock && centsOff(semitones(deck.rate)) >= BETWEEN_KEYS_CENTS ? ' (entre tons)' : '';
+  const between = centsOff(deck.pitchSemitones) >= BETWEEN_KEYS_CENTS ? ' (entre tons)' : '';
   return (now === key.camelot ? `tom ${key.camelot}` : `tom ${key.camelot} → ${now}`) + between;
+}
+
+// COMBINAR: o menor ajuste (até 2 semitons) que faz este deck combinar com o outro.
+function matchKey(deck) {
+  const other = masterOf(deck);
+  if (!other.isLoaded) return `Combinar: carregue uma música no deck ${other.label} primeiro.`;
+  const [mine, theirs] = [entryOf(deck)?.summary, entryOf(other)?.summary];
+  const keys = [[deck, mine?.keyIn ?? mine?.key], [other, theirs?.keyOut ?? theirs?.key]];
+  const unsure = keys.find(([, key]) => !key || key.confidenceLabel === 'baixa');
+  if (unsure) return `Combinar: não tenho certeza do tom do deck ${unsure[0].label}. Se você souber, corrija nele, na aba TOM.`;
+  const shift = voiceShift(
+    { key: keys[0][1], semitones: deck.pitchSemitones - deck.keyShift },
+    { key: keys[1][1], semitones: other.pitchSemitones },
+  );
+  if (shift === null) return 'Combinar: os tons estão longe demais. Mudar tanto estragaria o som.';
+  deck.setKeyShift(shift);
+  return Math.abs(shift) < 0.05 ? `Deck ${deck.label}: já combina com o ${other.label} no tom original.` : `Deck ${deck.label}: tom ${shiftText(shift)} para combinar com o ${other.label}.`;
+}
+
+// Corrigir o tom que o app achou: vale na biblioteca, nas sugestões e no Auto DJ.
+function fixKey(entry, say) {
+  if (!entry?.summary) return 'O tom aparece quando a análise da música terminar.';
+  openKeySheet(entry, {
+    fixed: Boolean(keyMemory.get(entry.id)),
+    play: (camelot) => sfx.chord([camelot]),
+    save(camelot) {
+      const kept = keyMemory.set(entry.id, camelot);
+      entry.summary = withFixedKey(entry.summary, entry.foundKeys, camelot);
+      libraryView.markDirty();
+      autoDj.forgetRanking();
+      const done = camelot ? `"${entry.name}" agora é ${camelot} (${keyNameOf(camelot)}).` : `"${entry.name}" voltou para o tom que o app achou.`;
+      say(kept ? done : `${done} Mas o aparelho não deixou guardar: some ao fechar.`);
+    },
+  });
+  return '';
 }
 
 // O SYNC de um deck sempre segue o OUTRO deck. Com quatro, segue o mais alto
@@ -257,6 +302,7 @@ const libraryView = createLibraryView(library, $('#library'), {
     },
   },
   openSet: (id) => { libraryView.close(); setView.open(id); },
+  fixKey,
   canLoad: (label) => !decksByLabel[label].isPlaying && !decksByLabel[label].isLoading,
   async load(entry, label) {
     const deck = decksByLabel[label];
@@ -428,7 +474,7 @@ const padViews = [deckA, deckB].flatMap(createPadViews);
 function createPadViews(deck) {
   const root = deckRoot(deck);
   return [
-    createPadsView(deck, root.querySelector('.pads'), showMessage, { locked: padsLockReason }),
+    createPadsView(deck, root.querySelector('.pads'), showMessage, { locked: padsLockReason, matchKey, fixKey: (d) => fixKey(entryOf(d), showMessage) }),
     createPitchView(deck, root.querySelector('.pitch-row'), showMessage, { locked: padsLockReason }),
   ];
 }
@@ -437,11 +483,9 @@ function createPadViews(deck) {
 // Só preenche pads vazios: os cues que você salvou ficam.
 function fillAutoCues(deck) {
   const summary = entryOf(deck)?.summary;
-  if (!summary || !deck.waveform || deck.autoCuesFor === deck.waveform) return;
+  if (!summary || !deck.waveform || deck.isLoading || deck.autoCuesFor === deck.waveform) return;
   deck.autoCuesFor = deck.waveform; // uma vez por música carregada
-  autoCues(deck.grid, summary).forEach((cue, index) => {
-    if (cue && !deck.hotCues[index]) deck.hotCues[index] = cue;
-  });
+  fillEmptyCues(deck, autoCues(deck.grid, summary), cueMemory.get(deckEntryIds[deck.label]));
 }
 
 // --- Keylock (etapa 11) ---
@@ -864,7 +908,11 @@ const startRecords = createStartRecords($('#start-overlay'), library);
 // --- O que não pode parar se a tela parar ---
 const CLOCK_MS = 100;
 startClock(CLOCK_MS, () => {
-  for (const deck of allDecks) { syncName(deck); rememberGrid(deck); }
+  for (const deck of allDecks) {
+    syncName(deck);
+    rememberGrid(deck);
+    if (!rememberCues(deck, deckEntryIds[deck.label], cueMemory)) showMessage('O aparelho não deixou guardar este cue: ele some ao fechar o app.');
+  }
   autoDj.tick();
   prepareVoices();
   observeHistory();

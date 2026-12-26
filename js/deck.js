@@ -21,6 +21,7 @@ export const analyzer = new Analyzer();
 const GLIDE_PER_SECOND = 0.0008;
 const GLIDE_STEP_SECONDS = 0.1;
 const SHIFT_LEAD_SECONDS = 0.05;
+export const MAX_KEY_SHIFT = 6;   // mais que isto e a música fica irreconhecível
 
 export class Deck {
   constructor(ctx, destination, label) {
@@ -74,6 +75,11 @@ export class Deck {
     this.hotCues = emptyCues(); // 8 pontos salvos: { time, label, auto }
     this.loop = null;           // loop ativo: { start, end, beats }
     this.quantize = true;       // grudar na grade de batidas
+    this.cueEdits = {};         // hot cues que você mexeu e ainda não foram guardados (cue-memory.js)
+    this.cuePoint = 0;          // ponto do botão CUE (ver cue-button.js)
+    this.cueHeld = false;       // tocando só enquanto o CUE está apertado?
+    this.loopIn = null;         // começo marcado do loop na mão, à espera do fim
+    this.keyShift = 0;          // tom na mão: semitons a mais ou a menos
 
     // Etapa 8b
     this.glideTarget = null; // velocidade para onde está indo devagar (ver glideTo)
@@ -125,10 +131,23 @@ export class Deck {
     this.#updateKeylock();
   }
 
+  // TOM NA MÃO: sobe ou desce a música em semitons sem mexer na velocidade.
+  setKeyShift(semitones) {
+    if (!this.keylockNode) return false;
+    this.keyShift = Math.max(-MAX_KEY_SHIFT, Math.min(MAX_KEY_SHIFT, semitones));
+    this.#updateKeylock();
+    return true;
+  }
+
+  // Quantos semitons o som está acima (+) ou abaixo (−) da gravação original.
+  get pitchSemitones() {
+    return (this.keylock ? 0 : 12 * Math.log2(this.rate)) + this.keyShift;
+  }
+
   // O keylock desfaz o efeito da velocidade no tom: tom × 1/velocidade.
   #updateKeylock() {
     if (!this.keylockNode) return;
-    const pitch = this.keylock ? 1 / this.#playbackRate : 1;
+    const pitch = (this.keylock ? 1 / this.#playbackRate : 1) * 2 ** (this.keyShift / 12);
     const param = this.keylockNode.parameters.get('pitch');
     const now = this.ctx.currentTime;
     param.cancelScheduledValues(now);
@@ -285,8 +304,11 @@ export class Deck {
       this.loop = null;
       this.slipAnchor = null;
       this.nudge = 1;
+      this.keyShift = 0;
       this.#updateKeylock();
       this.hotCues = emptyCues();
+      this.cueEdits = {};
+      this.cuePoint = 0;
       this.#findVoice(buffer);
     } finally {
       if (ticket === this.loadTicket) {
@@ -442,12 +464,14 @@ export class Deck {
     this.loadTicket += 1;        // se estava carregando outra, desiste dela
     this.isLoading = false;
     this.isAnalyzing = false;
-    for (const field of ['buffer', 'waveform', 'voice', 'loudnessDb', 'name', 'file', 'tempo', 'grid', 'rate', 'gridTouched']) {
+    for (const field of ['buffer', 'waveform', 'voice', 'loudnessDb', 'name', 'file', 'tempo', 'grid', 'rate', 'gridTouched', 'keyShift', 'cuePoint']) {
       this[field] = other[field];
     }
     this.#dropVoice();
     if (other.voiceCover?.done) { this.voiceTrack = other.voiceTrack; this.voiceCover = other.voiceCover; }
     this.hotCues = other.hotCues.map((cue) => (cue ? { ...cue } : null));
+    this.cueEdits = {};
+    this.cuesCheckedFor = this.waveform;
     this.nudge = 1;
     this.glideTarget = null;
     this.#updateKeylock();
@@ -463,7 +487,9 @@ export class Deck {
     this.#stopSource();
     this.offset = 0;
     this.loop = null;
+    this.loopIn = null;
     this.slipAnchor = null;
+    this.cueHeld = false;
   }
 
   // Esvazia o deck: solta a música da memória e volta tudo ao neutro.
@@ -476,8 +502,12 @@ export class Deck {
     this.#dropVoice();
     this.name = '';
     this.rate = 1;
+    this.keyShift = 0;
+    this.#updateKeylock();
     this.glideTarget = null;
     this.hotCues = emptyCues();
+    this.cueEdits = {};
+    this.cuePoint = 0;
     for (const band of ['high', 'mid', 'low']) this.strip.setEq(band, 0);
     this.strip.setFilter(0);
     this.setVolume(1);

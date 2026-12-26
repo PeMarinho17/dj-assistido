@@ -94,6 +94,9 @@ export class AutoDj {
     });
   }
 
+  // Uma música mudou (tom corrigido): refaz as contas.
+  forgetRanking() { this.rankCache = {}; this.queueCache = {}; }
+
   // Músicas sugeridas para depois da atual (melhor primeiro).
   // A tela pergunta a cada quadro: só refaz a conta quando algo mudou.
   candidates() {

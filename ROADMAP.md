@@ -228,3 +228,12 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - Medido em músicas reais: pedindo 2 semitons para cima ou para baixo, o som girou exatamente isso nas 12 medições
 - Limite: em 82% de 992 pares (quase tudo funk) o tom de uma das duas é incerto, e aí a voz não é mexida
 - Testado e descartado: achar o tom comparando a voz com a base da outra. Acertou 13 de 48, quase um chute
+
+## Deck na mão (11.6) ✅
+- ✅ Hot cues guardados por música, inclusive os automáticos que você apagou
+- ✅ Botão CUE como nos CDJs, protegido quando o deck está no ar
+- ✅ Tom na mão (±6 semitons) e COMBINAR com o outro deck
+- ✅ Loop na mão: INÍCIO, FIM e SAIR
+- ✅ Corrigir o tom achado pelo app, com volta ao original
+- Decisão: o ponto do CUE e o tom na mão valem só enquanto a música está no deck; o que fica guardado são os hot cues e o tom corrigido
+- Falta: ouvido de verdade nos ajustes de 3 semitons ou mais, em que a voz começa a soar artificial

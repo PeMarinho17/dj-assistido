@@ -33,6 +33,7 @@ const VOICE_COLOR = '#ff8ad8';     // trechos com voz
 const VOICE_STRIP = 4;           // altura (px) do fio da voz
 const LOOP_FILL = 'rgba(67, 160, 71, 0.28)';
 const LOOP_EDGE = '#66bb6a';
+const CUE_POINT_COLOR = '#ff9f2e';
 
 const JOG_SENSITIVITY = 0.25;   // quanto a velocidade do dedo empurra a música
 const JOG_MAX = 0.3;            // no máximo ±30% enquanto arrasta
@@ -241,6 +242,19 @@ export function createWaveformView(deck, zoomCanvas, overviewCanvas, color, getP
       ctx.fillRect(x0 - dpr(), 0, 2 * dpr(), height);
       ctx.fillRect(x1 - dpr(), 0, 2 * dpr(), height);
     }
+    if (deck.loopIn !== null) {   // começo do loop marcado, à espera do fim
+      ctx.fillStyle = LOOP_EDGE;
+      ctx.fillRect(xOf(deck.loopIn) - dpr(), 0, 2 * dpr(), height);
+    }
+    // Ponto do botão CUE: triângulo laranja no pé da onda.
+    const cueX = xOf(deck.cuePoint);
+    const half = 6 * dpr();
+    ctx.fillStyle = CUE_POINT_COLOR;
+    ctx.beginPath();
+    ctx.moveTo(cueX, height - 1.6 * half);
+    ctx.lineTo(cueX + half, height);
+    ctx.lineTo(cueX - half, height);
+    ctx.fill();
     const size = 14 * dpr();
     ctx.font = `bold ${11 * dpr()}px sans-serif`;
     ctx.textAlign = 'center';

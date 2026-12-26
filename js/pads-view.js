@@ -2,21 +2,30 @@
 //   CUES  = 8 hot cues (vazio: salva; cheio: pula; ✕ + pad: apaga). Um fio branco
 //           marca o último cue por onde a música passou
 //   LOOP  = loops de ¼ a 32 tempos (mesmo pad de novo: sai do loop)
+//           INÍCIO e FIM: loop na mão, do tamanho que você quiser
+//   TOM   = sobe/desce a música em semitons, combina com o outro deck e corrige o tom
 //   PULO  = beat jump de 1, 4, 16 ou 32 tempos para trás/frente
 //   Q     = quantize (gruda na grade de batidas)
 //   SLIP  = (na aba LOOP) ao sair do loop, a música volta para onde estaria
 //           se nunca tivesse parado: dá para fazer efeitos sem perder a frase
 
 import { CUE_COLORS, HOT_CUE_COUNT, JUMP_SIZES, LOOP_SIZES, loopLabel } from './deck-tools.js';
-import { beatJump, deleteHotCue, pressHotCue, pressLoop } from './pad-actions.js';
+import { beatJump, deleteHotCue, pressHotCue, pressLoop, pressLoopIn, pressLoopOut, shiftText, stepKey } from './pad-actions.js';
 import { formatTime } from './format.js';
 
 const MODES = [
   { id: 'cue', label: 'CUES' },
   { id: 'loop', label: 'LOOP' },
   { id: 'jump', label: 'PULO' },
+  { id: 'key', label: 'TOM' },
 ];
 
+// Quantos pads cada aba usa. No LOOP, os dois últimos são INÍCIO e FIM.
+const PAD_COUNT = { cue: HOT_CUE_COUNT, loop: LOOP_SIZES.length + 2, jump: JUMP_SIZES.length, key: 5 };
+const LOOP_IN = LOOP_SIZES.length;
+const MAX_PADS = Math.max(...Object.values(PAD_COUNT));
+
+// actions.matchKey(deck), actions.fixKey(deck): devolvem a frase da barra.
 // actions.locked(): texto explicando por que os pads estão travados, ou ''.
 export function createPadsView(deck, root, showMessage, actions) {
   let mode = 'cue';
@@ -60,7 +69,7 @@ export function createPadsView(deck, root, showMessage, actions) {
 
   const grid = document.createElement('div');
   grid.className = 'pad-grid';
-  const pads = Array.from({ length: HOT_CUE_COUNT }, (_, index) => {
+  const pads = Array.from({ length: MAX_PADS }, (_, index) => {
     const pad = makeButton('pad', '');
     pad.addEventListener('click', () => press(index));
     grid.append(pad);
@@ -70,7 +79,7 @@ export function createPadsView(deck, root, showMessage, actions) {
   root.append(tabs, grid);
 
   function press(index) {
-    const lockReason = actions.locked();
+    const lockReason = mode === 'key' && index === 4 ? '' : actions.locked();   // corrigir o tom não mexe no som
     if (lockReason) {
       showMessage(lockReason);
       return;
@@ -82,7 +91,10 @@ export function createPadsView(deck, root, showMessage, actions) {
     } else if (mode === 'cue') {
       text = pressHotCue(deck, index);
     } else if (mode === 'loop') {
-      text = pressLoop(deck, LOOP_SIZES[index]);
+      if (index < LOOP_IN) text = pressLoop(deck, LOOP_SIZES[index]);
+      else text = index === LOOP_IN ? pressLoopIn(deck) : pressLoopOut(deck);
+    } else if (mode === 'key') {
+      text = [() => stepKey(deck, -1), () => stepKey(deck, 0), () => stepKey(deck, 1), () => actions.matchKey(deck), () => actions.fixKey(deck)][index]();
     } else {
       text = beatJump(deck, JUMP_SIZES[index]);
     }
@@ -102,7 +114,10 @@ export function createPadsView(deck, root, showMessage, actions) {
     slipButton.hidden = mode !== 'loop';
     slipButton.classList.toggle('is-on', deck.slip);
 
+    if (grid.dataset.mode !== mode) grid.dataset.mode = mode;
     pads.forEach((pad, index) => {
+      pad.hidden = index >= PAD_COUNT[mode];
+      if (pad.hidden) return;
       const look = padLook(index);
       setText(pad, look.text);
       pad.disabled = !ready || look.disabled;
@@ -129,6 +144,16 @@ export function createPadsView(deck, root, showMessage, actions) {
       if (!cue) return { text: `${index + 1}`, color: '', on: false, filled: false, empty: true, disabled: false };
       const name = cue.label || formatTime(cue.time);
       return { text: `${index + 1} · ${name}`, color: CUE_COLORS[index], on: true, filled: true, disabled: false };
+    }
+    if (mode === 'loop' && index >= LOOP_IN) {
+      if (index === LOOP_IN) return { text: 'INÍCIO', color: '#fdd835', on: deck.loopIn !== null, disabled: false };
+      const byHand = Boolean(deck.loop) && !LOOP_SIZES.includes(deck.loop.beats);
+      return { text: deck.loop ? 'SAIR' : 'FIM', color: '#43a047', on: byHand, disabled: false };
+    }
+    if (mode === 'key') {
+      const shifted = deck.keyShift !== 0;
+      const text = ['−1', shifted ? `${shiftText(deck.keyShift)} ✕` : 'ORIGINAL', '+1', 'COMBINAR', 'Corrigir o tom desta música'][index];
+      return { text, color: '#fdd835', on: index === 1 && shifted, disabled: index < 4 && !deck.keylockNode };
     }
     if (mode === 'loop') {
       const beats = LOOP_SIZES[index];

@@ -73,6 +73,7 @@ export function createLibraryView(library, root, actions) {
     isInUse: (id) => Boolean(actions.deckOf(id)),
     rename: (entry, name) => library.rename(entry.id, name),
     queueSongs,
+    fixKey: (entry) => actions.fixKey(entry, say),
     openList: () => bar.selected,
     visibleIds: () => shown,
     say,

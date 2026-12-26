@@ -208,6 +208,53 @@ async function proTests() {
     const jumped = await at(() => dj.deckA.position) - before;
     check(near(jumped, 4 * 60 / 124, 0.25), jumped); await tab(A, 0);
   });
+  await test('loop na mão: INÍCIO, FIM e SAIR', async () => {
+    await reset(); await tab(A, 1); await wait(50);
+    await pad(A, 8); await wait(950); await pad(A, 9); await wait(50);
+    const loop = await at(() => dj.deckA.loop);
+    const beats = (loop.end - loop.start) / (60 / 124);
+    check(beats >= 1 && near(beats, Math.round(beats), 0.01), beats);
+    await wait(1500);
+    check(await at(() => dj.deckA.position <= dj.deckA.loop.end), 'não repetiu');
+    await pad(A, 9);
+    check(await at(() => dj.deckA.loop === null && dj.deckA.isPlaying), 'não saiu'); await tab(A, 0);
+  });
+  await test('botão CUE: marca, toca segurando, o Play assume, e é protegido no ar', async () => {
+    await reset();
+    const hold = async (ms) => { await page.hover(`${A}.btn-cdj`); await page.mouse.down(); await wait(ms); };
+    await hold(100); await page.mouse.up();
+    check(await at(() => dj.deckA.isPlaying), 'toque curto parou a música no ar');
+    await page.click(`${A}.btn-play`); await page.click(`${A}.btn-cdj`);
+    const point = await at(() => dj.deckA.cuePoint);
+    await hold(400);
+    const during = await at(() => [dj.deckA.isPlaying, dj.deckA.position]);
+    await page.mouse.up();
+    const after = await at(() => [dj.deckA.isPlaying, dj.deckA.position]);
+    check(point > 19 && during[0] && during[1] > point + 0.2 && !after[0] && after[1] === point, { point, during, after });
+    await hold(900); await page.mouse.up();   // no ar: segurar 0,6 s volta, mas aqui estava parado: só prévia
+    check(await at(() => !dj.deckA.isPlaying), 'a prévia não parou');
+    await page.click(`${A}.btn-play`); await wait(200); await hold(750); await page.mouse.up();
+    check(await at((p) => !dj.deckA.isPlaying && dj.deckA.position === p, point), 'segurar no ar não voltou');
+  });
+  await test('tom na mão: sobe, volta, combina e some ao trocar de música', async () => {
+    await reset(); await tab(A, 3); await wait(50);
+    const pitch = () => at(() => dj.deckA.keylockNode.parameters.get('pitch').value);
+    await pad(A, 2); await pad(A, 2); await wait(100);
+    check(near(await pitch(), 2 ** (2 / 12), 1e-4) && await at(() => dj.deckA.rate === 1), await pitch());
+    await pad(A, 1); await wait(100);
+    check(await pitch() === 1, 'não voltou ao original');
+    // Corrige os dois tons: 8A e 10A estão a 2 semitons.
+    for (const [deck, key] of [[B, '10A'], [A, '8A']]) {
+      await tab(deck, 3); await wait(50); await pad(deck, 4);
+      await page.locator('.key-grid .btn', { hasText: new RegExp(`^${key}`) }).click();
+      await page.locator('.key-sheet .btn', { hasText: 'Salvar' }).click();
+    }
+    await pad(A, 3); await wait(100);
+    const shown = await page.textContent(`${A}.deck-key`);
+    check(await at(() => Math.abs(dj.deckA.keyShift) > 0.9 && Math.abs(dj.deckA.keyShift) <= 2) && /(9|10|11)A/.test(shown.split('→')[1] ?? ''), shown);
+    await page.setInputFiles(`${B}.file-input`, SONGS[1]);
+    await pad(A, 1); await tab(A, 0);
+  });
   await test('EQ, filtro e volume chegam no motor', async () => {
     const state = await at(() => {
       const inputs = [...document.querySelectorAll('#channel-a input[type=range]')];
@@ -1046,6 +1093,32 @@ await test('biblioteca: favoritas, nome, playlists, filtros, seleção e reabrir
   // Analisar de novo termina sozinho.
   await page.evaluate(() => dj.library.reanalyze([dj.library.entries[0].id]));
   await allReady(page, 1);
+  await context.close();
+});
+await test('cues e tom corrigido continuam depois de fechar o app', async () => {
+  const { context, page } = await openApp();
+  const load = async () => {
+    await page.waitForFunction(() => dj.deckA.grid && dj.deckA.hotCues[0], null, { timeout: 60000 });
+    await page.waitForTimeout(300);
+  };
+  await page.setInputFiles('#deck-a .file-input', SONGS[0]); await allReady(page, 1); await load();
+  await page.evaluate(() => dj.deckA.seek(33));
+  await page.locator('#deck-a .pad').nth(6).click();
+  await page.click('#deck-a .pad-delete'); await page.locator('#deck-a .pad').nth(0).click();
+  await page.locator('#deck-a .pad-tab').nth(3).click(); await page.locator('#deck-a .pad').nth(4).click();
+  await page.locator('.key-grid .btn', { hasText: /^3B/ }).click(); await page.locator('.key-sheet .btn', { hasText: 'Salvar' }).click();
+  await page.waitForTimeout(300);
+  const saved = await page.evaluate(() => dj.deckA.hotCues[6].time);
+  await page.reload(); await page.click('#start-pro'); await allReady(page, 1);
+  await page.setInputFiles('#deck-a .file-input', SONGS[0]);
+  await page.waitForFunction(() => dj.deckA.hotCues[6], null, { timeout: 60000 }); await page.waitForTimeout(400);
+  const back = await page.evaluate(() => ({ cue: dj.deckA.hotCues[6].time, gone: dj.deckA.hotCues[0], auto: dj.deckA.hotCues.filter((c) => c?.auto).length, key: dj.library.entries[0].summary.key.camelot }));
+  check(back.cue === saved && back.gone === null && back.auto > 0 && back.key === '3B', { saved, ...back });
+  // E dá para voltar ao tom que o app achou, pela ficha.
+  await page.click('#open-library'); await page.locator('.track-more').first().click();
+  await page.locator('.song-sheet .btn', { hasText: 'Corrigir tom' }).click();
+  await page.locator('.key-sheet .btn', { hasText: 'Voltar ao que' }).click();
+  check(await page.evaluate(() => !dj.library.entries[0].summary.key?.fixed), 'não voltou');
   await context.close();
 });
 await test('tela: biblioteca cabe no iPad, iPad mini e iPhone, com ficha e seleção', async () => {

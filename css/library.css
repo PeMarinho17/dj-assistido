@@ -100,3 +100,14 @@
   .sheet-actions { gap: 8px; }
   .song-sheet .sheet-actions .btn { padding: 0 10px; font-size: 0.86rem; }
 }
+
+/* Corrigir o tom (key-sheet.js) */
+.key-sheet h3 { margin-top: 0; }
+.key-sheet h4 { margin: 14px 0 6px; font-size: 0.9rem; color: var(--muted); }
+.key-sheet p { margin: 0 0 6px; }
+.key-hint { color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
+.key-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.key-grid .btn { min-height: 52px; padding: 0; flex-direction: column; gap: 2px; }
+.key-grid .btn span { color: var(--muted); font-size: 0.8rem; }
+.key-grid .btn.is-on { background: var(--on); color: var(--on-text); }
+.key-grid .btn.is-on span { color: inherit; }

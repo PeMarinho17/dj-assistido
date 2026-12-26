@@ -9,6 +9,7 @@ import { beatIndexAt, beatTime } from './beatgrid.js';
 
 export const HOT_CUE_COUNT = 8;
 export const LOOP_SIZES = [0.25, 0.5, 1, 2, 4, 8, 16, 32];
+const MIN_LOOP_SECONDS = 0.05;
 export const JUMP_SIZES = [-32, -16, -4, -1, 1, 4, 16, 32];
 export const CUE_COLORS = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#00acc1', '#1e88e5', '#8e24aa', '#d81b60'];
 
@@ -49,6 +50,16 @@ export function loopRange(grid, position, beats) {
 // Muda o tamanho de um loop que já está rodando (mesmo começo).
 export function resizeLoop(loop, beats, period) {
   return { start: loop.start, end: loop.start + beats * period, beats };
+}
+
+// Loop na mão: de onde você apertou INÍCIO até onde apertou FIM. Com quantize, o
+// fim gruda na batida. null = o fim não ficou depois do começo.
+export function manualLoop(grid, start, position, quantize) {
+  const end = hotCueTime(grid, position, quantize);
+  if (end - start < MIN_LOOP_SECONDS) return null;
+  const beats = grid ? (end - start) / grid.period : 0;
+  const whole = Math.round(beats * 4) / 4;   // é um tamanho "de música"?
+  return { start, end, beats: whole && Math.abs(beats - whole) < 0.03 ? whole : null };
 }
 
 // Pular N tempos para frente/trás. Sem sair da música.

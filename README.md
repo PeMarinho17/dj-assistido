@@ -85,7 +85,12 @@ Abra http://localhost:8000
 | `js/send-fx.js` | Eco e reverb que continuam soando depois do corte ("rabo" do echo out) |
 | `js/deck-tools.js` | Contas dos pads: hot cues com quantize, loops, beat jump, cues automáticos |
 | `js/pad-actions.js` | O que cada pad faz no deck (salvar/pular cue, loop, pulo) |
-| `js/pads-view.js` | Pads na tela: abas CUES / LOOP / PULO, Q (quantize) e ✕ (apagar) |
+| `js/pads-view.js` | Pads na tela: abas CUES / LOOP / PULO / TOM, Q (quantize) e ✕ (apagar) |
+| `js/cue-button.js` | Botão CUE do deck, como nos CDJs |
+| `js/cue-memory.js` | Hot cues que você salvou ou apagou voltam com a música |
+| `js/song-memory.js` | Guarda uma informação por música no aparelho (cues, tom corrigido) |
+| `js/key-names.js` | Nomes dos 24 tons e o tom corrigido por você |
+| `js/key-sheet.js` | Janela para corrigir o tom, com acorde para comparar |
 | `js/pitch-view.js` | Pitch fino (±8/16/50%) e nudge ◀◀ ▶▶ (segurar para empurrar a batida) |
 | `js/track-sections.js` | Partes da música (INTRO, DROP, BREAK, OUTRO) pelo grave de cada frase |
 | `js/beat-fx.js` | Efeitos no ritmo por deck: ECO, REVERB, FLANGER, TRANS (¼ a 4 tempos) |
@@ -267,6 +272,12 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
 
 - **CUES**: 8 hot cues. Pad vazio salva o ponto; pad cheio pula para ele. ✕ e depois o pad apaga.
   Os pads 1-4 se preenchem sozinhos com Início, Entrada, Drop e Saída quando a biblioteca analisa a música.
+  O que você salva ou apaga fica guardado e volta na próxima vez que a música entrar num deck.
+- **Botão CUE** (embaixo, ao lado do Play): parado, marca o ponto; segure para ouvir dali e solte para voltar. Segurando, o Play deixa tocando.
+  Com a música tocando, volta ao ponto e para. No ar, precisa segurar 0,6 s.
+- **TOM**: −1 e +1 mudam um semitom (até 6) sem mexer na velocidade; o pad do meio volta ao original. **COMBINAR** acha o menor ajuste, até 2 semitons, para casar com o outro deck.
+  **Corrigir o tom** abre os 24 tons, com um acorde para comparar de ouvido. A correção vale na biblioteca, nas sugestões e no Auto DJ.
+- **Loop na mão** (aba LOOP): INÍCIO marca onde começa, FIM fecha e já repete, SAIR segue a música. INÍCIO com o loop rodando encurta.
 - **LOOP**: loops de ¼ a 32 tempos, sem buraco (o motor de áudio faz a volta). O mesmo pad de novo sai do loop.
 - **PULO**: beat jump de 1, 4, 16 ou 32 tempos. Dentro de um loop, o loop anda junto.
 - **Q** (quantize): cues e loops grudam na batida, e o pulo para um cue mantém o ritmo.
