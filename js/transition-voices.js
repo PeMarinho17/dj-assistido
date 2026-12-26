@@ -4,6 +4,8 @@
 // Sem a voz pronta a transição não espera nem falha: usa grave, filtro e volume,
 // como sempre. Fica ligado por padrão (Auto DJ → Ajustes finos).
 
+import { isDemo } from './demo-songs.js';
+
 const KEY = 'dj-transition-voices';
 const WINDOW_SECONDS = 0.25;   // de quanto em quanto se confere se tem voz
 const HEARD = 0.16;            // voz a mais de 16 dB abaixo da música não segura nada
@@ -25,7 +27,8 @@ export class TransitionVoices {
   }
 
   // Ainda há tempo: dá para contar com a voz (ela é preparada até lá)?
-  hope = (deck) => this.enabled && !this.maker.broken && !this.maker.jobOf(deck.buffer)?.error;
+  // (As músicas de exemplo não têm voz: nem baixa a IA por causa delas.)
+  hope = (deck) => this.enabled && !isDemo(deck.file?.name) && !this.maker.broken && !this.maker.jobOf(deck.buffer)?.error;
 
   // Está na hora: a voz deste trecho está pronta mesmo?
   ready = (deck, [from, to]) => this.enabled && this.maker.covers(deck.buffer, from, to);
@@ -76,7 +79,7 @@ export class TransitionVoices {
 
   // No Modo Pro a transição entra quando você quiser: separa as duas inteiras.
   prepareBoth(from, to) {
-    if (!this.enabled) return;
+    if (!this.enabled || isDemo(from.file?.name) || isDemo(to.file?.name)) return;
     this.maker.prepare(to.buffer, 0, to.duration);
     this.maker.prepare(from.buffer, from.position, from.duration);
   }

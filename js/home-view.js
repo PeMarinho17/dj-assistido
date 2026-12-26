@@ -13,10 +13,11 @@ import { dayLabel, splitSets } from './play-history.js';
 const REFRESH_MS = 400;   // contas e textos: não precisa ser a cada quadro
 
 // env: { library, history, mode(), playing() → deck ou null,
-//        enter(mode), openSets(), openLibrary(), openHistory(), openVisual(), openCheck(), openAssistant() }
+//        demo(), feedback(), legal(), enter(mode), openSets(), openLibrary(), openHistory(), openVisual(), openCheck(), openAssistant() }
 export function createHome(root, env) {
   const $ = (selector) => root.querySelector(selector);
   const now = $('.home-now');
+  const demo = $('.home-demo');
   const sub = $('.overlay-sub');
   const info = Object.fromEntries([...root.querySelectorAll('[data-info]')].map((el) => [el.dataset.info, el]));
   let isOpen = true;
@@ -32,6 +33,9 @@ export function createHome(root, env) {
     if (button.dataset.mode) { close(); env.enter(button.dataset.mode); }
     else if (button.dataset.go) env[button.dataset.go]();
     else if (button === now) close();
+    else if (button === demo) env.demo();
+    else if (button.matches('.home-feedback')) env.feedback();
+    else if (button.matches('.home-legal')) env.legal();
   });
 
   function open() { isOpen = true; root.scrollTop = 0; show(); }
@@ -51,6 +55,9 @@ export function createHome(root, env) {
     const deck = env.playing();
     now.hidden = !deck;
     setText(sub, isOpen ? 'Como você quer tocar hoje?' : 'O som pausou. Toque em qualquer lugar para voltar.');
+    const isNew = !env.library.entries.length && !env.history.entries.length && !env.library.meta.sets.length;
+    demo.hidden = !isOpen || !isNew;
+    root.classList.toggle('is-new', isNew);
     sub.hidden = isOpen && Boolean(deck);
     if (deck) renderNow(deck);
     for (const button of root.querySelectorAll('[data-mode]')) button.classList.toggle('is-current', button.dataset.mode === env.mode());

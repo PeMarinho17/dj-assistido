@@ -9,11 +9,13 @@
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const VERSION = '4c8698254012';
+const VERSION = '434f10ab9513';
 const FILES = [
   './',
   'index.html',
   'manifest.json',
+  'termos.html',
+  'conheca/estilo.css',
   'css/assistant.css',
   'css/four-decks.css',
   'css/icons.css',
@@ -68,10 +70,14 @@ const FILES = [
   'js/deck-tricks.js',
   'js/deck-view.js',
   'js/deck.js',
+  'js/demo-run.js',
+  'js/demo-songs.js',
   'js/disc-view.js',
   'js/drag-order.js',
+  'js/error-log.js',
   'js/extras-page.js',
   'js/extras-view.js',
+  'js/feedback.js',
   'js/format.js',
   'js/four-decks.js',
   'js/fx-pad.js',
@@ -87,6 +93,7 @@ const FILES = [
   'js/key-sheet.js',
   'js/keylock-worklet.js',
   'js/kick-phase.js',
+  'js/legal-view.js',
   'js/lesson-checks.js',
   'js/lessons.js',
   'js/library-bar.js',

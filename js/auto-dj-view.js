@@ -87,6 +87,7 @@ export function createAutoDjView(autoDj, root, helpers) {
   skipButton.addEventListener('click', () => autoDj.skip());
   holdButton.addEventListener('click', () => autoDj.toggleHold());
   $('.autodj-close').addEventListener('click', () => { root.hidden = true; });
+  $('.autodj-demo').addEventListener('click', () => helpers.demo());
   $('.autodj-hear').addEventListener('click', () => helpers.hearMix());
   $('.autodj-sos').addEventListener('click', () => helpers.panic());
   $('.autodj-to-pro').addEventListener('click', () => helpers.setMode('pro'));

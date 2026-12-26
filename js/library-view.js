@@ -97,7 +97,7 @@ export function createLibraryView(library, root, actions) {
   }
   search.addEventListener('input', markDirty);
   addInput.addEventListener('change', () => {
-    library.addFiles([...addInput.files]);
+    actions.addSongs([...addInput.files]);
     addInput.value = '';
   });
 

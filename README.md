@@ -148,6 +148,12 @@ Abra http://localhost:8000
 | `js/deck-tricks.js` | Freio e rebobinar |
 | `js/sampler.js` | Motor do sampler: toca, segura, loop que segue a batida |
 | `js/sampler-timing.js` | Contas de tempo do sampler (compasso, velocidade do loop) |
+| `js/demo-songs.js` | As 3 músicas de exemplo, feitas por código (sem direito autoral) |
+| `js/demo-run.js` | "Primeira vez? Ouça ele mixar": cria os exemplos, liga o Auto DJ e pula para perto da troca |
+| `js/feedback.js` | "Mandar opinião": junta texto, versão, aparelho e erros, e abre o compartilhar |
+| `js/error-log.js` | Guarda no aparelho os últimos erros (só saem no "Mandar opinião") |
+| `js/legal-view.js`, `termos.html` | Termos e privacidade, dentro do app e como página |
+| `conheca/` | A página de apresentação, com um crossfader que toca de verdade |
 | `js/sampler-sounds.js` | Os 8 sons que já vêm no app, feitos por código |
 | `js/sampler-bank.js` | Põe som nos botões: do app, de arquivo ou de um deck |
 | `js/sampler-store.js` | O que o sampler lembra entre uma festa e outra |

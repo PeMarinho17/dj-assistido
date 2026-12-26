@@ -58,6 +58,10 @@ import { SetRecorder } from './set-recorder.js';
 import { PlayHistory } from './play-history.js';
 import { createExtrasView } from './extras-view.js';
 import { startClock } from './clock.js';
+import { createDemo, dropDemos } from './demo-run.js';
+import { watchErrors } from './error-log.js';
+import { openFeedback } from './feedback.js';
+import { openLegal } from './legal-view.js';
 import { createHome } from './home-view.js';
 import { createNowPlayingView } from './now-playing-view.js';
 import { setupPhoneTabs } from './phone-tabs.js';
@@ -85,6 +89,7 @@ import { createStemView } from './stem-view.js';
 
 const $ = (selector) => document.querySelector(selector);
 
+watchErrors();
 const { ctx, master } = createAudioEngine();
 const crossfader = new Crossfader(ctx, master);
 const deckA = new Deck(ctx, crossfader.inputA, 'A');
@@ -227,11 +232,16 @@ const views = [deckA, deckB].map((deck) => createDeckView(deck, deckRoot(deck), 
 // Arquivo carregado pelo botão do próprio deck também entra na biblioteca
 // (assim o app descobre o tom e a energia dele).
 for (const deck of [deckA, deckB]) watchFileInput(deck);
+function addSongs(files) {
+  const added = library.addFiles(files);
+  dropDemos(library, Object.values(deckEntryIds));
+  return added;
+}
 function watchFileInput(deck) {
   const input = deckRoot(deck).querySelector('.file-input');
   input.addEventListener('change', () => {
     const file = input.files[0];
-    if (file) deckEntryIds[deck.label] = library.addFiles([file])[0].id;
+    if (file) deckEntryIds[deck.label] = addSongs([file])[0].id;
   });
 }
 
@@ -276,6 +286,7 @@ function setOrder(entries) {
 }
 
 const libraryView = createLibraryView(library, $('#library'), {
+  addSongs,
   reference: referenceInfo,
   deckOf: (id) => Object.keys(deckEntryIds).find((label) => deckEntryIds[label] === id) ?? null,
   deckSignature: () => Object.values(deckEntryIds).join('|'),
@@ -363,6 +374,7 @@ function openLibrary() {
 }
 libraryButton.addEventListener('click', openLibrary);
 library.restore().then((count) => {
+  dropDemos(library);
   if (count) showMessage(`Suas ${count} músicas da última vez estão na biblioteca.`);
 });
 
@@ -403,12 +415,13 @@ const autoDjView = createAutoDjView(autoDj, $('#autodj'), {
   setMode: (mode) => modes.setMode(mode),
   openLibrary: () => openLibrary(),
   hearMix: () => showMessage(hearMix()),
+  demo: () => demo.start(),
 });
 const autoDjButton = $('#open-autodj');
 autoDjButton.addEventListener('click', () => autoDjView.open());
 for (const input of document.querySelectorAll('.autodj-add-input')) {
   input.addEventListener('change', () => {
-    library.addFiles([...input.files]);
+    addSongs([...input.files]);
     input.value = '';
   });
 }
@@ -436,7 +449,13 @@ renderTipsButton();
 const playHistory = new PlayHistory();   // o que tocou, com hora e técnica
 
 // --- Tela Início e desbloqueio do áudio (iOS) ---
+const demo = createDemo({ library, autoDj, enter: () => { home.close(); modes.setMode('easy'); }, say: showMessage });
 const home = createHome($('#start-overlay'), {
+  demo: () => demo.start(),
+  feedback: () => openFeedback(() => ({
+    version: $('.app-version').textContent.match(/nº [\d.]+\d/)[0], mode: modes.mode, songs: library.entries.length,
+  }), showMessage),
+  legal: () => openLegal(showMessage),
   library,
   history: playHistory,
   mode: () => modes.mode,

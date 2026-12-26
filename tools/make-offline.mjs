@@ -10,7 +10,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const FOLDERS = ['css', 'fonts', 'icons', 'js'];
 
 export function offlineSource() {
-  const files = ['index.html', 'manifest.json',
+  const files = ['index.html', 'manifest.json', 'termos.html', 'conheca/estilo.css',
     ...FOLDERS.flatMap((dir) => readdirSync(ROOT + dir).sort().map((name) => `${dir}/${name}`))]
     .filter((file) => !file.endsWith('.txt') && !file.includes('/.'));
   const hash = createHash('sha256');

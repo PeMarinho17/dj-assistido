@@ -255,3 +255,12 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - Medido em 4 pares de músicas reais: prévia e troca ao vivo com o mesmo volume e curva de volume 99,3% igual ou mais
 - Decisão: a prévia não inclui os efeitos do quadro (ECO, CRUSH…) nem os decks C e D
 - Falta: tempo de preparo no iPad e no iPhone (no computador, cerca de 2 s)
+
+## Pronto para mostrar (11.9) ✅
+- ✅ "Primeira vez? Ouça ele mixar": 3 músicas feitas pelo app; a primeira troca toca cerca de 20 s depois do toque
+- ✅ Os exemplos saem sozinhos quando entram músicas de verdade
+- ✅ "Mandar opinião", com versão, aparelho e últimos erros; nada é enviado sozinho
+- ✅ Termos e privacidade
+- ✅ Página de apresentação em `conheca/`, com imagem para o link no WhatsApp
+- Decisão: nada de login nem cobrança ainda; depende do teste com pessoas e da plataforma escolhida
+- Antes de cobrar: outra hospedagem (o GitHub Pages não é para negócio) e autorização por escrito da rede de voz

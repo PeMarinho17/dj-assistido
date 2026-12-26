@@ -1383,6 +1383,49 @@ await test('EQ: o dedo anda 180 px do mínimo ao máximo, mais que o trilho', as
   check(near(value, -50, 2) && box.width < 180, { value, width: box.width });
   await context.close();
 });
+await test('exemplos: quem abre vazio ouve uma troca, e eles saem quando entra música de verdade', async () => {
+  const context = await browser.newContext({ viewport: IPAD });
+  const page = await context.newPage();
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.goto(server.url);
+  await page.click('.home-demo');
+  await page.waitForFunction(() => dj.performer.isRunning && !dj.performer.isWaiting, null, { timeout: 90000 });
+  check(await page.evaluate(() => dj.library.entries.length === 3 && dj.autoDj.enabled), 'exemplos tocando');
+  await page.setInputFiles('.autodj-add-input >> nth=0', SONGS);
+  const left = await page.evaluate(() => dj.library.entries.filter((e) => e.name.startsWith('Exemplo')).length);
+  check(left === 2, `sobram só os dois dos decks: ${left}`);
+  await page.waitForFunction(() => dj.autoDj.lastDone, null, { timeout: 60000 });
+  check(await page.evaluate(() => dj.autoDj.enabled), 'segue tocando');
+  await context.close();
+});
+await test('opinião e termos: a mensagem sai completa e a música não para', async () => {
+  const context = await browser.newContext({ viewport: IPAD });
+  const page = await context.newPage();
+  await page.addInitScript(() => { navigator.share = async (data) => { window.shared = data.text; }; localStorage.setItem('dj-errors', '["erro de teste"]'); });
+  await page.goto(server.url);
+  await page.click('.home-feedback');
+  await page.click('.feedback .btn-chip >> nth=3');
+  await page.fill('.feedback-text', 'travou no loop');
+  await page.click('.feedback-send');
+  const text = await page.evaluate(() => window.shared);
+  check(/nº [\d.]+: Deu problema\ntravou no loop/.test(text) && text.includes('erro de teste'), text);
+  await page.click('.home-legal');
+  await page.locator('.legal-sheet h2').first().waitFor();
+  check(page.url() === server.url, 'continua no app');
+  await context.close();
+});
+await test('apresentação: o crossfader toca e a página cabe no iPhone', async () => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 667 } });
+  const page = await context.newPage();
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.goto(`${server.url}conheca/index.html`);
+  await page.click('.play');
+  await page.locator('.cross:enabled').waitFor();
+  await page.fill('.cross', '100');
+  check(/coral assumiu/.test(await page.textContent('.try-text')), 'texto do fim');
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'largura');
+  await context.close();
+});
 await test('nenhum erro no console', async () => check(pageErrors.length === 0, pageErrors.slice(0, 3)));
 
 await browser.close();
