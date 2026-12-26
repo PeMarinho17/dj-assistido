@@ -87,6 +87,7 @@ export function createAutoDjView(autoDj, root, helpers) {
   skipButton.addEventListener('click', () => autoDj.skip());
   holdButton.addEventListener('click', () => autoDj.toggleHold());
   $('.autodj-close').addEventListener('click', () => { root.hidden = true; });
+  $('.autodj-hear').addEventListener('click', () => helpers.hearMix());
   $('.autodj-sos').addEventListener('click', () => helpers.panic());
   $('.autodj-to-pro').addEventListener('click', () => helpers.setMode('pro'));
   $('.autodj-library').addEventListener('click', () => helpers.openLibrary());
@@ -133,6 +134,7 @@ export function createAutoDjView(autoDj, root, helpers) {
     warning.hidden = !plan.warning;
     setText(whyText, plan.why ?? '');
     whyText.hidden = !plan.why;
+    $('.autodj-hear').hidden = !autoDj.enabled || !autoDj.preview;
     renderPicture(plan.plan, mixing);
     renderEnergy();
     renderQueue(mixing);

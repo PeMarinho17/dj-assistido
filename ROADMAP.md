@@ -247,3 +247,11 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - Decisão: o scratch não usa keylock nem o tom na mão, como num toca-discos; ao soltar, eles voltam
 - Decisão: um "roll" separado não entrou, porque LOOP pequeno com SLIP já faz isso
 - Falta: sentir no iPad o atraso entre o dedo e o som
+
+## Ouvir a troca antes (11.8) ✅
+- ✅ Prévia da troca inteira, no Auto DJ e no Modo Pro, com o desenho andando junto (tocar no desenho pula para o ponto)
+- ✅ "Outro jeito": outra técnica para a mesma troca; o plano ouvido fica preso e é ele que acontece
+- ✅ Fone dividido: só no fone. Fone desligado: não toca sem você pedir, e a música abaixa enquanto a prévia toca
+- Medido em 4 pares de músicas reais: prévia e troca ao vivo com o mesmo volume e curva de volume 99,3% igual ou mais
+- Decisão: a prévia não inclui os efeitos do quadro (ECO, CRUSH…) nem os decks C e D
+- Falta: tempo de preparo no iPad e no iPhone (no computador, cerca de 2 s)

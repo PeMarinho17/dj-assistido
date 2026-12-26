@@ -86,6 +86,10 @@ Abra http://localhost:8000
 | `js/deck-tools.js` | Contas dos pads: hot cues com quantize, loops, beat jump, cues automáticos |
 | `js/pad-actions.js` | O que cada pad faz no deck (salvar/pular cue, loop, pulo) |
 | `js/pads-view.js` | Pads na tela: abas CUES / LOOP / PULO / TOM / DISCO, Q (quantize) e ✕ (apagar) |
+| `js/mix-preview.js` | Prévia da troca: executa o plano num motor de áudio à parte e devolve o som |
+| `js/mix-preview-card.js` | Janela "Ouvir a troca antes": tocar, outro jeito, fazer assim |
+| `js/pro-mix-session.js` | O plano da prévia no Modo Pro (o do Auto DJ fica em `auto-dj.js`) |
+| `js/mix-choice.js` | "Outro jeito": a próxima técnica possível, sem repetir |
 | `js/disc-view.js` | Aba DISCO: meio disco de vinil, REVERSO e CORTA |
 | `js/scratch.js` | Mão no disco: troca a música pelo scratch e devolve no ritmo |
 | `js/scratch-worklet.js` | A agulha do scratch, no processador de áudio |
@@ -284,6 +288,8 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
   **Corrigir o tom** abre os 24 tons, com um acorde para comparar de ouvido. A correção vale na biblioteca, nas sugestões e no Auto DJ.
 - **DISCO**: gire o vinil com o dedo para arranhar (direita = frente). Com o SLIP aceso, ao soltar a música volta no ritmo; apagado, segue de onde você parou.
   **REVERSO** toca ao contrário enquanto você segura; **CORTA** fecha o som enquanto você segura.
+- **Ouvir antes** (fone ao lado de "Transição automática", e no Auto DJ): toca a troca inteira antes de ela acontecer. "Outro jeito" muda a técnica.
+  O que você ouviu é o que acontece. Com o Fone dividido, só você ouve; com ele desligado, sai na caixa e a música abaixa.
 - **Virada** (aba Extras): nos 8 tempos antes da próxima frase, repete 1 tempo, ½ e ¼, tira o grave e solta tudo no 1. Tocar de novo cancela.
 - **Loop na mão** (aba LOOP): INÍCIO marca onde começa, FIM fecha e já repete, SAIR segue a música. INÍCIO com o loop rodando encurta.
 - **LOOP**: loops de ¼ a 32 tempos, sem buraco (o motor de áudio faz a volta). O mesmo pad de novo sai do loop.

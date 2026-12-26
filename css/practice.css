@@ -43,7 +43,7 @@
 .is-ear .wave-zoom, .is-ear .wave-overview { visibility: hidden; }
 .is-ear #deck-a .pitch-row { visibility: hidden; }
 /* Quem faz é você, não o automático */
-.is-training #auto-transition, .is-training #bass-swap { visibility: hidden; }
+.is-training .auto-row, .is-training #bass-swap { visibility: hidden; }
 
 @media (max-width: 700px), (max-height: 500px) {
   .lessons-list { grid-template-columns: 1fr; }

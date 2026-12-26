@@ -160,7 +160,7 @@
   .mixer-page { grid-area: page; min-height: 0; overflow-y: auto; }
   .mixer-tabs { grid-area: tabs; }
   .crossfader { grid-area: xf; }
-  .mixer > .btn-auto { grid-area: auto; }
+  .mixer > .auto-row { grid-area: auto; }
   .cue-panel { grid-area: cue; }
 }
 /* iPad em pé: decks lado a lado, mixer embaixo na largura toda */

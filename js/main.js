@@ -37,6 +37,8 @@ import { hasWakeLock } from './wake-lock.js';
 import { AutoDj } from './auto-dj.js';
 import { createAutoDjView } from './auto-dj-view.js';
 import { SendFx } from './send-fx.js';
+import { createMixPreviewCard } from './mix-preview-card.js';
+import { createProMixSession } from './pro-mix-session.js';
 import { TransitionPerformer } from './transition-performer.js';
 import { TransitionVoices } from './transition-voices.js';
 import { CueBus } from './cue-bus.js';
@@ -400,6 +402,7 @@ const autoDjView = createAutoDjView(autoDj, $('#autodj'), {
   panic: () => panic(),
   setMode: (mode) => modes.setMode(mode),
   openLibrary: () => openLibrary(),
+  hearMix: () => showMessage(hearMix()),
 });
 const autoDjButton = $('#open-autodj');
 autoDjButton.addEventListener('click', () => autoDjView.open());
@@ -572,6 +575,7 @@ for (const tab of mixerTabs) {
 // está ouvindo num loop de 8 tempos. A festa não para e você ganha tempo.
 $('#panic').addEventListener('click', () => panic());
 function panic() {
+  mixCard.close();
   if (autoDj.enabled) autoDj.stop();
   if (performer.isRunning) performer.cancel();
   if (autoTransition.isRunning) autoTransition.cancel();
@@ -853,21 +857,56 @@ autoButton.addEventListener('click', () => {
 // O botão "Transição automática" pensa como o Auto DJ: escolhe a técnica pelo
 // BPM, tom e energia das duas, e entra na próxima frase.
 const manualHistory = [];
-function startStyledTransition({ from, to, target }) {
+function startStyledTransition(decks) {
+  startPlan(makePlan(decks), decks);
+}
+function startPlan(plan, { from, to, target }) {
+  performer.start(plan, from, to, target);
+  manualHistory.unshift(plan.style);
+  showMessage(`${plan.label}: ${plan.describe}. Por quê: ${plan.reason}.`);
+}
+function makePlan({ from, to }, extra = {}) {
   const summaries = { from: entryOf(from)?.summary, to: entryOf(to)?.summary };
   const match = summaries.to ? compatibility(referenceInfo(from), summaries.to) : null;
-  const plan = alignPlan(planStyled(from, to, summaries.from, summaries.to, ctx.currentTime, {
+  return alignPlan(planStyled(from, to, summaries.from, summaries.to, ctx.currentTime, {
     immediate: true,
     history: manualHistory,
     keyLabel: match?.keyLabel ?? 'tom ?',
     styleWeight: (id) => taste.styleWeight(id),
     hasVoice: transitionVoices.ready,
     voiceHeard: transitionVoices.heard,
+    ...extra,
   }), from, to);
-  performer.start(plan, from, to, target);
-  manualHistory.unshift(plan.style);
-  showMessage(`${plan.label}: ${plan.describe}. Por quê: ${plan.reason}.`);
 }
+
+// --- Ouvir a troca antes (mix-preview-card.js) ---
+const mixCard = createMixPreviewCard({
+  ctx, cueBus, voices: transitionVoices,
+  musicOn: () => allDecks.some((deck) => deck.isPlaying),
+  isMixing: () => autoTransition.isRunning || (performer.isRunning && !performer.isWaiting),
+});
+const autoMixSession = {
+  current() {
+    const { preview, current: from, nextDeck: to } = autoDj;
+    if (!autoDj.enabled) return { error: 'O Auto DJ está desligado.' };
+    if (!preview || autoDj.busy || !to?.isLoaded) return { wait: 'Preparando a próxima música…' };
+    if (!transitionVoices.isReady(preview, from, to)) return { wait: 'Separando a voz deste trecho…' };
+    return { plan: autoDj.pinPlan(), from, to, target: to === deckB ? 1 : 0 };
+  },
+  other: () => autoDj.tryOtherStyle(),
+  isLate: () => performer.isRunning,
+};
+function hearMix() {
+  if (trainer.active) return 'Saia do treino antes.';
+  if (performer.isRunning || autoTransition.isRunning) return 'A troca já está marcada: agora é ouvir ao vivo.';
+  if (autoDj.enabled) return mixCard.open(autoMixSession);
+  const decks = planTransition(deckA, deckB, crossfader.position);
+  if (decks.error) return decks.error;
+  if (decks.to.isPlaying) return 'As duas já estão tocando. Ouvir antes serve para a música que ainda não entrou.';
+  if (!decks.from.grid || !decks.to.grid) return 'Para ouvir antes, as duas músicas precisam ter o BPM encontrado.';
+  return mixCard.open(createProMixSession(decks, { ctx, make: makePlan, start: startPlan }));
+}
+$('#hear-mix').addEventListener('click', () => showMessage(hearMix()));
 
 // Uma toca e a outra está carregada: já vai separando a voz das duas, com calma,
 // para a transição automática poder usar. (O Auto DJ cuida disso sozinho.)
@@ -970,6 +1009,7 @@ function renderLoop() {
     if (Math.abs(trim - deck.trimDb) > 0.01) deck.setTrimDb(trim);
   }
   autoDjView.update();
+  mixCard.update();
   nowPlaying.render();
   stageLight.render();
   home.render();
@@ -1018,4 +1058,4 @@ if ('serviceWorker' in navigator) {
 
 // Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
 // Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
-window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, nightMemory, trainer, sfx, sampler, taste, bassSwap, buildUp, four, voiceMaker, transitionVoices };
+window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, nightMemory, mixCard, trainer, sfx, sampler, taste, bassSwap, buildUp, four, voiceMaker, transitionVoices };

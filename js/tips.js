@@ -46,6 +46,7 @@ export const TIPS = [
   ['#open-autodj', 'Auto DJ: o app escolhe a ordem e faz as transições sozinho.'],
   ['#open-library', 'Biblioteca: suas músicas analisadas (BPM, tom, energia) e quais combinam com a que está tocando.'],
   ['.open-home', 'Início: trocar de modo, biblioteca, seus sets e checagem da festa. O som não para.'],
+  ['#hear-mix, .autodj-hear', 'Ouvir antes: toca a troca inteira para você decidir. No fone dividido só você ouve. Dá para pedir outro jeito até gostar.'],
   ['#auto-transition', 'Transição automática: mistura do deck que está tocando para o outro, no começo da próxima frase.'],
   ['#panic', 'SOS: emergência. Para o automático, desliga os efeitos e põe a música num loop de 8 tempos.'],
   ['.mixer-tab', 'Abas: MIXER (EQ e volume), EFEITOS (eco, reverb, flanger, trans, phaser, crush, freeze) e EXTRAS (sons, truques, treino).'],

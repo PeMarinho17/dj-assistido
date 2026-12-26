@@ -13,12 +13,16 @@
 //   master ─ masterOut ──────────────────────────────────────────────┴─ merger ─ splitOut ─ saída
 //   master ─ direct ─ saída  (modo normal)
 //
+// A prévia de uma troca (mix-preview.js) também sai por aqui: no fone, sozinha; sem
+// fone, direto na saída, com a festa bem baixinha enquanto ela toca.
+//
 // O cue pega o som DEPOIS do EQ (e do efeito) e ANTES do volume e do crossfader (como num
 // mixer de verdade): dá para ouvir uma música com o volume dela no zero.
 
 import { smoothSetParam } from './audio-params.js';
 
 export const CUE_MODES = ['normal', 'split', 'quad'];
+const DUCKED = 0.06;   // volume da festa durante a prévia sem fone
 
 export class CueBus {
   constructor(ctx, master, decks) {
@@ -27,6 +31,7 @@ export class CueBus {
     this.mix = 0;         // 0 = só o cue no fone … 1 = só o master no fone
     this.volume = 1;
     this.cueOn = new Map();
+    this.preview = null;  // { source, startedAt, offset }
 
     this.canQuad = ctx.destination.maxChannelCount >= 4;
 
@@ -95,6 +100,33 @@ export class CueBus {
     return [...this.cueOn.values()].some(Boolean);
   }
 
+  // Toca a prévia a partir de "offset" segundos (uma por vez).
+  playPreview(buffer, offset = 0) {
+    this.stopPreview();
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(this.mode === 'normal' ? this.ctx.destination : this.phones);
+    source.onended = () => { if (this.preview?.source === source) this.stopPreview(); };
+    source.start(0, Math.min(buffer.duration, Math.max(0, offset)));
+    this.preview = { source, startedAt: this.ctx.currentTime, offset: Math.max(0, offset) };
+    this.#applyLevels();
+  }
+
+  stopPreview() {
+    if (!this.preview) return;
+    const { source } = this.preview;
+    this.preview = null;
+    source.onended = null;
+    source.stop();
+    source.disconnect();
+    this.#applyLevels();
+  }
+
+  // Em que segundo da prévia estamos (null = não está tocando).
+  get previewTime() {
+    return this.preview && this.preview.offset + this.ctx.currentTime - this.preview.startedAt;
+  }
+
   // Modos disponíveis neste aparelho (4 saídas só com placa de som).
   get modes() {
     return this.canQuad ? CUE_MODES : CUE_MODES.slice(0, 2);
@@ -102,6 +134,7 @@ export class CueBus {
 
   setMode(mode) {
     if (!this.modes.includes(mode)) return;
+    this.stopPreview();
     this.mode = mode;
     this.#wire();
   }
@@ -125,8 +158,11 @@ export class CueBus {
 
   #applyLevels() {
     // Curva de potência constante: no meio, os dois soam na mesma altura.
-    smoothSetParam(this.cueLevel.gain, Math.cos(this.mix * Math.PI / 2), this.ctx);
-    smoothSetParam(this.masterInCue.gain, Math.sin(this.mix * Math.PI / 2), this.ctx);
+    // Com uma prévia no fone, só ela.
+    const open = this.preview ? 0 : 1;
+    smoothSetParam(this.cueLevel.gain, open * Math.cos(this.mix * Math.PI / 2), this.ctx);
+    smoothSetParam(this.masterInCue.gain, open * Math.sin(this.mix * Math.PI / 2), this.ctx);
+    smoothSetParam(this.direct.gain, this.mode !== 'normal' ? 0 : this.preview ? DUCKED : 1, this.ctx);
     smoothSetParam(this.phones.gain, this.volume * this.volume, this.ctx);
   }
 
@@ -158,7 +194,6 @@ export class CueBus {
     }
 
     const split = this.mode !== 'normal';
-    smoothSetParam(this.direct.gain, split ? 0 : 1, ctx);
     smoothSetParam(this.splitOut.gain, split ? 1 : 0, ctx);
     this.#applyLevels();
   }

@@ -65,7 +65,7 @@
       <button class="btn home-link" type="button" data-go="openCheck" data-icon="check"><span><b>Checar a festa</b><small>O que conferir antes</small></span></button>
       <button class="btn home-link" type="button" data-go="openAssistant" data-icon="bulb"><span><b>Assistente</b><small>O que fazer agora</small></span></button>
     </div>
-    <p class="app-version">Versão 24/12, nº 11.7. IA da voz: Ultimate Vocal Remover</p>
+    <p class="app-version">Versão 24/12, nº 11.8. IA da voz: Ultimate Vocal Remover</p>
   </div>
 
   <main class="app">
@@ -183,7 +183,10 @@
         <span class="crossfader-label">B</span>
       </div>
 
-      <button id="auto-transition" class="btn btn-auto" type="button" data-icon="mix">Transição automática</button>
+      <div class="auto-row">
+        <button id="auto-transition" class="btn btn-auto" type="button" data-icon="mix">Transição automática</button>
+        <button id="hear-mix" class="btn btn-hear" type="button" data-icon="headphones" aria-label="Ouvir a transição antes"></button>
+      </div>
 
       <!-- Pré-escuta no fone (ver cue-bus.js) e tamanho da frase -->
       <div class="cue-panel">
@@ -296,6 +299,7 @@
             <p class="autodj-plan" role="status"></p>
             <p class="autodj-reason"></p>
             <p class="autodj-warning" data-icon="warning" hidden></p>
+            <button class="btn autodj-hear" type="button" data-icon="headphones" hidden>Ouvir antes</button>
           </div>
           <figure class="mix-picture" hidden>
             <div class="mix-picture-stage"><canvas role="img" aria-label="Volume de cada música durante a troca"></canvas><span class="mix-picture-head" hidden></span></div>

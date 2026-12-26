@@ -23,8 +23,9 @@ import { compatibility } from './compatibility.js';
 import { playable } from './night-memory.js';
 import { rankNext, wantedEnergy } from './set-brain.js';
 import { forecast } from './set-queue.js';
+import { MixChoice } from './mix-choice.js';
 import { meetingRate } from './tempo-sync.js';
-import { planStyled } from './transition-planner.js';
+import { planStyled, retimePlan } from './transition-planner.js';
 import { feelWeight } from './transition-styles.js';
 
 const SCHEDULE_AHEAD_SECONDS = 12;  // agenda a transição só perto da hora (dá para mudar de ideia)
@@ -32,6 +33,8 @@ const GLIDE_STOP_SECONDS = 14;      // perto da transição a velocidade para de
 const ENERGIES_KEPT = 8;            // quantas músicas passadas a tela mostra no gráfico de energia
 const LAST_CALL_SECONDS = 4;        // a voz separada não ficou pronta até aqui? Vai sem ela
 const MEET_SECONDS = 80;            // a partir daqui, anda até o ponto de encontro com a próxima
+
+let mixCount = 0;   // número de cada plano preso (a prévia vê se mudou)
 
 export class AutoDj {
   // env: { ctx, decks: [A, B], crossfader, performer, library,
@@ -51,6 +54,9 @@ export class AutoDj {
     this.busy = false;           // carregando algo
     this.ourTransition = null;   // { from, to, plan, name } quando a transição é nossa
     this.preview = null;         // plano previsto (para mostrar na tela)
+    this.pinned = null;          // plano que você ouviu antes: vai ser ESTE (ver pinPlan)
+    this.choice = null;          // técnicas já ouvidas para esta troca
+    this.planWith = null;
     this.endedPending = false;   // a música acabou e a próxima ainda não entrou
     this.history = [];           // técnicas usadas (mais recente primeiro): para variar
     this.styleChoice = 'auto';   // 'auto' = o Auto DJ escolhe; ou uma técnica fixa
@@ -211,6 +217,45 @@ export class AutoDj {
     this.env.onMessage('Auto DJ desligado: a música continua, o controle é seu.');
   }
 
+  // --- Ouvir a troca antes (mix-preview-card.js) ---
+
+  // Prende o plano de agora: o que você ouve na prévia é o que vai acontecer.
+  // Solta sozinho se trocar a música, o ponto passar ou você mudar um ajuste.
+  pinPlan() {
+    if (!this.pinned && this.preview) this.#pin(alignPlan(this.preview, this.current, this.nextDeck));
+    return this.pinned?.plan ?? null;
+  }
+
+  // A mesma troca com outra técnica. false = só esta encaixa.
+  tryOtherStyle() {
+    const plan = this.pinPlan();
+    if (!plan || !this.planWith) return false;
+    this.choice ??= new MixChoice();
+    const { voices } = this.env;
+    const other = this.choice.next(plan, (id) => this.planWith(voices?.hope, id));
+    if (!other) return false;
+    this.#pin(alignPlan({ ...other, report: plan.report, name: plan.name }, this.current, this.nextDeck));
+    return true;
+  }
+
+  #pin(plan) {
+    mixCount += 1;
+    this.pinned = { plan: { ...plan, mixId: mixCount }, pair: this.#pair() };
+    this.preview = this.pinned.plan;
+  }
+
+  #pair() { return this.env.decks.map((deck) => this.env.entryIdOf(deck.label)).join('|'); }
+
+  #unpin() { this.pinned = null; this.choice = null; }
+
+  // O plano preso com a hora certa, se ainda vale.
+  #pinnedPlan() {
+    if (!this.pinned) return null;
+    const plan = this.pinned.pair === this.#pair() && !this.skipRequested ? retimePlan(this.pinned.plan, this.current, this.env.ctx.currentTime) : null;
+    if (plan) this.pinned.plan = plan; else this.#unpin();
+    return plan;
+  }
+
   skip() {
     if (!this.enabled) return;
     const t = this.env.performer;
@@ -308,6 +353,7 @@ export class AutoDj {
   }
 
   #cancelWaiting() {
+    this.#unpin();
     const t = this.env.performer;
     if (this.ourTransition && t.isWaiting) {
       t.cancel();
@@ -382,23 +428,23 @@ export class AutoDj {
     const summaries = this.#summaries(next);
     const match = compatibility(this.env.reference(), summaries.to, this.wanted());
     const { voices } = this.env;
-    const planWith = (hasVoice) => planStyled(this.current, next, summaries.from, summaries.to, ctx.currentTime, {
+    const planWith = this.planWith = (hasVoice, style = this.styleChoice === 'auto' ? null : this.styleChoice) => planStyled(this.current, next, summaries.from, summaries.to, ctx.currentTime, {
       hasVoice,
       voiceHeard: voices?.heard,
       immediate: this.skipRequested,
       history: this.history,
-      forcedStyle: this.styleChoice === 'auto' ? null : this.styleChoice,
+      forcedStyle: style,
       keyLabel: match?.keyLabel ?? 'tom ?',
       exitAt: exitTime(summaries.from, this.enteredAt, this.length),
       styleWeight: (id) => (this.env.taste?.styleWeight(id) ?? 1) * feelWeight(this.feel, id),
     });
     // Conta com a voz separada e já manda preparar o trecho. Pulou, ou a hora
     // chegou antes de ela ficar pronta: só vale o que já existe.
-    let plan = planWith(this.skipRequested ? voices?.ready : voices?.hope);
+    let plan = this.#pinnedPlan() ?? planWith(this.skipRequested ? voices?.ready : voices?.hope);
     const isReady = !plan.stems || voices.isReady(plan, this.current, next);
     if (!isReady) voices.prepare(plan, this.current, next);
     const isLastCall = plan.startTime - ctx.currentTime < LAST_CALL_SECONDS;
-    if (!isReady && isLastCall) plan = planWith(voices.ready);
+    if (!isReady && isLastCall) { this.#unpin(); plan = planWith(voices.ready); }
     plan.report = { match, change: plan.toRate - 1 };
     this.preview = { ...plan, name: next.name };
     this.#glide(plan.startTime - ctx.currentTime, plan.kind === 'mix' ? meetingRate(this.current.bpm, next.bpm) : 1);
@@ -411,6 +457,7 @@ export class AutoDj {
     const note = alignText(aligned.align);
     if (note) this.env.onMessage(note);
     t.start(aligned, this.current, next, target);
+    this.#unpin();
     this.ourTransition = { from: this.current, to: next, plan: aligned, name: next.name, fromId: currentId };
     this.history = [plan.style, ...this.history].slice(0, 4);
     this.skipRequested = false;

@@ -514,6 +514,33 @@ async function proTests() {
     const via = await at(() => dj.playHistory.entries.map((e) => e.via));
     check(via[0] === 'manual' && via[1] === label && label, via);
   });
+  await test('ouvir antes: calcula a troca, sai no fone, muda o jeito e faz a que você ouviu', async () => {
+    await reset(); await page.click('#hear-mix');
+    const button = page.locator('.mix-card-listen');
+    const text = (selector) => page.locator(selector).textContent();
+    const ready = () => page.waitForFunction(() => document.querySelector('.mix-card-listen')?.textContent === 'Ouvir', null, { timeout: 30000 });
+    await ready();
+    check(await at(() => !dj.cueBus.preview && dj.deckA.isPlaying && !dj.deckB.isPlaying), 'tocou na caixa sem pedir');
+    await button.click(); await wait(300);
+    check(await at(() => dj.cueBus.previewTime > 0.1 && dj.cueBus.direct.gain.value < 0.1 && !dj.deckB.isPlaying), 'não tocou ou não abaixou a festa');
+    await button.click(); await wait(200);
+    check(await at(() => dj.cueBus.direct.gain.value > 0.95), 'a festa não voltou');
+    const first = await text('.mix-card-plan');
+    await page.click('.mix-card-other'); await wait(150); await ready();
+    const second = await text('.mix-card-plan');
+    check(first.split('.')[0] !== second.split('.')[0], [first, second]);
+    await page.click('.mix-card-accept'); await wait(100);
+    const done = await at(() => ({ open: dj.mixCard.isOpen, waiting: dj.performer.isWaiting, label: dj.performer.current?.plan.label }));
+    check(!done.open && done.waiting && second.startsWith(done.label), { done, second });
+    await page.click('#auto-transition'); await wait(100);
+    // Com o fone dividido já sai tocando, só do lado do fone.
+    await page.click('.mixer-tab[data-page=mixer]'); await page.click('#cue-mode'); await reset(); await page.click('#hear-mix');
+    await page.waitForFunction(() => dj.cueBus.previewTime > 0.2, null, { timeout: 30000 });
+    check(await at(() => dj.cueBus.mode === 'split' && dj.cueBus.masterInCue.gain.value < 0.05 && dj.cueBus.splitOut.gain.value > 0.95), 'fone');
+    await page.click('.mix-card-close'); await wait(150);
+    check(await at(() => !dj.cueBus.preview && dj.cueBus.cueLevel.gain.value > 0.95), 'não parou ao fechar');
+    await page.click('#cue-mode');
+  });
   await test('cancelar antes de entrar: a outra música não toca', async () => {
     await reset(); await page.click('#auto-transition'); await wait(150);
     check(await at(() => dj.performer.isWaiting), 'não ficou esperando');
@@ -611,6 +638,29 @@ async function autoDjTest(frozen) {
   await page.waitForFunction(() => dj.autoDj.current === dj.deckB && !dj.performer.isRunning, null, { timeout: 60000, polling: 200 });
   const via = await page.evaluate(() => dj.playHistory.entries.map((e) => e.via));
   check(via[0] === 'Auto DJ' && via.length === 2 && via[1] !== 'Auto DJ', via);
+  await context.close();
+}
+
+// Ouvir antes no Auto DJ: a técnica que você deixou é a que acontece.
+async function autoDjPreviewTest() {
+  const { context, page } = await openApp({ mode: 'easy' });
+  await page.setInputFiles('.autodj-empty .autodj-add-input', SONGS);
+  await allReady(page, 3);
+  await page.evaluate(() => dj.transitionVoices.setEnabled(false));   // sem esperar a IA da voz
+  await page.click('.btn-autodj-toggle');
+  await page.waitForFunction(() => dj.autoDj.preview, null, { timeout: 20000 });
+  await page.evaluate(() => dj.deckA.seek(dj.autoDj.preview.musicStart - 40)); await page.waitForTimeout(400);
+  const before = await page.evaluate(() => dj.autoDj.preview.style);
+  await page.click('.autodj-hear');
+  const ready = () => page.waitForFunction(() => document.querySelector('.mix-card-listen')?.textContent === 'Ouvir', null, { timeout: 30000 });
+  await ready(); await page.click('.mix-card-other'); await page.waitForTimeout(150); await ready();
+  const chosen = await page.evaluate(() => { const p = dj.autoDj.preview; return { style: p.style, musicStart: p.musicStart, toOffset: p.toOffset }; });
+  check(chosen.style !== before, { before, chosen });
+  await page.click('.mix-card-close');
+  await page.waitForFunction(() => dj.performer.isRunning, null, { timeout: 60000, polling: 100 });
+  const real = await page.evaluate(() => { const p = dj.performer.current.plan; return { style: p.style, musicStart: p.musicStart, toOffset: p.toOffset }; });
+  check(real.style === chosen.style && near(real.musicStart, chosen.musicStart, 0.001) && near(real.toOffset, chosen.toOffset, 0.005), { chosen, real });
+  await page.waitForFunction(() => dj.deckB.isPlaying && dj.deckA.isPlaying && !dj.performer.isWaiting, null, { timeout: 40000, polling: 100 });
   await context.close();
 }
 
@@ -1029,6 +1079,7 @@ await test('só voz e só base: separa, troca, segue junto no pitch, no loop e n
   await context.close();
 });
 await test('Auto DJ mistura sozinho', () => autoDjTest(false));
+await test('Auto DJ: ouvir antes, pedir outro jeito, e é essa que toca', autoDjPreviewTest);
 await test('Auto DJ mistura mesmo com a tela parada', () => autoDjTest(true));
 await test('Início: leva a tudo e volta, sem mexer no som', async () => {
   for (const viewport of [IPAD, { width: 375, height: 667 }]) {

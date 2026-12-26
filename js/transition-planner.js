@@ -44,14 +44,15 @@ const BUILD_MIXES = [16, 32, 8];   // tempos juntas antes disso: a voz da nova s
 const SINGS_SOLO = 0.6;        // para a voz segurar sozinha, tem que cantar em 60% do trecho
 const SINGS_CHOP = 0.35;       // para picotar basta uma sílaba boa
 const SINGS_A_BIT = 0.1;       // menos que isto a que sai não canta: a voz da nova já pode aparecer
+const WORTH_HEARING = 0.2;     // "Outro jeito" oferece técnicas a partir desta parte da nota da melhor
 const CLOSE_ENOUGH = 0.5;      // técnicas com menos de metade da nota da melhor nem são ensaiadas
 
 // options: { immediate, history, forcedStyle, keyLabel,
-//            exitAt (s: sair antes do final), styleWeight(id) (gosto aprendido),
+//            leadSeconds (não começar antes disto), exitAt (s: sair antes do final), styleWeight(id) (gosto aprendido),
 //            hasVoice(deck, [de, até]): dá para contar com a voz separada ali?
 //            voiceHeard(deck, de, até): voz medida no trecho separado, 0 a 1 (null = não sei) }
 export function planStyled(from, to, fromSummary, toSummary, now, options = {}) {
-  const { immediate = false, history = [], forcedStyle = null, keyLabel = 'tom ?', exitAt = null, styleWeight, hasVoice = null, voiceHeard = null } = options;
+  const { immediate = false, history = [], forcedStyle = null, keyLabel = 'tom ?', exitAt = null, styleWeight, hasVoice = null, voiceHeard = null, leadSeconds = LEAD_SECONDS } = options;
   // Relógio e posição têm que ser do MESMO instante. O ensaio leva dezenas de
   // milésimos e o áudio não espera: ler a posição depois atrasaria a entrada.
   const position = from.position;
@@ -86,7 +87,7 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
   }, history, styleWeight).filter((option) => option.possible);
 
   const forced = forcedStyle && ranking.find((option) => option.id === forcedStyle);
-  const context = { from, to, position, rate, drop, steady, mixOut, immediate, energyDelta, hasVoice, voiceHeard, clash };
+  const context = { from, to, position, rate, drop, steady, mixOut, immediate, leadSeconds, energyDelta, hasVoice, voiceHeard, clash };
   const choice = (forced && rehearseAll([forced], context)) ?? rehearseAll(ranking, context);
   const style = STYLES[choice.id];
   const { anchor, outPoint, toOffset, swapBeat, lengthBeats, dropLanding, buildBeats = 0, busy, stems, fromSings } = choice.option;
@@ -105,10 +106,12 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
       : forcedStyle ? `${STYLES[forcedStyle].label} não dá aqui (${STYLES[forcedStyle].needsVoice ? `precisa ${STYLES[forcedStyle].kind === 'mix' ? 'do mesmo BPM, ' : ''}da voz separada e de alguém cantando na hora certa` : 'BPM muito diferente para misturar'}), então: ${choice.reason}`
         : choice.reason,
     alternatives: ranking.filter((o) => o.id !== choice.id).slice(0, 2).map((o) => STYLES[o.id].label),
+    others: ranking.filter((o) => o.id !== choice.id && o.score >= ranking[0].score * WORTH_HEARING).map((o) => o.id),
     anchor,
     lengthBeats,
     period,
     beatClock,
+    fromRate: from.rate,     // velocidade da que sai quando esta conta foi feita
     musicStart,              // segundos da música que sai onde a transição começa
     outPoint,                // segundos da música que sai: ponto de saída / corte
     startTime,
@@ -137,6 +140,26 @@ export function planStyled(from, to, fromSummary, toSummary, now, options = {}) 
   };
 }
 
+// O mesmo plano começando noutro instante do relógio (e, se a velocidade da que
+// sai mudou, andando no ritmo dela).
+export function movePlan(plan, startTime, speed = 1) {
+  const at = (time) => (time == null ? time : startTime + (time - plan.startTime) / speed);
+  const sameTempo = plan.kind === 'mix' && plan.onPhrase;
+  return {
+    ...plan,
+    startTime, cutTime: at(plan.cutTime), endTime: at(plan.endTime), toStartTime: at(plan.toStartTime), dropTime: at(plan.dropTime),
+    duration: plan.duration / speed, beatClock: plan.beatClock / speed,
+    fromRate: plan.fromRate * speed, rate: plan.rate * speed, toRate: sameTempo ? plan.toRate * speed : plan.toRate,
+  };
+}
+
+// Um plano guardado, com a hora certa de agora. null = o ponto já passou.
+const TOO_LATE_SECONDS = 0.3;
+export function retimePlan(plan, from, now) {
+  const wait = (plan.musicStart - from.position) / from.rate;
+  return wait < TOO_LATE_SECONDS ? null : movePlan(plan, now + wait, from.rate / plan.fromRate);
+}
+
 // Semitons para a voz da que sai (from) e para a da nova (to). null = não dá.
 function tunings(from, to, fromSummary, toSummary, rate) {
   if (!from.keylockNode || !to.keylockNode) return { from: null, to: null };   // navegador sem o processador
@@ -153,7 +176,7 @@ function planFade(from, to, summary, now, immediate) {
   const beatClock = FADE_SECONDS / lengthBeats;
   return {
     style: 'fade', label: STYLES.fade.label, kind: 'mix', reason: 'sem grade de batidas nesta música',
-    alternatives: [], anchor: 0, lengthBeats, period: beatClock * from.rate, beatClock,
+    alternatives: [], others: [], fromRate: from.rate, anchor: 0, lengthBeats, period: beatClock * from.rate, beatClock,
     musicStart: outPoint, outPoint, startTime, cutTime: startTime, duration: FADE_SECONDS,
     endTime: startTime + FADE_SECONDS, toStartTime: startTime,
     toOffset: to.grid ? firstPhraseStart(to.grid, 16) : 0, toRate: 1, rate: 1,
@@ -316,9 +339,9 @@ function builds(to, drop, together = 0) {
 
 // Pontos de saída possíveis (s da música que sai), sempre em começo de frase.
 // "anchor" = tempos de preparação que vêm ANTES dele (precisam caber no futuro).
-function outPoints({ from, position, mixOut, immediate }, anchor) {
+function outPoints({ from, position, mixOut, immediate, leadSeconds }, anchor) {
   const { grid } = from;
-  const earliest = position + LEAD_SECONDS * from.rate + anchor * grid.period;
+  const earliest = position + leadSeconds * from.rate + anchor * grid.period;
   const near = (time) => time < from.duration - grid.period;
   if (!immediate && mixOut != null) {
     const planned = snapToPhrase(grid, mixOut);
