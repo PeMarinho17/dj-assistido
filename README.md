@@ -85,7 +85,12 @@ Abra http://localhost:8000
 | `js/send-fx.js` | Eco e reverb que continuam soando depois do corte ("rabo" do echo out) |
 | `js/deck-tools.js` | Contas dos pads: hot cues com quantize, loops, beat jump, cues automáticos |
 | `js/pad-actions.js` | O que cada pad faz no deck (salvar/pular cue, loop, pulo) |
-| `js/pads-view.js` | Pads na tela: abas CUES / LOOP / PULO / TOM, Q (quantize) e ✕ (apagar) |
+| `js/pads-view.js` | Pads na tela: abas CUES / LOOP / PULO / TOM / DISCO, Q (quantize) e ✕ (apagar) |
+| `js/disc-view.js` | Aba DISCO: meio disco de vinil, REVERSO e CORTA |
+| `js/scratch.js` | Mão no disco: troca a música pelo scratch e devolve no ritmo |
+| `js/scratch-worklet.js` | A agulha do scratch, no processador de áudio |
+| `js/fx-worklet.js` | Efeitos CRUSH e FREEZE, no processador de áudio |
+| `js/build-up.js` | Virada: repete cada vez mais curto até o começo da frase |
 | `js/cue-button.js` | Botão CUE do deck, como nos CDJs |
 | `js/cue-memory.js` | Hot cues que você salvou ou apagou voltam com a música |
 | `js/song-memory.js` | Guarda uma informação por música no aparelho (cues, tom corrigido) |
@@ -93,7 +98,7 @@ Abra http://localhost:8000
 | `js/key-sheet.js` | Janela para corrigir o tom, com acorde para comparar |
 | `js/pitch-view.js` | Pitch fino (±8/16/50%) e nudge ◀◀ ▶▶ (segurar para empurrar a batida) |
 | `js/track-sections.js` | Partes da música (INTRO, DROP, BREAK, OUTRO) pelo grave de cada frase |
-| `js/beat-fx.js` | Efeitos no ritmo por deck: ECO, REVERB, FLANGER, TRANS (¼ a 4 tempos) |
+| `js/beat-fx.js` | Efeitos no ritmo por deck: ECO, REVERB, FLANGER, TRANS, PHASER, CRUSH, FREEZE (¼ a 4 tempos) |
 | `js/fx-view.js` | Página EFEITOS do mixer (deck, efeito, tamanho, quantidade, ON, auto-ganho) |
 | `js/meters.js` | Limitador do master (segura em −1 dB) e medidores de volume (VU) |
 | `js/loudness.js` | Auto-ganho: mede o volume como o ouvido (norma BS.1770, LUFS) e iguala todas |
@@ -277,6 +282,9 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
   Com a música tocando, volta ao ponto e para. No ar, precisa segurar 0,6 s.
 - **TOM**: −1 e +1 mudam um semitom (até 6) sem mexer na velocidade; o pad do meio volta ao original. **COMBINAR** acha o menor ajuste, até 2 semitons, para casar com o outro deck.
   **Corrigir o tom** abre os 24 tons, com um acorde para comparar de ouvido. A correção vale na biblioteca, nas sugestões e no Auto DJ.
+- **DISCO**: gire o vinil com o dedo para arranhar (direita = frente). Com o SLIP aceso, ao soltar a música volta no ritmo; apagado, segue de onde você parou.
+  **REVERSO** toca ao contrário enquanto você segura; **CORTA** fecha o som enquanto você segura.
+- **Virada** (aba Extras): nos 8 tempos antes da próxima frase, repete 1 tempo, ½ e ¼, tira o grave e solta tudo no 1. Tocar de novo cancela.
 - **Loop na mão** (aba LOOP): INÍCIO marca onde começa, FIM fecha e já repete, SAIR segue a música. INÍCIO com o loop rodando encurta.
 - **LOOP**: loops de ¼ a 32 tempos, sem buraco (o motor de áudio faz a volta). O mesmo pad de novo sai do loop.
 - **PULO**: beat jump de 1, 4, 16 ou 32 tempos. Dentro de um loop, o loop anda junto.
@@ -292,7 +300,7 @@ Em PC com placa de som de 4 saídas aparece o modo **4 saídas** (1-2 festa, 3-4
 
 ## Efeitos e volume (etapa 9)
 
-- Aba **EFEITOS** no mixer: escolha o deck e o efeito (ECO, REVERB, FLANGER, TRANS). No **quadro**, encostar liga
+- Aba **EFEITOS** no mixer: escolha o deck e o efeito (ECO, REVERB, FLANGER, TRANS, PHASER, CRUSH, FREEZE). No **quadro**, encostar liga
   e soltar tira: para os lados muda o tamanho (¼ a 4 tempos), para cima aumenta. **ON** deixa ligado.
   **Juntar** usa mais de um ao mesmo tempo. Os 3 presets: vazio salva, cheio aplica, segurar apaga.
   O ECO e o REVERB deixam o "rabo" ao desligar.

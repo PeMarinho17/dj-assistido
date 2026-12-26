@@ -120,6 +120,7 @@
 /* iPad com as barras do Safari, notebook */
 @media (max-height: 800px) { .app { --knob: 40px; } }
 /* Extras tem muitos botões: não encolhe como o EQ, então aperta antes */
+@media (max-height: 860px) and (min-height: 736px) { .fx-page { gap: 5px; padding: 7px 10px; } .fx-page .btn { min-height: 44px; } .fx-pad { min-height: 48px; } }
 @media (max-height: 860px) { .extras-page { --touch: 41px; gap: 3px; padding: 6px 10px; } }
 @media (max-height: 735px) {
   .app { --gap: 7px; --pad: 8px; --bar: 42px; --waves: 112px; --touch: 38px; --knob: 34px; }
@@ -261,4 +262,5 @@
   .crossfader .fader::-webkit-slider-thumb { height: 44px; margin-top: -17px; }
   .btn-auto { min-height: 42px; }
   .extra-btn, .extra-btn[data-icon] { min-height: 36px; font-size: 0.72rem; }
+  .disc-area { min-height: 80px; }
 }

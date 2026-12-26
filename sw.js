@@ -9,7 +9,7 @@
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const VERSION = 'e6613742c4b6';
+const VERSION = '1473e530c81d';
 const FILES = [
   './',
   'index.html',
@@ -54,6 +54,7 @@ const FILES = [
   'js/beat-phase.js',
   'js/beatgrid.js',
   'js/bpm-detect.js',
+  'js/build-up.js',
   'js/channel-strip.js',
   'js/clock.js',
   'js/compatibility.js',
@@ -67,6 +68,7 @@ const FILES = [
   'js/deck-tricks.js',
   'js/deck-view.js',
   'js/deck.js',
+  'js/disc-view.js',
   'js/drag-order.js',
   'js/extras-page.js',
   'js/extras-view.js',
@@ -75,6 +77,7 @@ const FILES = [
   'js/fx-pad.js',
   'js/fx-presets.js',
   'js/fx-view.js',
+  'js/fx-worklet.js',
   'js/gig-check.js',
   'js/grid-memory.js',
   'js/groove.js',
@@ -119,6 +122,8 @@ const FILES = [
   'js/sampler-store.js',
   'js/sampler-timing.js',
   'js/sampler.js',
+  'js/scratch-worklet.js',
+  'js/scratch.js',
   'js/send-fx.js',
   'js/set-brain.js',
   'js/set-fix.js',

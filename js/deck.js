@@ -13,6 +13,7 @@ import { trackNameFromFile } from './format.js';
 import { HOT_CUE_COUNT, wrapInLoop } from './deck-tools.js';
 import { detectSections, lowLevelsFrom } from './track-sections.js';
 import { voiceRegions } from './voice-regions.js';
+import { Scratch } from './scratch.js';
 import { STEM_LEVELS, createStemSource } from './stem-source.js';
 
 // Separado do da biblioteca: carregar um deck não espera a fila de músicas.
@@ -21,6 +22,7 @@ export const analyzer = new Analyzer();
 const GLIDE_PER_SECOND = 0.0008;
 const GLIDE_STEP_SECONDS = 0.1;
 const SHIFT_LEAD_SECONDS = 0.05;
+const KEYLOCK_DELAY = 1024;       // amostras (CENTER no keylock-worklet.js)
 export const MAX_KEY_SHIFT = 6;   // mais que isto e a música fica irreconhecível
 
 export class Deck {
@@ -39,7 +41,14 @@ export class Deck {
     this.sourceInput = ctx.createGain();   // o que toca passa por aqui antes do keylock
     this.fullGain.connect(this.sourceInput);
     this.voiceGain.connect(this.sourceInput);
-    this.sourceInput.connect(this.input);
+    // A mão no disco troca quem se ouve: a música normal (gate) ou o scratch.
+    this.gate = ctx.createGain();
+    this.scratchOut = ctx.createGain();
+    this.scratchOut.gain.value = 0;
+    this.cutGain = ctx.createGain();       // botão CORTA
+    this.sourceInput.connect(this.gate).connect(this.cutGain).connect(this.input);
+    this.scratchOut.connect(this.cutGain);
+    this.scratch = null;                   // ver scratch.js; null = navegador sem AudioWorklet
     this.stem = 'full';          // 'full', 'voice' (só voz) ou 'base' (sem voz)
     this.voiceTrack = null;      // a voz separada (ver voice-maker.js)
     this.voiceCover = null;      // que trecho dela já está pronto: { from, to, done }
@@ -121,8 +130,35 @@ export class Deck {
   attachKeylock(node) {
     this.keylockNode = node;
     this.sourceInput.disconnect();
-    this.sourceInput.connect(node).connect(this.input);
+    this.sourceInput.connect(node).connect(this.gate);
     this.#updateKeylock();
+  }
+
+  // Liga o worklet do scratch: ele toca no lugar da música enquanto a mão está no disco.
+  attachScratch(node) {
+    node.connect(this.scratchOut);
+    this.scratch = new Scratch(this, node, this.scratchOut, this.gate);
+  }
+
+  // Atraso entre a posição da música e o que sai do deck: o keylock guarda ~23 ms de som.
+  get soundLag() { return this.keylockNode ? KEYLOCK_DELAY / this.ctx.sampleRate : 0; }
+
+  setCut(closed) { this.cutGain.gain.setTargetAtTime(closed ? 0 : 1, this.ctx.currentTime, 0.002); }
+
+  // A mão encostou no disco: a fonte normal para, mas para o resto do app o deck segue tocando.
+  dropSource() {
+    if (!this.source) return;
+    this.source.onended = null;
+    this.source.stop(this.ctx.currentTime + 0.01);
+    this.source = null;
+  }
+
+  // Volta do scratch: a fonte normal começa no instante "at", neste ponto da música.
+  resumeAt(at, position) {
+    this.isPlaying = false;
+    const target = Math.min(this.duration - 0.01, Math.max(0, position));
+    this.offset = this.loop ? wrapInLoop(this.loop, target) : target;
+    this.play(at);
   }
 
   // KEYLOCK: muda a velocidade sem mudar o tom.
@@ -180,6 +216,7 @@ export class Deck {
   get currentBpm() { return this.bpm ? this.bpm * this.rate : null; }
 
   get position() {
+    if (this.scratch?.isActive) return this.scratch.position;
     if (!this.isPlaying) return this.offset;
     // Com rate 1,05, a cada 1 s de relógio andamos 1,05 s na música.
     // max(0, …): se o play foi agendado para o futuro, ainda não andou.
@@ -193,10 +230,11 @@ export class Deck {
   // Muda a velocidade. Se estiver tocando, "fecha a conta" da posição antes,
   // porque daqui para frente o tempo da música anda num ritmo diferente.
   setRate(rate) {
+    this.scratch?.rateWillChange();
     if (this.isPlaying) {
       this.offset = this.position;
       this.startedAt = this.ctx.currentTime;
-      this.source.playbackRate.setValueAtTime(rate * this.nudge, this.ctx.currentTime);
+      this.source?.playbackRate.setValueAtTime(rate * this.nudge, this.ctx.currentTime);
     }
     this.rate = rate;
     this.#updateKeylock();
@@ -333,6 +371,7 @@ export class Deck {
   // o motor de áudio começa naquela amostra exata, sem depender da tela.
   play(when = 0) {
     if (!this.buffer || this.isPlaying) return;
+    if (this.scratch?.isActive) { this.offset = this.position; this.scratch.abort(); }
     const source = createStemSource(this.ctx, this.buffer, this.voiceTrack, this.fullGain, this.voiceGain);
     source.playbackRate.value = this.#playbackRate;
     source.onended = () => this.#handleEnded(source);
@@ -358,6 +397,7 @@ export class Deck {
     if (!this.buffer) return;
     const wasPlaying = this.isPlaying;
     if (wasPlaying) this.#stopSource();
+    this.scratch?.abort();
     this.offset = Math.min(this.duration, Math.max(0, seconds));
     // Pulou para fora do loop: o loop acaba.
     if (this.loop && (this.offset < this.loop.start || this.offset >= this.loop.end)) {
@@ -370,7 +410,7 @@ export class Deck {
   // Anda alguns milissegundos SEM parar o som (para encaixar a batida): a fonte
   // atual e a nova trocam no mesmo instante do relógio do áudio.
   shiftBy(seconds) {
-    if (!this.isPlaying || this.loop) return;
+    if (!this.source || this.loop) return;
     const at = this.ctx.currentTime + SHIFT_LEAD_SECONDS;
     const target = this.position + SHIFT_LEAD_SECONDS * this.#playbackRate + seconds;
     if (target < 0 || target >= this.duration) return;
@@ -392,7 +432,7 @@ export class Deck {
   attachVoice(track, cover) {
     this.voiceTrack = track;
     this.voiceCover = cover;
-    if (!this.isPlaying) return;
+    if (!this.source) return;   // parado, ou com a mão no disco
     const at = Math.max(this.ctx.currentTime + SHIFT_LEAD_SECONDS, this.startedAt);
     const target = this.position + (at - Math.max(this.ctx.currentTime, this.startedAt)) * this.#playbackRate;
     this.#swapSource(at, this.loop ? wrapInLoop(this.loop, target) : Math.min(target, this.duration));
@@ -547,6 +587,7 @@ export class Deck {
   }
 
   #stopSource() {
+    this.scratch?.abort();
     const source = this.source;
     this.source = null; // marca como parada manual, para o onended ignorar
     this.isPlaying = false;

@@ -237,3 +237,13 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Corrigir o tom achado pelo app, com volta ao original
 - Decisão: o ponto do CUE e o tom na mão valem só enquanto a música está no deck; o que fica guardado são os hot cues e o tom corrigido
 - Falta: ouvido de verdade nos ajustes de 3 semitons ou mais, em que a voz começa a soar artificial
+
+## Disco e efeitos novos (11.7) ✅
+- ✅ Aba DISCO: scratch para os dois lados, REVERSO e CORTA; com SLIP, volta no ritmo ao soltar
+- ✅ Efeitos PHASER, CRUSH e FREEZE, no ritmo, com o quadro, o Juntar e os presets
+- ✅ Virada: repetição cada vez mais curta com filtro e subida, até o começo da frase
+- ✅ TRANS alinhado com o som que sai (estava 23 ms adiantado, o atraso do keylock)
+- Medido: depois de um scratch com SLIP, o deck volta igual a um que ninguém tocou (a diferença fica a −67 dB)
+- Decisão: o scratch não usa keylock nem o tom na mão, como num toca-discos; ao soltar, eles voltam
+- Decisão: um "roll" separado não entrou, porque LOOP pequeno com SLIP já faz isso
+- Falta: sentir no iPad o atraso entre o dedo e o som

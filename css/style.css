@@ -384,13 +384,14 @@ button, input { font-family: inherit; }
   padding: 8px 12px; border-radius: 10px; background: var(--bg); color: var(--text); font-size: 0.85rem; font-weight: 600; text-align: center; pointer-events: none;
 }
 .pad-tabs {
-  display: grid; grid-template-columns: repeat(4, 1fr) 0.86fr 0.86fr; gap: 4px;
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px;
   padding: 4px; border-radius: 13px; background: var(--well);
 }
 .pad-tab {
   min-height: 38px; font-size: 0.82rem; padding: 0 4px; letter-spacing: 0.03em;
   background: transparent; border-color: transparent; box-shadow: none; color: var(--muted);
 }
+@media (min-width: 701px) and (max-width: 1150px) { .pad-tab { font-size: 0.74rem; font-stretch: 78%; padding: 0; letter-spacing: 0; } }
 .pad-tab.is-on { background: var(--on); color: var(--on-text); }
 .pad-quantize.is-on { background: rgba(62, 224, 143, 0.16); color: #7ff0b6; }
 .pad-delete.is-on { background: var(--danger); color: #fff; }
@@ -421,6 +422,29 @@ button, input { font-family: inherit; }
 }
 .pad.is-deleting { outline: 2px dashed var(--danger); outline-offset: -4px; }
 
+/* Aba DISCO: meio disco de vinil entre dois botões de segurar (disc-view.js) */
+.pad-grid[hidden], .disc-area[hidden] { display: none; }
+.disc-area { flex: 1; min-height: 106px; display: grid; grid-template-columns: 76px minmax(0, 1fr) 76px; gap: 6px; position: relative; }
+.disc-hold { min-height: 0; height: 100%; font-size: 0.8rem; touch-action: none; }
+.disc-hold.is-on { background: var(--on); color: var(--on-text); }
+.disc-surface {
+  position: relative; overflow: hidden; min-width: 0; border-radius: 12px; background: var(--well);
+  touch-action: none; cursor: grab; container-type: size; -webkit-user-select: none; user-select: none;
+}
+.disc-surface.is-held { cursor: grabbing; box-shadow: inset 0 0 0 2px var(--deck-color); }
+/* O centro do disco fica 25% abaixo da borda, igual a CENTER_BELOW no disc-view.js. */
+.disc {
+  position: absolute; left: 50%; top: 125cqh; width: 230cqh; height: 230cqh; margin: -115cqh 0 0 -115cqh; border-radius: 50%; will-change: transform;
+  background:
+    conic-gradient(from 20deg, transparent 0 8%, rgba(255, 255, 255, 0.14) 12%, transparent 17% 50%, transparent 0 58%, rgba(255, 255, 255, 0.14) 62%, transparent 67%),
+    linear-gradient(var(--deck-color), var(--deck-color)) 50% 2% / 5px 26% no-repeat,
+    repeating-radial-gradient(circle, #17161b 0 3px, #26242c 3px 5px);
+}
+.disc-label {
+  position: absolute; inset: 27%; border-radius: 50%; background: var(--deck-color) center / cover; box-shadow: 0 0 0 5px #0d0c10;
+}
+.pads.is-locked .disc-area { opacity: 0.35; }
+
 /* ---------- Pitch fino + nudge + keylock ---------- */
 .pitch-row { display: grid; grid-template-columns: 50px minmax(0, 1fr) 50px 58px 70px; gap: 6px; align-items: center; }
 .btn-nudge, .pitch-range {
@@ -441,7 +465,7 @@ button, input { font-family: inherit; }
 }
 .fx-page[hidden] { display: none !important; }
 .fx-top { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 6px; }
-.fx-effects { display: grid; grid-template-columns: repeat(4, 1fr) 1.15fr; gap: 6px; }
+.fx-effects { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .fx-join { color: var(--muted); gap: 3px; }
 .fx-join.is-on { background: var(--on); color: var(--on-text); }
 /* Quadro: para os lados o tamanho, para cima a quantidade */
@@ -817,6 +841,7 @@ button, input { font-family: inherit; }
 .extra-row { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 6px; }
 .extra-btn { min-height: 48px; padding: 2px 4px; font-size: 0.78rem; gap: 3px; touch-action: manipulation; }
 .extra-btn[data-icon] { flex-direction: column; min-height: 58px; }
+.extra-row[style*="5"] .extra-btn::before { display: none; }   /* cinco na linha: só o nome */
 .extra-btn.is-on { background: var(--on); color: var(--on-text); }
 
 /* Stop protegido: enche enquanto você segura */

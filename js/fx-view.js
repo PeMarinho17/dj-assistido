@@ -103,7 +103,10 @@ export function createFxView(root, decks, units, settings, showMessage) {
     }
     onButton.classList.toggle('is-on', unit.on);
     setText(onButton, unit.on ? `ON · ${selected.label}` : `OFF · ${selected.label}`);
-    for (const { id, button } of effectButtons) button.classList.toggle('is-on', unit.effects.has(id));
+    for (const { id, button } of effectButtons) {
+      button.classList.toggle('is-on', unit.effects.has(id));
+      button.disabled = !unit.has(id);
+    }
     joinButton.classList.toggle('is-on', joining);
     pad.render();
     presetButtons.forEach((button, index) => {

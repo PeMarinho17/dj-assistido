@@ -4,6 +4,7 @@
 //   LOOP  = loops de ¼ a 32 tempos (mesmo pad de novo: sai do loop)
 //           INÍCIO e FIM: loop na mão, do tamanho que você quiser
 //   TOM   = sobe/desce a música em semitons, combina com o outro deck e corrige o tom
+//   DISCO = meio disco de vinil para arranhar, REVERSO e CORTA (disc-view.js)
 //   PULO  = beat jump de 1, 4, 16 ou 32 tempos para trás/frente
 //   Q     = quantize (gruda na grade de batidas)
 //   SLIP  = (na aba LOOP) ao sair do loop, a música volta para onde estaria
@@ -11,6 +12,7 @@
 
 import { CUE_COLORS, HOT_CUE_COUNT, JUMP_SIZES, LOOP_SIZES, loopLabel } from './deck-tools.js';
 import { beatJump, deleteHotCue, pressHotCue, pressLoop, pressLoopIn, pressLoopOut, shiftText, stepKey } from './pad-actions.js';
+import { createDiscView } from './disc-view.js';
 import { formatTime } from './format.js';
 
 const MODES = [
@@ -18,10 +20,11 @@ const MODES = [
   { id: 'loop', label: 'LOOP' },
   { id: 'jump', label: 'PULO' },
   { id: 'key', label: 'TOM' },
+  { id: 'disc', label: 'DISCO' },
 ];
 
 // Quantos pads cada aba usa. No LOOP, os dois últimos são INÍCIO e FIM.
-const PAD_COUNT = { cue: HOT_CUE_COUNT, loop: LOOP_SIZES.length + 2, jump: JUMP_SIZES.length, key: 5 };
+const PAD_COUNT = { cue: HOT_CUE_COUNT, loop: LOOP_SIZES.length + 2, jump: JUMP_SIZES.length, key: 5, disc: 0 };
 const LOOP_IN = LOOP_SIZES.length;
 const MAX_PADS = Math.max(...Object.values(PAD_COUNT));
 
@@ -60,6 +63,14 @@ export function createPadsView(deck, root, showMessage, actions) {
   const slipButton = makeButton('pad-tab pad-slip', 'SLIP');
   slipButton.setAttribute('aria-label', 'Slip');
   slipButton.addEventListener('click', () => {
+    if (mode === 'disc') {
+      if (!deck.scratch) return;
+      deck.scratch.returnInTime = !deck.scratch.returnInTime;
+      showMessage(deck.scratch.returnInTime
+        ? `Deck ${deck.label}: SLIP do disco ligado. Ao soltar, a música volta no ritmo, como se você não tivesse mexido.`
+        : `Deck ${deck.label}: SLIP do disco desligado. Ao soltar, a música segue de onde você parou.`);
+      return;
+    }
     deck.slip = !deck.slip;
     showMessage(deck.slip
       ? `Deck ${deck.label}: SLIP ligado. Faça um loop e saia: a música volta para onde estaria, sem perder a frase.`
@@ -76,7 +87,8 @@ export function createPadsView(deck, root, showMessage, actions) {
     return pad;
   });
 
-  root.append(tabs, grid);
+  const disc = createDiscView(deck, showMessage, actions.locked);
+  root.append(tabs, grid, disc.root);
 
   function press(index) {
     const lockReason = mode === 'key' && index === 4 ? '' : actions.locked();   // corrigir o tom não mexe no som
@@ -111,8 +123,11 @@ export function createPadsView(deck, root, showMessage, actions) {
     quantizeButton.classList.toggle('is-on', deck.quantize);
     deleteButton.hidden = mode !== 'cue';
     deleteButton.classList.toggle('is-on', deleting);
-    slipButton.hidden = mode !== 'loop';
-    slipButton.classList.toggle('is-on', deck.slip);
+    slipButton.hidden = mode !== 'loop' && mode !== 'disc';
+    slipButton.classList.toggle('is-on', mode === 'disc' ? Boolean(deck.scratch?.returnInTime) : deck.slip);
+    grid.hidden = mode === 'disc';
+    disc.root.hidden = mode !== 'disc';
+    disc.render();
 
     if (grid.dataset.mode !== mode) grid.dataset.mode = mode;
     pads.forEach((pad, index) => {

@@ -42,6 +42,7 @@ import { TransitionVoices } from './transition-voices.js';
 import { CueBus } from './cue-bus.js';
 import { createCueView } from './cue-view.js';
 import { BeatFx } from './beat-fx.js';
+import { BuildUp } from './build-up.js';
 import { transitionMark } from './transition-marks.js';
 import { createFxView } from './fx-view.js';
 import { LevelMeter, createLimiter, createMeterBar, limiterReduction } from './meters.js';
@@ -494,11 +495,25 @@ let keylockReady = false;
 function addKeylock(deck) {
   if (keylockReady) deck.attachKeylock(new AudioWorkletNode(ctx, 'keylock', { outputChannelCount: [2] }));
 }
+// O mesmo para o disco (scratch) e para os efeitos CRUSH e FREEZE.
+let scratchReady = false;
+let fxReady = false;
+function addScratch(deck) {
+  if (scratchReady) deck.attachScratch(new AudioWorkletNode(ctx, 'scratch', { numberOfInputs: 0, outputChannelCount: [2] }));
+}
 if (ctx.audioWorklet) {
   ctx.audioWorklet.addModule('js/keylock-worklet.js').then(() => {
     keylockReady = true;
     allDecks.forEach(addKeylock);
   }).catch((error) => console.warn('Keylock indisponível', error));
+  ctx.audioWorklet.addModule('js/scratch-worklet.js').then(() => {
+    scratchReady = true;
+    allDecks.forEach(addScratch);
+  }).catch((error) => console.warn('Disco indisponível', error));
+  ctx.audioWorklet.addModule('js/fx-worklet.js').then(() => {
+    fxReady = true;
+    for (const unit of fxUnits.values()) unit.attachWorklets();
+  }).catch((error) => console.warn('CRUSH e FREEZE indisponíveis', error));
 }
 
 // --- Limitador e medidores (etapa 9) ---
@@ -525,6 +540,7 @@ const settings = { autoGain: true };
 const fxUnits = new Map();
 function addFx(deck) {
   const unit = new BeatFx(ctx, () => beatInfo(deck));
+  if (fxReady) unit.attachWorklets();
   deck.insertEffect(unit);
   fxUnits.set(deck, unit);
 }
@@ -537,7 +553,7 @@ function beatInfo(deck) {
   if (!deck.grid || !deck.isPlaying) return { beatSeconds, nextBeatTime: null };
   const position = deck.position;
   const next = beatTime(deck.grid, Math.ceil(beatIndexAt(deck.grid, position)));
-  return { beatSeconds, nextBeatTime: ctx.currentTime + (next - position) / (deck.rate * deck.nudge) };
+  return { beatSeconds, nextBeatTime: ctx.currentTime + deck.soundLag + (next - position) / (deck.rate * deck.nudge) };
 }
 const fxView = createFxView($('.fx-page'), [deckA, deckB], fxUnits, settings, showMessage);
 
@@ -559,6 +575,7 @@ function panic() {
   if (autoDj.enabled) autoDj.stop();
   if (performer.isRunning) performer.cancel();
   if (autoTransition.isRunning) autoTransition.cancel();
+  buildUp.cancel();
   for (const unit of fxUnits.values()) unit.off();
   sampler.stopAll();
   const deck = referenceDeck();
@@ -595,6 +612,9 @@ const sampler = new Sampler(ctx, master, () => {
   return { beat: beatIndexAt(deck.grid, deck.position) - deck.grid.phraseOffset, beatSeconds: deck.grid.period / (deck.rate * deck.nudge) };
 });
 const samplerPage = createSamplerPage($('.sampler-page'), new SamplerBank(ctx, sampler), { decks: [deckA, deckB], showMessage });
+
+// Virada: repete cada vez mais curto até o próximo começo de frase (build-up.js).
+const buildUp = new BuildUp({ ctx, riser: (end) => sfx.riser(end), locked: padsLockReason, onMixer: syncMixer });
 
 const RISER_MIN_SECONDS = 3;
 // Quando a subida termina: no próximo começo de frase da música no ar.
@@ -635,6 +655,7 @@ createExtrasPage($('.extras-page'), crossfader, {
     sfx.riser(end);
     return `Subida de ${formatDecimal(end - ctx.currentTime)} s: a pancada cai no começo da frase.`;
   },
+  build: () => buildUp.toggle(referenceDeck()),
   impact: () => sfx.impact(),
   sirenOn: () => sfx.startSiren(),
   sirenOff: () => sfx.stopSiren(),
@@ -997,4 +1018,4 @@ if ('serviceWorker' in navigator) {
 
 // Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
 // Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
-window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, nightMemory, trainer, sfx, sampler, taste, bassSwap, four, voiceMaker, transitionVoices };
+window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, nightMemory, trainer, sfx, sampler, taste, bassSwap, buildUp, four, voiceMaker, transitionVoices };

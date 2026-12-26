@@ -9,7 +9,7 @@ const SPIN_SPEED = 3;       // começa a 3× a velocidade, ao contrário
 const SPIN_DECAY = 0.4;     // e vai morrendo (segundos)
 
 export function brake(deck) {
-  if (!deck.isPlaying) return false;
+  if (!deck.isPlaying || deck.scratch?.isActive) return false;
   const { ctx } = deck;
   const now = ctx.currentTime;
   const source = deck.releaseSource();
@@ -21,7 +21,7 @@ export function brake(deck) {
 }
 
 export function spinback(deck) {
-  if (!deck.isPlaying) return false;
+  if (!deck.isPlaying || deck.scratch?.isActive) return false;
   const { ctx, soundingBuffer: buffer } = deck;
   const now = ctx.currentTime;
   const reversed = reversedSlice(ctx, buffer, deck.position, SPIN_SPEED * SPIN_DECAY + 0.3);

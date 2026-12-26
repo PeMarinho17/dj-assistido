@@ -255,6 +255,34 @@ async function proTests() {
     await page.setInputFiles(`${B}.file-input`, SONGS[1]);
     await pad(A, 1); await tab(A, 0);
   });
+  await test('disco: arranha, o SLIP devolve no ritmo, REVERSO volta, CORTA cala, e o pause manda', async () => {
+    await reset(); await tab(A, 4); await wait(80);
+    const box = await page.locator(`${A}.disc-surface`).boundingBox();
+    const y = box.y + 20; const x = box.x + box.width / 2;
+    const start = await at(() => [dj.deckA.position, dj.ctx.currentTime]);
+    await page.mouse.move(x, y); await page.mouse.down(); await wait(120);
+    const held = await at(() => [dj.deckA.position, dj.deckA.isPlaying, dj.deckA.gate.gain.value]);
+    await page.mouse.move(x - 70, y, { steps: 6 }); await wait(120);
+    const back = await at(() => dj.deckA.position);
+    check(held[1] && held[2] < 0.05 && back < held[0] - 0.05, { held, back });
+    await page.mouse.up(); await wait(200);
+    const end = await at(() => [dj.deckA.position, dj.ctx.currentTime, dj.deckA.gate.gain.value, dj.deckA.scratchOut.gain.value]);
+    check(near(end[0] - start[0], end[1] - start[1], 0.02) && end[2] === 1 && end[3] === 0, { start, end });
+    const hold = async (text, ms) => { const b = await page.locator(`${A}.disc-hold`, { hasText: text }).boundingBox(); await page.mouse.move(b.x + 20, b.y + 40); await page.mouse.down(); await wait(ms); };
+    await hold('REVERSO', 60); const r0 = await at(() => dj.deckA.position); await wait(400);
+    check(await at(() => dj.deckA.position) < r0 - 0.25, 'não tocou ao contrário'); await page.mouse.up(); await wait(150);
+    await hold('CORTA', 80); const closed = await at(() => dj.deckA.cutGain.gain.value); await page.mouse.up(); await wait(60);
+    check(closed < 0.01 && await at(() => dj.deckA.cutGain.gain.value) > 0.99, closed);
+    // Sem SLIP segue de onde parou; e um pulo no meio do scratch larga o disco.
+    await page.click(`${A}.pad-slip`);
+    await page.mouse.move(x, y); await page.mouse.down(); await wait(500); const stuck = await at(() => dj.deckA.position); await page.mouse.up(); await wait(60);
+    check(near(await at(() => dj.deckA.position), stuck, 0.12), stuck);
+    await page.click(`${A}.pad-slip`); await wait(200);
+    await page.mouse.move(x, y); await page.mouse.down(); await wait(60);
+    await at(() => dj.deckA.pause()); await page.mouse.up(); await wait(150);
+    check(await at(() => !dj.deckA.isPlaying && !dj.deckA.scratch.isActive && dj.deckA.gate.gain.value === 1), 'pause no meio');
+    await tab(A, 0);
+  });
   await test('EQ, filtro e volume chegam no motor', async () => {
     const state = await at(() => {
       const inputs = [...document.querySelectorAll('#channel-a input[type=range]')];
@@ -289,15 +317,31 @@ async function proTests() {
     await slide('#crossfader', 250);
     check(near(await at(() => dj.crossfader.position), 0.25, 0.01));
   });
-  await test('efeitos: os quatro ligam e desligam no deck A', async () => {
+  await test('efeitos: todos ligam, fazem som e desligam no deck A', async () => {
     await reset(); await mixerPage('fx');
-    for (const [label, id] of [['ECO', 'echo'], ['REVERB', 'reverb'], ['FLANGER', 'flanger'], ['TRANS', 'trans']]) {
+    for (const [label, id] of [['ECO', 'echo'], ['REVERB', 'reverb'], ['FLANGER', 'flanger'], ['TRANS', 'trans'], ['PHASER', 'phaser'], ['CRUSH', 'crush'], ['FREEZE', 'freeze']]) {
       await page.locator('.fx-effects .btn', { hasText: label }).click();
       await page.click('.fx-on'); await wait(80);
       const on = await at(() => { const u = dj.fxUnits.get(dj.deckA); return [[...u.effects].join('+'), u.on]; });
       await page.click('.fx-on');
       check(on[0] === id && on[1] && !(await at(() => dj.fxUnits.get(dj.deckA).on)), [label, on]);
     }
+  });
+  await test('efeitos: CRUSH e FREEZE tomam o lugar do som seco e devolvem', async () => {
+    await reset(); await mixerPage('fx');
+    const levels = () => at(() => {
+      const u = dj.fxUnits.get(dj.deckA);
+      const rms = (node) => { const ear = dj.ctx.createAnalyser(); node.connect(ear); return new Promise((done) => setTimeout(() => { const d = new Float32Array(2048); ear.getFloatTimeDomainData(d); node.disconnect(ear); done(Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length)); }, 120)); };
+      return Promise.all([u.dry, u.crush, u.freeze].map(rms)).then(([dry, crush, freeze]) => ({ dry, crush, freeze, gain: u.dry.gain.value }));
+    });
+    await at(() => dj.fxUnits.get(dj.deckA).setAmount(1));
+    for (const id of ['crush', 'freeze']) {
+      await page.locator('.fx-effects .btn', { hasText: id.toUpperCase() }).click(); await page.click('.fx-on'); await wait(300);
+      const on = await levels(); await page.click('.fx-on'); await wait(300); const off = await levels();
+      check(on[id] > 0.005 && on.dry < 0.001 && off[id] < 0.001 && off.gain > 0.999, { id, on, off });
+    }
+    await at(() => dj.fxUnits.get(dj.deckA).setAmount(0.6));
+    await page.locator('.fx-effects .btn', { hasText: 'ECO' }).click();
   });
   await test('efeitos: o quadro liga só com o dedo, dois efeitos juntos e presets guardados', async () => {
     await reset(); await mixerPage('fx');
@@ -372,6 +416,28 @@ async function proTests() {
     await page.mouse.move(box.x + 20, box.y + 15); await page.mouse.down();
     check(await peak(400) > 0.01 && await at(() => dj.sfx.siren !== null), 'sirene sem som');
     await page.mouse.up(); check(await at(() => dj.sfx.siren === null), 'sirene não parou');
+  });
+  await test('extras: a Virada encurta o loop e solta no começo da frase; tocar de novo cancela', async () => {
+    await reset(); await mixerPage('extras');
+    await at(() => { const { grid } = dj.deckA; const t = grid.firstBeat + (grid.phraseOffset + 64 + 7) * grid.period; dj.deckA.seek(t - 0.05); });
+    const start = await at(() => [dj.deckA.position, dj.ctx.currentTime]);
+    await extra('Virada').click();
+    const seen = await at(async () => {
+      const sizes = []; let filter = 0; let landed = null;
+      while (dj.buildUp.isRunning) {
+        const beats = dj.deckA.loop?.beats ?? null;
+        if (beats !== sizes.at(-1)) sizes.push(beats);
+        filter = Math.max(filter, dj.deckA.strip.state.filter);
+        await new Promise((r) => setTimeout(r, 5));
+      }
+      const { grid } = dj.deckA;
+      landed = ((dj.deckA.position - grid.firstBeat) / grid.period - grid.phraseOffset) % 16;
+      return { sizes: sizes.filter(Boolean), filter, landed, position: dj.deckA.position, time: dj.ctx.currentTime, slip: dj.deckA.slip, loop: dj.deckA.loop, after: dj.deckA.strip.state.filter };
+    });
+    check(seen.sizes.join() === '1,0.5,0.25' && seen.filter > 0.5 && seen.after === 0 && !seen.slip && !seen.loop, seen);
+    check((seen.landed > 15.85 || seen.landed < 0.1) && near(seen.position - start[0], seen.time - start[1], 0.04), { ...seen, start });
+    await extra('Virada').click(); await wait(50); await extra('Virada').click();
+    check(await at(() => !dj.buildUp.isRunning && !dj.deckA.loop), 'não cancelou');
   });
   await test('extras: freio, rebobinar e duplicar', async () => {
     await mixerPage('extras');
