@@ -9,7 +9,7 @@
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const VERSION = '434f10ab9513';
+const VERSION = '1fc50b1074ff';
 const FILES = [
   './',
   'index.html',
@@ -125,6 +125,7 @@ const FILES = [
   'js/queue-view.js',
   'js/rehearsal.js',
   'js/report-sheet.js',
+  'js/runout-notice.js',
   'js/same-song.js',
   'js/sampler-bank.js',
   'js/sampler-page.js',
@@ -145,6 +146,7 @@ const FILES = [
   'js/set-view.js',
   'js/sfx.js',
   'js/song-memory.js',
+  'js/song-print.js',
   'js/song-sheet.js',
   'js/song-store.js',
   'js/song-strip.js',

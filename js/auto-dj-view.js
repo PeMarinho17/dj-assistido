@@ -10,6 +10,7 @@ import { formatDecimal, formatSigned, formatTime } from './format.js';
 import { LENGTHS } from './auto-dj-plan.js';
 import { INTENTS } from './set-brain.js';
 import { splitArtist } from './now-playing-view.js';
+import { createRunoutNotice } from './runout-notice.js';
 import { createQueueView } from './queue-view.js';
 import { createSongStrip } from './song-strip.js';
 import { createTransitionPicture } from './transition-picture.js';
@@ -44,6 +45,7 @@ export function createAutoDjView(autoDj, root, helpers) {
   const energy = $('.autodj-energy');
   const queueView = createQueueView(autoDj, $('.autodj-options'));
   const queueNote = $('.autodj-queue-note');
+  const runout = createRunoutNotice(autoDj, $('.autodj-runout'));
   const empty = $('.autodj-empty');
   const toggleButton = $('.btn-autodj-toggle');
   const skipButton = $('.btn-autodj-skip');
@@ -209,7 +211,8 @@ export function createAutoDjView(autoDj, root, helpers) {
   // { title: o que vai acontecer, em uma linha; why: a explicação completa }
   function planDescription(t, mixing) {
     if (!autoDj.enabled) return { title: '' };
-    if (autoDj.endedPending) return { title: 'A música acabou: entrando a próxima…' };
+    if (autoDj.endedPending) return { title: autoDj.upcoming().length ? 'A música acabou: entrando a próxima…' : 'Acabaram as músicas novas' };
+    if (!autoDj.transition && !autoDj.upcoming().length) return { title: 'Esta é a última música nova' };
     const ours = autoDj.transition;
     if (mixing) return { title: `Misturando com ${ours?.name ?? 'a próxima'}: faltam ${Math.ceil(t.secondsLeft)} s`, ...(ours && { ...details(ours.plan), warning: '' }) };
     if (ours && t.isWaiting) return { title: `${ours.name} entra em ${formatTime(t.secondsToStart)}`, ...details(ours.plan) };
@@ -260,8 +263,8 @@ export function createAutoDjView(autoDj, root, helpers) {
   function renderQueue(mixing) {
     const list = autoDj.upcoming(QUEUE_SHOWN);
     setText(sideLabel, autoDj.enabled ? 'A seguir' : 'O set vai começar assim');
-    setText(queueNote, !list.length || !empty.hidden ? ''
-      : list.length < QUEUE_SHOWN ? 'Depois destas, voltam as que tocaram há mais tempo.'
+    runout.render(list.length, !empty.hidden);
+    setText(queueNote, !list.length || !empty.hidden || list.length < QUEUE_SHOWN ? ''
         : 'Toque numa música para ela ser a próxima. A ordem se ajusta sozinha.');
     queueView.render(mixing);
   }

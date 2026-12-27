@@ -10,7 +10,7 @@ import { coverFor } from './cover-art.js';
 import { trackNameFromFile } from './format.js';
 import { loadSongs, removeSong, saveSong } from './song-store.js';
 import { readTags } from './song-tags.js';
-import { ANALYSIS_VERSION, analyzeFile } from './track-analyzer.js';
+import { ANALYSIS_VERSION, analyzeFile, printFile } from './track-analyzer.js';
 
 export class Library {
   // onReady(entry): chamado quando uma análise fica pronta (corrige a grade salva)
@@ -23,6 +23,7 @@ export class Library {
     this.savedIds = new Set();   // já guardadas no aparelho
     this.entries = [];
     this.isWorking = false;
+    this.prints = 0;             // muda quando chega a digital de uma música antiga
   }
 
   get pendingCount() {
@@ -156,5 +157,25 @@ export class Library {
     } finally {
       this.isWorking = false;
     }
+    this.#addPrint();
+  }
+
+  // Ninguém na fila: faz a digital de uma que ainda não tem (versão antiga do app).
+  async #addPrint() {
+    const entry = this.entries.find((e) => e.status === 'ready' && e.summary.print === undefined);
+    if (!entry || this.isWorking) return;
+    this.isWorking = true;
+    let print = '';
+    try {
+      print = await printFile(entry.file, this.ctx);
+      const cached = await loadAnalysis(entry.id);
+      if (cached) saveAnalysis(entry.id, { ...cached, print });
+    } catch { /* fica valendo o nome e as medidas */ }
+    entry.summary = { ...entry.summary, print };
+    this.prints += 1;
+    this.onPrint?.(entry);
+    this.onChange();
+    this.isWorking = false;
+    this.#work();   // chegou música nova enquanto isso? Ela vai primeiro.
   }
 }

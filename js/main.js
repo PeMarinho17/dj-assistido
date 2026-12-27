@@ -285,6 +285,17 @@ function setOrder(entries) {
   return planSet(entries, { first: first?.summary && entries.includes(first) ? first : null }).map((e) => e.id);
 }
 
+// Já tocou hoje? O primeiro toque avisa; o segundo, logo em seguida, põe mesmo assim.
+const INSIST_MS = 6000;
+const refused = { id: null, at: 0 };
+const insisted = (id) => refused.id === id && Date.now() - refused.at < INSIST_MS;
+function whyNot(id) {
+  const at = nightMemory.heardAt(library.find(id));
+  if (at == null) return 'Outra cópia desta música já está na fila ou tocando.';
+  Object.assign(refused, { id, at: Date.now() });
+  return `Já tocou às ${new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Toque de novo para repetir mesmo assim.`;
+}
+
 const libraryView = createLibraryView(library, $('#library'), {
   addSongs,
   reference: referenceInfo,
@@ -312,7 +323,7 @@ const libraryView = createLibraryView(library, $('#library'), {
     toggle: (id) => {
       if (setView.isOpen) setView.toggleSong(id);
       else if (autoDj.queuedIds.includes(id)) autoDj.unqueue(id);
-      else autoDj.enqueue(id);
+      else if (!autoDj.enqueue(id, { again: insisted(id) })) libraryView.say(whyNot(id));
     },
   },
   openSet: (id) => { libraryView.close(); setView.open(id); },
@@ -340,7 +351,8 @@ const setView = createSetView($('#sets'), {
   // Na ordem do set. Se já tem música tocando, o set entra depois dela.
   playAuto(ids) {
     leaveSet('easy');
-    autoDj.setQueue(ids);
+    const { heard } = autoDj.setQueue(ids);
+    if (heard) showMessage(`${heard} ${heard === 1 ? 'música do set já tocou hoje e ficou' : 'músicas do set já tocaram hoje e ficaram'} de fora.`);
     if (!autoDj.enabled) autoDj.start();
   },
   // As duas primeiras nos decks livres e o set aberto na biblioteca, na ordem.
@@ -407,6 +419,7 @@ const autoDj = new AutoDj({
   memory: nightMemory,
   voices: transitionVoices,
 });
+library.onPrint = (entry) => nightMemory.learn(entry);
 const autoDjView = createAutoDjView(autoDj, $('#autodj'), {
   keyText: deckKeyText,
   entryOf,
@@ -778,8 +791,8 @@ function observeHistory() {
     via,
   });
 }
-// Tocou na mão por 30 s para a pista? Também conta como tocada para o Auto DJ.
-const HEARD_SECONDS = 30;
+// Tocou na mão por 10 s para a pista? Também conta como tocada para o Auto DJ.
+const HEARD_SECONDS = 10;
 const heard = { track: null, since: 0, done: false };
 function rememberHeard() {
   const deck = trainer.active ? null : referenceDeck();
@@ -790,7 +803,7 @@ function rememberHeard() {
   const entry = entryOf(deck);
   if (!entry) return;
   library.meta.played(entry.id);
-  if (!autoDj.enabled) nightMemory.mark(entry);   // o Auto DJ marca as dele
+  if (!nightMemory.has(entry)) nightMemory.mark(entry);   // as do Auto DJ ele já marcou
 }
 const cueView = createCueView(cueBus, [deckA, deckB], $('.mixer'), showMessage);
 

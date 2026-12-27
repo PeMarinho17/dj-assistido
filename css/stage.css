@@ -321,3 +321,9 @@
 .legal-sheet a { color: var(--deck-a); }
 @media (max-height: 500px) { .home-foot .btn { min-height: 36px; } .home-demo { min-height: 50px; } }
 @media (max-height: 780px) and (min-width: 900px) { .overlay { gap: 10px; padding-top: 16px; padding-bottom: max(12px, env(safe-area-inset-bottom)); } .overlay-sub { margin-bottom: 4px; } }
+
+/* As músicas novas estão acabando (runout-notice.js) */
+.autodj-runout { display: grid; gap: 10px; padding: 14px; border-radius: 16px; background: var(--warn); color: #1f1600; }
+.autodj-runout p { margin: 0; font-weight: 700; line-height: 1.35; }
+.autodj-runout .btn { min-height: 48px; background: #1f1600; color: #fff; }
+.track-plays.is-heard { color: var(--warn); }

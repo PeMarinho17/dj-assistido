@@ -125,8 +125,9 @@ export function createLibraryView(library, root, actions) {
   }
 
   function queueSongs(ids) {
-    const count = actions.queueSongs(ids, Boolean(meta.set(bar.selected)));
-    say(count ? `${count} ${count === 1 ? 'música' : 'músicas'} na fila do Auto DJ${meta.set(bar.selected) ? ', na ordem do set' : ', na ordem que combina'}.` : 'Nenhuma pôde entrar na fila (espere a análise).');
+    const { count, heard } = actions.queueSongs(ids, Boolean(meta.set(bar.selected)));
+    const out = heard ? ` ${heard} já ${heard === 1 ? 'tocou hoje e ficou' : 'tocaram hoje e ficaram'} de fora.` : '';
+    say(count ? `${count} ${count === 1 ? 'música' : 'músicas'} na fila do Auto DJ${meta.set(bar.selected) ? ', na ordem do set' : ', na ordem que combina'}.${out}` : heard ? 'Todas estas já tocaram hoje: nenhuma entrou na fila.' : 'Nenhuma pôde entrar na fila (espere a análise).');
   }
 
   // Chamado a cada quadro: só redesenha se algo mudou.
@@ -211,7 +212,7 @@ export function createLibraryView(library, root, actions) {
   }
 
   function findRepeated(ready) {
-    const key = [library.entries.length, ready, meta.version].join('|');
+    const key = [library.entries.length, ready, library.prints, meta.version].join('|');
     if (duplicates.key !== key) duplicates = { key, groups: findDuplicates(library.entries) };
     return duplicates.groups;
   }
@@ -243,7 +244,7 @@ export function createLibraryView(library, root, actions) {
   }
 
   function hint(ref, showCopies) {
-    if (showCopies) return 'Parecem a mesma música: mesmo nome, ou mesma duração, BPM, tom e energia. Confira antes de tirar uma.';
+    if (showCopies) return 'Parecem a mesma música: mesmo nome ou mesmo som. Confira antes de tirar uma.';
     if (sort === 'set') return 'Set pronto: uma ordem que aquece, sobe até o pico e fecha, com tom e BPM combinando de uma para a outra.';
     if (ref) return `Comparando com o Deck ${ref.deck}: ${ref.name}, ${formatDecimal(ref.bpm)} BPM, ${ref.camelot || 'tom ?'}`;
     return 'Toque uma música num deck para ver quais combinam com ela.';

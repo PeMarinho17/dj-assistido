@@ -691,13 +691,36 @@ async function autoDjRepeatTest() {
       await page.evaluate(() => { dj.autoDj.preview = null; });
     }
   };
-  await play(6);
-  check(new Set(order.slice(0, 3)).size === 3 && order.every((name, i) => name !== order[i - 1]), order);
+  await play(2);
+  // Só há 3 músicas: a tela avisa, e a fila recusa a que já tocou (o 2º toque insiste).
+  await page.waitForFunction(() => dj.autoDj.current?.isPlaying && !dj.autoDj.busy, null, { timeout: 30000 });
+  await page.locator('.autodj-runout').waitFor();
+  const note = await page.textContent('.autodj-runout p');
+  check(/última música nova/.test(note), note);
+  await page.click('.autodj-library');
+  const heardRow = page.locator('.track-row', { hasText: order[0] }).first();
+  await heardRow.locator('.btn-queue').click();
+  check(/Já tocou às/.test(await page.textContent('.library-toast')) && await page.evaluate(() => !dj.autoDj.queue.length), 'recusa');
+  await heardRow.locator('.btn-queue').click();
+  check(await page.evaluate(() => dj.autoDj.queuedIds.length) === 1, 'aceita no 2º toque');
+  await page.evaluate(() => { dj.autoDj.queuedIds.forEach((id) => dj.autoDj.unqueue(id)); dj.autoDj.again.clear(); });
+  await page.click('#library .library-close');
+  // A última acaba: silêncio, sem repetir. Só volta com "Pode repetir".
+  await page.evaluate(() => dj.autoDj.current.seek(dj.autoDj.current.duration - 0.4));
+  await page.waitForFunction(() => dj.autoDj.endedPending, null, { timeout: 10000 });
+  await page.waitForTimeout(1500);
+  check(await page.evaluate(() => !dj.deckA.isPlaying && !dj.deckB.isPlaying && dj.autoDj.enabled), 'não repete sozinho');
+  await page.click('.autodj-runout .btn');
+  await page.waitForFunction(() => dj.autoDj.current.isPlaying, null, { timeout: 30000 });
+  await page.evaluate(() => { dj.autoDj.preview = null; });
+  await play(3);
+  check(new Set(order.slice(0, 2)).size === 2 && order.slice(3).every((name, i) => name !== order[i + 2]), order);
   // Fechou e abriu: continua sabendo o que tocou por último.
   const last = await page.evaluate(() => { dj.autoDj.stop(); return dj.autoDj.current.name.replace(' (1)', ''); });
   await page.reload(); await allReady(page, 4);
   await page.mouse.click(5, 5);
   order.length = 0;
+  await page.evaluate(() => dj.autoDj.setRepeatOk(true));
   await play(1);
   check(order[0] !== last, { last, order });
   await context.close();

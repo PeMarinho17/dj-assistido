@@ -14,8 +14,13 @@ export function formatLong(seconds) {
 
 // Nome para mostrar: sem a extensão e sem os "_" que os conversores põem.
 // "Mtg_-_Vai_na_rola.mp3" → "Mtg - Vai na rola"
+// O carimbo que os sites de baixar música deixam no fim do nome.
+const SITE_STAMP = /[\s_\-([]*(?:spot(?:i?down(?:loader)?|isaver|imate)(?:\.\w{2,4})?|y2mate(?:\.\w{2,4})?|ssyoutube(?:\.\w{2,4})?|snaptube)[\s_)\]]*(?=(?: ?\(\d+\))?$)/i;
+
 export function trackNameFromFile(fileName) {
-  return fileName.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').replace(/ {2,}/g, ' ').trim();
+  const tidy = (text) => text.replace(/_+/g, ' ').replace(/ {2,}/g, ' ').trim();
+  const name = fileName.replace(/\.[^.]+$/, '');
+  return tidy(name.replace(SITE_STAMP, ' ')) || tidy(name);
 }
 
 // Número com vírgula (padrão brasileiro): 128.04 → "128,0".

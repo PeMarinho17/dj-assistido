@@ -119,6 +119,8 @@ Abra http://localhost:8000
 | `js/tips.js` | Dicas 💡: tocar num controle mostra o que ele faz |
 | `js/keylock-worklet.js` | Keylock (🔒 TOM): muda a velocidade sem mudar o tom (roda num AudioWorklet) |
 | `js/set-recorder.js` | Grava o som do master (⏺ REC) e salva o arquivo |
+| `js/song-print.js` | A "digital" do som: reconhece a mesma música vinda de outro site ou com outro nome |
+| `js/runout-notice.js` | O aviso de que as músicas novas estão acabando (Pode repetir, Festa nova) |
 | `js/play-history.js` | Histórico do que tocou (guardado no aparelho) e a tracklist em texto |
 | `js/extras-view.js` | Botões REC e a tela 📜 Histórico |
 | `manifest.json`, `sw.js`, `icons/` | Instalar na Tela de Início e abrir sem internet (só no endereço próprio do app) |

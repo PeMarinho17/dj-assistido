@@ -7,6 +7,7 @@ import { createBeatgrid } from './beatgrid.js';
 import { detectTempo } from './bpm-detect.js';
 import { detectKey } from './key-detect.js';
 import { measureLoudness } from './loudness.js';
+import { songPrint } from './song-print.js';
 import { analyzeFeatures } from './track-features.js';
 import { detectSections, lowLevelsFrom } from './track-sections.js';
 import { computeWaveform } from './waveform-data.js';
@@ -28,6 +29,11 @@ export async function analyzeFile(file, ctx) {
     console.warn('Análise falhou, tentando de novo', error);
     return analyzer.run('summary', await decodeFile(file, ctx));
   }
+}
+
+// Só a digital, para músicas analisadas antes de ela existir.
+export async function printFile(file, ctx) {
+  return analyzer.run('print', await decodeFile(file, ctx), { giveAway: true });
 }
 
 async function decodeFile(file, ctx) {
@@ -65,6 +71,7 @@ export async function summarize(buffer) {
     mixOutTime: features.mixOutTime,
     sections: detectSections(grid, buffer.duration, lowLevelsFrom(waveform)),
     loudness,
+    print: songPrint(buffer),
   };
 }
 

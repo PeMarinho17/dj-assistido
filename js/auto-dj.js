@@ -14,6 +14,9 @@
 // já tocou hoje, para não repetir), auto-dj-plan.js
 // (onde sair) e transition-planner.js (como misturar).
 //
+// Música repetida: há UM porteiro só, #isRepeat. O que você põe na fila também passa
+// por ele. Repetir, só se você pedir: uma música (again) ou a noite (repeatOk).
+//
 // Você pode: Pular (troca na próxima frase), Segurar (não troca até soltar),
 // Escolher a próxima, ou parar o Auto DJ (a música continua, o controle volta a você).
 
@@ -21,6 +24,7 @@ import { entryDrop, exitTime } from './auto-dj-plan.js';
 import { alignPlan, alignText } from './beat-align.js';
 import { compatibility } from './compatibility.js';
 import { playable } from './night-memory.js';
+import { isSameSong, songIdentity } from './same-song.js';
 import { rankNext, wantedEnergy } from './set-brain.js';
 import { forecast } from './set-queue.js';
 import { MixChoice } from './mix-choice.js';
@@ -32,6 +36,7 @@ const SCHEDULE_AHEAD_SECONDS = 12;  // agenda a transição só perto da hora (d
 const GLIDE_STOP_SECONDS = 14;      // perto da transição a velocidade para de mudar
 const ENERGIES_KEPT = 8;            // quantas músicas passadas a tela mostra no gráfico de energia
 const LAST_CALL_SECONDS = 4;        // a voz separada não ficou pronta até aqui? Vai sem ela
+const LAST_SONGS = 3;               // tão poucas novas assim: toca cada uma inteira
 const MEET_SECONDS = 80;            // a partir daqui, anda até o ponto de encontro com a próxima
 
 let mixCount = 0;   // número de cada plano preso (a prévia vê se mudou)
@@ -47,9 +52,10 @@ export class AutoDj {
     this.current = null;         // deck que o público está ouvindo
     this.roundCount = 0;         // quantas já tocaram nesta volta da lista (arco da noite)
     this.broken = new Set();     // ids que não abriram: não insistir
-    this.warnedRepeat = false;   // já avisou que a lista acabou?
+    this.repeatOk = false;       // acabaram as novas: pode voltar às antigas? Só você diz
+    this.again = new Set();      // ids que você pediu para tocar de novo
     this.queue = [];             // ids que você escolheu, na ordem em que vão tocar
-    this.chosenId = null;        // a sua escolha, já carregada: vale mesmo se for repetida
+    this.chosenId = null;        // a sua escolha, já carregada: ver again
     this.skipRequested = false;
     this.busy = false;           // carregando algo
     this.ourTransition = null;   // { from, to, plan, name } quando a transição é nossa
@@ -110,7 +116,7 @@ export class AutoDj {
     const currentId = this.current && entryIdOf(this.current.label);
     const ref = reference();
     const ready = library.entries.filter((e) => e.status === 'ready').length;
-    const key = [currentId, ref?.bpm.toFixed(1), ref?.camelot, memory.version, this.broken.size, ready, this.intent, this.votes ?? 0].join('|');
+    const key = [currentId, ref?.bpm.toFixed(1), ref?.camelot, memory.version, library.prints, this.repeatOk, this.broken.size, ready, this.intent, this.votes ?? 0].join('|');
     if (key !== this.rankCache.key) {
       const { entries, repeating } = this.#playable();
       const list = rankNext(entries, ref, this.broken, {
@@ -129,9 +135,9 @@ export class AutoDj {
     const deck = this.enabled ? this.current : this.env.decks.find((d) => d.isPlaying);
     const from = deck && library.find(entryIdOf(deck.label));
     const loaded = this.enabled && this.nextDeck?.isLoaded && !this.repick ? library.find(entryIdOf(this.nextDeck.label)) : null;
-    const queued = this.queuedIds.map((id) => library.find(id)).filter((e) => e?.status === 'ready' && e !== from);
+    const queued = this.queuedIds.map((id) => library.find(id)).filter((e) => e?.status === 'ready' && e !== from && !this.#isRepeat(e.id));
     const decided = Boolean(this.ourTransition);   // já agendada (ou entrando): essa vem antes da fila
-    const key = [count, this.enabled, from?.id, loaded?.id, queued.map((e) => e.id), decided, memory.version, this.broken.size,
+    const key = [count, this.enabled, from?.id, loaded?.id, queued.map((e) => e.id), decided, memory.version, library.prints, this.repeatOk, this.broken.size,
       this.readyCount(), this.intent, this.votes ?? 0, this.repick, Math.round(reference()?.bpm ?? 0)].join('|');
     if (key === this.queueCache.key) return this.queueCache.list;
 
@@ -151,8 +157,27 @@ export class AutoDj {
   #playable() {
     const { library, entryIdOf, memory } = this.env;
     const current = this.current && library.find(entryIdOf(this.current.label));
-    return playable(library.entries.filter((e) => !this.broken.has(e.id)), memory, current);
+    return playable(library.entries.filter((e) => !this.broken.has(e.id)), memory, current, this.repeatOk);
   }
+
+  // Repetir as mais antigas quando acabarem as novas?
+  setRepeatOk(on) {
+    this.repeatOk = on;
+    if (!on) this.#cancelWaiting();
+  }
+
+  // Festa nova: esquece o que já tocou (só com a pista parada).
+  newParty() {
+    if (this.env.decks.some((d) => d.isPlaying)) return;
+    this.env.memory.clear();
+    this.again.clear();
+    this.repeatOk = false;
+    this.roundCount = 0;
+    this.energies = [];
+  }
+
+  // Quantas da biblioteca já tocaram hoje.
+  heardCount() { return this.env.library.entries.filter((e) => this.env.memory.has(e)).length; }
 
   // Você gostou (ou não) da última transição: fica de lição para as próximas.
   rateLast(good) {
@@ -164,22 +189,16 @@ export class AutoDj {
   }
 
   // A escolhida por você, se já foi analisada; senão a que mais combina.
-  // Se todas já tocaram hoje, voltam as mais antigas (ver night-memory.js).
+  // Se todas já tocaram hoje, nenhuma (ver night-memory.js e repeatOk).
   #pickNext() {
     const queued = this.#nextQueued();
     if (queued) return queued;
-    const list = this.candidates();
-    const { repeating } = this.rankCache;
-    if (repeating && !this.warnedRepeat) {
-      this.roundCount = 1;
-      this.env.onMessage('Todas as suas músicas já tocaram hoje: voltando pelas mais antigas. Adicione mais para não repetir.');
-    }
-    this.warnedRepeat = repeating;
-    return list[0]?.entry || null;
+    return this.candidates()[0]?.entry || null;
   }
 
-  // A primeira da sua fila que já foi analisada.
+  // A primeira da sua fila que já foi analisada. As que tocaram nesse meio tempo saem.
   #nextQueued() {
+    this.queue = this.queue.filter((id) => !this.#isRepeat(id));
     return this.queue.map((id) => this.env.library.find(id)).find((e) => e?.status === 'ready') ?? null;
   }
 
@@ -278,27 +297,48 @@ export class AutoDj {
   }
 
   // Põe a música como a PRÓXIMA. A que você tinha escolhido antes fica em seguida.
-  choose(id) {
-    if (this.isTaken(id)) return;
-    if (id === this.chosenId) return;   // já é a próxima
+  // Devolve true se entrou. Já tocou hoje? Só com again (você confirmou).
+  choose(id, { again = false } = {}) {
+    if (this.isTaken(id) || id === this.chosenId) return false;   // já é a próxima
+    if (again) this.again.add(id);
+    if (this.#isRepeat(id)) return false;
     const before = this.isMixing ? this.queue : this.queuedIds;
     this.queue = [id, ...before.filter((other) => other !== id)];
     if (!this.isMixing) this.chosenId = null;
     this.#cancelWaiting();
+    return true;
   }
 
-  // Põe no fim da fila (da biblioteca).
-  enqueue(id) {
-    if (this.isTaken(id) || this.queuedIds.includes(id)) return;
+  // Põe no fim da fila (da biblioteca). Devolve true se entrou.
+  enqueue(id, { again = false } = {}) {
+    if (this.isTaken(id)) return false;
+    if (again) this.again.add(id);
+    if (this.#admit([id], this.queuedIds).length === 0) return false;
     this.queue.push(id);
+    return true;
   }
 
-  // Troca a fila inteira (uma playlist, por exemplo). Devolve quantas entraram.
-  setQueue(ids) {
-    this.queue = ids.filter((id) => !this.isTaken(id));
+  // Quais destas podem entrar na fila: sem as que já tocaram e sem duas cópias da mesma.
+  #admit(ids, already = []) {
+    const identity = (id) => { const entry = this.env.library.find(id); return entry && songIdentity(entry); };
+    const inside = already.map(identity).filter(Boolean);
+    return ids.filter((id) => {
+      const song = identity(id);
+      if (!song || this.isTaken(id) || this.#isRepeat(id) || inside.some((other) => isSameSong(other, song))) return false;
+      inside.push(song);
+      return true;
+    });
+  }
+
+  // Troca a fila inteira (uma playlist, por exemplo).
+  // Devolve { count: quantas entraram, heard: quantas ficaram fora por já terem tocado }.
+  setQueue(ids, { again = false } = {}) {
+    if (again) for (const id of ids) this.again.add(id);
+    const heard = ids.filter((id) => !this.isTaken(id) && this.#isRepeat(id)).length;
+    this.queue = this.#admit(ids);
     if (!this.isMixing) this.chosenId = null;
     this.#cancelWaiting();
-    return this.queue.length;
+    return { count: this.queue.length, heard };
   }
 
   unqueue(id) {
@@ -388,6 +428,13 @@ export class AutoDj {
       }
     }
 
+    // Já se ouve a que entra: vale como tocada, mesmo se a troca for cancelada no meio.
+    if (this.ourTransition && this.isMixing && !this.ourTransition.heard) {
+      this.ourTransition.heard = true;
+      this.#remember(this.ourTransition.to);
+    }
+
+    if (this.endedPending && this.env.decks.some((d) => d.isPlaying)) this.endedPending = false;   // você pôs uma na mão
     if (this.endedPending) {
       this.#playNextNow();
       if (this.endedPending) return;   // ainda carregando a próxima
@@ -397,12 +444,16 @@ export class AutoDj {
       const other = this.env.decks.find((d) => d.isPlaying);
       if (other) {
         this.current = other;
+        this.enteredAt = other.position;
+        this.#markPlayed(other);
       } else if (!t.isRunning) {
         // Ninguém tocando e não foi o fim natural da música: alguém deu pause.
         this.stop();
         return;
       }
     }
+    // Agendada, e agora se sabe que é repetida (a digital do som chegou): desiste dela.
+    if (this.ourTransition && t.isWaiting && this.#isRepeat(this.env.entryIdOf(this.ourTransition.to.label))) this.#cancelWaiting();
     if (t.isRunning) { this.preview = null; return; }
 
     const next = this.nextDeck;
@@ -414,9 +465,10 @@ export class AutoDj {
     if (nextId !== this.chosenId) this.chosenId = null;   // carregaram outra por cima
     const queued = this.#nextQueued();
     const wrong = !next.isLoaded || !nextId || nextId === currentId || this.broken.has(nextId)
-      || (queued && !this.chosenId ? queued.id !== nextId : this.#isRepeat(nextId)) || this.repick;
+      || (queued && !this.chosenId && queued.id !== nextId) || this.#isRepeat(nextId) || this.repick;
     this.repick = false;
     if (wrong) {
+      this.preview = null;
       this.#loadNext(next);
       return;
     }
@@ -435,7 +487,7 @@ export class AutoDj {
       history: this.history,
       forcedStyle: style,
       keyLabel: match?.keyLabel ?? 'tom ?',
-      exitAt: exitTime(summaries.from, this.enteredAt, this.length),
+      exitAt: exitTime(summaries.from, this.enteredAt, this.#songLength()),
       styleWeight: (id) => (this.env.taste?.styleWeight(id) ?? 1) * feelWeight(this.feel, id),
     });
     // Conta com a voz separada e já manda preparar o trecho. Pulou, ou a hora
@@ -465,6 +517,11 @@ export class AutoDj {
 
   // --- internos ---
 
+  // Poucas músicas novas: tocar cada uma inteira dá tempo de você pôr mais.
+  #songLength() {
+    return !this.repeatOk && this.upcoming().length < LAST_SONGS ? 'full' : this.length;
+  }
+
   // Velocidade da que toca (o "glide" é do Deck, devagar demais para perceber):
   // volta ao original e, perto da troca, anda até encontrar a próxima no meio
   // do caminho. Nos últimos segundos para, para as contas não mudarem.
@@ -478,7 +535,11 @@ export class AutoDj {
 
   async #startFirst() {
     const entry = this.#pickNext();
-    if (!entry) { this.enabled = false; return; }
+    if (!entry) {
+      this.enabled = false;
+      this.env.onMessage('Todas as suas músicas já tocaram hoje. Adicione mais, ou toque em "Festa nova".');
+      return;
+    }
     const deck = this.env.decks[0];
     this.busy = true;
     try {
@@ -548,19 +609,30 @@ export class AutoDj {
   #markPlayed(deck) {
     const entry = this.env.library.find(this.env.entryIdOf(deck.label));
     if (!entry) return;
-    this.env.memory.mark(entry);
+    this.#remember(deck);
     this.roundCount += 1;
     this.chosenId = null;
-    this.queue = this.queue.filter((id) => id !== entry.id);
     this.energies = [...this.energies, entry.summary?.energy ?? 5].slice(-ENERGIES_KEPT);
   }
 
-  // A que está carregada no outro deck não serve: já tocou hoje (e existe opção
-  // melhor), ou é outra cópia da que está tocando. A que você escolheu sempre vale.
+  // A pista ouviu: anota, e tira da fila ela e as cópias dela.
+  #remember(deck) {
+    const entry = this.env.library.find(this.env.entryIdOf(deck.label));
+    if (!entry) return;
+    this.env.memory.mark(entry);
+    this.again.delete(entry.id);
+    this.queue = this.queue.filter((id) => id !== entry.id && !this.#isRepeat(id));
+  }
+
+  // O PORTEIRO: tudo que o Auto DJ põe no ar passa por aqui, inclusive a sua fila.
+  // Repetida = já tocou hoje, ou é outra cópia da que está tocando.
   #isRepeat(id) {
     const entry = this.env.library.find(id);
-    if (!entry || entry.status !== 'ready' || id === this.chosenId) return false;
-    const { entries } = this.#playable();
-    return entries.length > 0 && !entries.includes(entry);
+    if (!entry || this.again.has(id)) return false;
+    const { memory, library, entryIdOf } = this.env;
+    const current = this.current && library.find(entryIdOf(this.current.label));
+    const heard = memory.has(entry) || Boolean(current && current !== entry && isSameSong(songIdentity(current), songIdentity(entry)));
+    if (!heard) return false;
+    return !this.repeatOk || !this.#playable().entries.includes(entry);
   }
 }

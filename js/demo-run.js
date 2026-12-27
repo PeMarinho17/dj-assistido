@@ -26,7 +26,7 @@ export function createDemo({ library, autoDj, enter, say }) {
       say('Agora o app está ouvindo cada uma: BPM, tom e onde fica o drop…');
       const ready = () => ids.every((id) => ['ready', 'error'].includes(library.find(id)?.status ?? 'error'));
       if (!await until(ready)) return;
-      autoDj.setQueue(ids);
+      autoDj.setQueue(ids, { again: true });   // pode ouvir a demonstração de novo
       await autoDj.start();
       if (!await until(() => !autoDj.enabled || (autoDj.preview && !autoDj.busy)) || !autoDj.enabled) return;
       const { current } = autoDj;

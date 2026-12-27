@@ -3,6 +3,7 @@
 
 import { detectTempo } from './bpm-detect.js';
 import { measureLoudness } from './loudness.js';
+import { songPrint } from './song-print.js';
 import { summarize } from './track-analyzer.js';
 import { detectVoice } from './voice-detect.js';
 import { computeWaveform } from './waveform-data.js';
@@ -10,6 +11,9 @@ import { computeWaveform } from './waveform-data.js';
 export const JOBS = {
   // Biblioteca: o resumo pequeno da música (BPM, tom, energia, drop…).
   summary: summarize,
+
+  // Biblioteca: só a digital do som (músicas analisadas por uma versão antiga).
+  print: songPrint,
 
   // Deck: o que ele precisa para desenhar, igualar o volume e sincronizar.
   async deck(buffer) {

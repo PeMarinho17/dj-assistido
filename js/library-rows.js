@@ -63,12 +63,13 @@ function nameCell(entry, match, showFile) {
 }
 
 // Só no iPad/PC: etiquetas (ou gênero) e quantas vezes tocou.
-function extraCell(entry, { meta, now }) {
+function extraCell(entry, { meta, heardToday, now }) {
   const div = document.createElement('div');
   div.className = 'track-extra';
   const about = (meta.tags?.length ? meta.tags : [entry.tags?.genre]).filter(Boolean).join(', ');
   if (about) div.append(cell('track-about', about));
-  if (meta.plays) div.append(cell('track-plays', `tocou ${meta.plays}×, ${dayLabel(meta.lastPlay, now)}`));
+  if (heardToday) div.append(cell('track-plays is-heard', 'já tocou hoje'));
+  else if (meta.plays) div.append(cell('track-plays', `tocou ${meta.plays}×, ${dayLabel(meta.lastPlay, now)}`));
   return div;
 }
 

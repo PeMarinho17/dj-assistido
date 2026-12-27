@@ -264,3 +264,12 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Página de apresentação em `conheca/`, com imagem para o link no WhatsApp
 - Decisão: nada de login nem cobrança ainda; depende do teste com pessoas e da plataforma escolhida
 - Antes de cobrar: outra hospedagem (o GitHub Pages não é para negócio) e autorização por escrito da rede de voz
+
+## Não repete música (12.0) ✅
+- Causa achada numa festa simulada (Auto DJ de verdade, decks de mentira): a fila montada à mão passava por cima da memória da noite. Repetia em 39 de 40 festas pondo músicas uma a uma, e em 40 de 40 pondo playlist
+- ✅ Um porteiro só (`#isRepeat`): automático, fila, playlist e troca passam por ele, e a que já está agendada é conferida de novo
+- ✅ Digital do som (`song-print.js`): reconhece a mesma música de outro site, com outro nome, volume ou silêncio no começo
+- Medido em 32 músicas reais: a mesma música difere em até 12% dos bits; músicas diferentes, em 46% ou mais. Corte em 30%
+- ✅ Acabaram as novas: avisa quando faltam 3, toca as últimas inteiras e não repete sozinho. "Pode repetir" e "Festa nova" são toques seus
+- ✅ Testes: `tests/no-repeat.test.mjs`, com 13 jeitos de mexer na festa
+- Decisão: remix e versão bem mais curta ou longa, com outro nome, contam como outra música
