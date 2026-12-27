@@ -9,7 +9,7 @@
 // Obs.: dentro do link do claude.ai o service worker é bloqueado; ele só
 // funciona quando o app está num endereço próprio (ex.: GitHub Pages).
 
-const VERSION = '1fc50b1074ff';
+const VERSION = '01d96cec0782';
 const FILES = [
   './',
   'index.html',
@@ -20,6 +20,7 @@ const FILES = [
   'css/four-decks.css',
   'css/icons.css',
   'css/library.css',
+  'css/mashup.css',
   'css/practice.css',
   'css/pro.css',
   'css/report.css',
@@ -105,6 +106,13 @@ const FILES = [
   'js/library.js',
   'js/loudness.js',
   'js/main.js',
+  'js/mashup-clip.js',
+  'js/mashup-dj.js',
+  'js/mashup-mix.js',
+  'js/mashup-plan.js',
+  'js/mashup-player.js',
+  'js/mashup-shows.js',
+  'js/mashup-view.js',
   'js/meters.js',
   'js/mix-choice.js',
   'js/mix-preview-card.js',

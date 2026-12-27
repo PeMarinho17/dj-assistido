@@ -458,6 +458,23 @@ export class Deck {
     }
   }
 
+  // Batida e voz em degraus (mashup-player.js): steps = [{ at (instante), levels: [batida, voz] }].
+  // Cada degrau acaba de subir exatamente no instante dele.
+  stepStems(initial, steps, ramp) {
+    this.stemsAutomated = true;
+    const pair = ([beat, voice]) => [beat, voice - beat];
+    [this.fullGain.gain, this.voiceGain.gain].forEach((param, i) => {
+      let last = pair(initial)[i];
+      param.cancelScheduledValues(this.ctx.currentTime);
+      param.setValueAtTime(last, this.ctx.currentTime);
+      for (const { at, levels } of steps) {
+        param.setValueAtTime(last, at - ramp);
+        last = pair(levels)[i];
+        param.linearRampToValueAtTime(last, at);
+      }
+    });
+  }
+
   releaseStems(stem = 'full') {
     this.stemsAutomated = false;
     this.setStem(stem);
@@ -477,6 +494,12 @@ export class Deck {
     this.stemsAutomated = false;
     this.stem = 'full';
     this.#applyStem();
+  }
+
+  // Recebe um pedaço de música já pronto (as convidadas do mashup, ver mashup-dj.js).
+  loadClip({ buffer, voiceTrack, name, file, bpm }) {
+    this.unload();
+    Object.assign(this, { buffer, voiceTrack, name, file, voiceCover: { from: 0, to: Infinity, done: true }, tempo: bpm ? { bpm } : null });
   }
 
   // O que está saindo deste deck, para quem copia um pedaço (sampler, rebobinar).

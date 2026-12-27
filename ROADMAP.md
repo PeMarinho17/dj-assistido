@@ -273,3 +273,11 @@ Legenda: ✅ feito · 🔜 próximo · 📋 planejado · ⚠️ limitado no iPad
 - ✅ Acabaram as novas: avisa quando faltam 3, toca as últimas inteiras e não repete sozinho. "Pode repetir" e "Festa nova" são toques seus
 - ✅ Testes: `tests/no-repeat.test.mjs`, com 13 jeitos de mexer na festa
 - Decisão: remix e versão bem mais curta ou longa, com outro nome, contam como outra música
+
+## Mashup em 4 decks (12.1) ✅
+- ✅ Cinco shows: Voz emprestada, Bate-boca, Conversa, Troca de corpo e Três em uma
+- ✅ Níveis Leve, Forte e Absurdo, "Fazer um agora" e mapa ao vivo de quem canta e quem dá a batida
+- ✅ O show fura a fila da separação de voz, e mede a velocidade do aparelho para escolher um que caiba
+- ✅ Escalação conferida pelo som separado (não só pelo palpite de onde tem voz)
+- Medido com músicas reais, gravando cada deck sozinho: sem buraco, uma voz por vez, 1 tempo de silêncio antes da volta
+- Falta: medir no iPad de verdade quantos shows cabem por música e quanto gasta de bateria

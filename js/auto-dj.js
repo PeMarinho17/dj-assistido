@@ -44,7 +44,8 @@ let mixCount = 0;   // número de cada plano preso (a prévia vê se mudou)
 export class AutoDj {
   // env: { ctx, decks: [A, B], crossfader, performer, library,
   //        loadIntoDeck(entry, label), entryIdOf(label), reference(), onMessage(text), taste, memory,
-  //        voices (a voz separada nas trocas, ver transition-voices.js) }
+  //        voices (a voz separada nas trocas, ver transition-voices.js),
+  //        mashup (os shows com 4 decks, ver mashup-dj.js; entra depois) }
   constructor(env) {
     this.env = env;
     this.enabled = false;
@@ -171,6 +172,7 @@ export class AutoDj {
     if (this.env.decks.some((d) => d.isPlaying)) return;
     this.env.memory.clear();
     this.again.clear();
+    this.env.mashup?.forget();
     this.repeatOk = false;
     this.roundCount = 0;
     this.energies = [];
@@ -508,6 +510,7 @@ export class AutoDj {
     const aligned = alignPlan(plan, this.current, next);
     const note = alignText(aligned.align);
     if (note) this.env.onMessage(note);
+    this.env.mashup?.clear(aligned.startTime);
     t.start(aligned, this.current, next, target);
     this.#unpin();
     this.ourTransition = { from: this.current, to: next, plan: aligned, name: next.name, fromId: currentId };
@@ -527,6 +530,7 @@ export class AutoDj {
   // do caminho. Nos últimos segundos para, para as contas não mudarem.
   #glide(secondsToPlan, meeting) {
     const deck = this.current;
+    if (this.env.mashup?.holds(deck)) return;   // no meio do mashup a velocidade não anda
     const goal = secondsToPlan < MEET_SECONDS ? meeting : 1;
     if (secondsToPlan < GLIDE_STOP_SECONDS) deck.glideTo(null);
     else if (deck.rate !== goal && deck.glideTarget !== goal) deck.glideTo(goal);

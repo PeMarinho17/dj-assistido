@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="css/assistant.css">
   <link rel="stylesheet" href="css/four-decks.css">
   <link rel="stylesheet" href="css/stems.css">
+  <link rel="stylesheet" href="css/mashup.css">
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -75,7 +76,7 @@
       <button class="btn home-feedback" type="button">Mandar opinião</button>
       <button class="btn home-legal" type="button">Termos e privacidade</button>
     </div>
-    <p class="app-version">Versão 27/12, nº 12.0. IA da voz: Ultimate Vocal Remover</p>
+    <p class="app-version">Versão 27/12, nº 12.1. IA da voz: Ultimate Vocal Remover</p>
   </div>
 
   <main class="app">
@@ -304,6 +305,12 @@
           </div>
           <p class="autodj-time"><span class="autodj-pos"></span><span class="autodj-left"></span></p>
         </div>
+        <!-- O show do mashup no ar: uma linha por deck (mashup-view.js) -->
+        <div class="mashup-map" hidden>
+          <p class="mashup-heading"><b class="mashup-title"></b><span class="mashup-about" role="status"></span></p>
+          <div class="mashup-lanes"></div>
+          <p class="mashup-legend">Em cima, a voz. Embaixo, a batida.</p>
+        </div>
         <div class="autodj-next">
           <div>
             <p class="autodj-plan" role="status"></p>
@@ -367,6 +374,7 @@
       <button class="btn btn-autodj-toggle" type="button" data-icon="play">Iniciar Auto DJ</button>
       <button class="btn btn-autodj-skip" type="button" data-icon="skip">Pular</button>
       <button class="btn btn-autodj-hold" type="button" data-icon="hold">Segurar</button>
+      <button class="btn btn-mashup" type="button" data-icon="mix">Mashup</button>
     </div>
   </section>
 

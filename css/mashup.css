@@ -1,0 +1,54 @@
+/* Mashup: o botão, o mapa do show (uma linha por deck) e os ajustes (mashup-view.js) */
+.autodj-controls .btn-mashup.is-on { box-shadow: inset 0 0 0 3px var(--deck-c); }
+.autodj-controls .btn-mashup.is-live { background: var(--deck-c); color: #07070a; }
+.autodj-controls { grid-template-columns: 2fr 1fr 1fr 1fr; }
+.autodj.is-running .autodj-controls { grid-template-columns: 1fr 1.5fr 1fr 1fr; }
+
+.mashup-map { display: grid; gap: 10px; }
+.mashup-map[hidden] { display: none; }
+.autodj.has-mashup :is(.autodj-next, .autodj-tip, .autodj-rate) { display: none; }
+.mashup-heading { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
+.mashup-title { font: 900 2.1rem/1 var(--display); font-stretch: 70%; }
+.mashup-about { color: var(--muted); }
+.mashup-lanes { display: grid; gap: 8px; }
+.mashup-lane { display: grid; grid-template-columns: 30px minmax(70px, 9rem) minmax(0, 1fr); align-items: center; gap: 10px; }
+.mashup-lane[data-deck="A"] { --deck-color: var(--deck-a); }
+.mashup-lane[data-deck="B"] { --deck-color: var(--deck-b); }
+.mashup-lane[data-deck="C"] { --deck-color: var(--deck-c); }
+.mashup-lane[data-deck="D"] { --deck-color: var(--deck-d); }
+.mashup-letter { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: var(--deck-color); color: #07070a; font-weight: 900; }
+.mashup-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; }
+.mashup-track { position: relative; height: 46px; border-radius: 8px; background: var(--panel); overflow: hidden; }
+/* Voz em cima (cheia); batida embaixo (em tempos, como o bumbo) */
+.mashup-voice, .mashup-beat { position: absolute; border-radius: 5px; opacity: 0.42; }
+.mashup-voice { top: 4px; height: 22px; background: var(--deck-color); }
+.mashup-voice.is-chop { background: repeating-linear-gradient(90deg, var(--deck-color) 0 5px, transparent 5px 8px); }
+.mashup-beat { bottom: 4px; height: 12px; background: repeating-linear-gradient(90deg, var(--deck-color) 0 7px, transparent 7px 11px); }
+.mashup-track .is-now { opacity: 1; }
+.mashup-head { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--on); }
+.mashup-legend { margin: 0; font-size: 0.86rem; color: var(--muted); }
+
+.mashup-levels { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0; }
+.mashup-level { display: grid; gap: 4px; align-content: start; justify-content: start; justify-items: start; min-height: 84px; padding: 12px 14px; text-align: left; white-space: normal; }
+.mashup-level b { font: 800 1.2rem/1 var(--display); font-stretch: 80%; }
+.mashup-level small { font-size: 0.86rem; line-height: 1.3; font-weight: 500; color: var(--muted); }
+.mashup-level.is-active { background: var(--on); color: var(--on-text); }
+.mashup-level.is-active small { color: #5a5163; }
+.mashup-sheet h3 { margin-top: 0; }
+.mashup-sheet p { margin: 0; line-height: 1.45; }
+.mashup-note { min-height: 1.45em; font-weight: 700; color: var(--warn); }
+.mashup-sheet .mashup-small { margin-top: 8px; font-size: 0.9rem; color: var(--muted); }
+
+@media (max-width: 700px), (max-height: 500px) {
+  .mashup-title { font-size: 1.7rem; }
+  .mashup-lane { grid-template-columns: 26px minmax(0, 1fr); gap: 4px 8px; }
+  .mashup-letter { width: 26px; height: 26px; }
+  .mashup-track { grid-column: 1 / -1; height: 40px; }
+  .mashup-voice { height: 18px; }
+  .mashup-level { min-height: 70px; padding: 10px; }
+}
+@media (max-width: 700px) {
+  .autodj-controls { grid-template-columns: 1fr 1fr 1fr; }
+  .autodj.is-running .autodj-controls { grid-template-columns: 0.8fr 1.1fr 1.05fr 1.05fr; gap: 6px; }
+  .autodj.is-running .autodj-controls .btn { padding: 0 2px; font-size: 1rem; font-stretch: 70%; gap: 4px; }
+}

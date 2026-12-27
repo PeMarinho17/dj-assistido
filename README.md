@@ -137,6 +137,13 @@ Abra http://localhost:8000
 | `js/auto-dj-words.js` | O plano do Auto DJ em palavras simples |
 | `js/transition-picture.js` | Desenho do volume das duas músicas na troca |
 | `js/night-memory.js` | O que já tocou hoje, para o Auto DJ não repetir |
+| `js/mashup-dj.js` | Diretor do mashup: escolhe a convidada, manda separar as vozes e põe o show no ar na frase certa |
+| `js/mashup-shows.js` | Os shows: quem canta e quem dá a batida em cada pedaço, e os níveis (Leve, Forte, Absurdo) |
+| `js/mashup-plan.js` | Contas: quem combina, que pedaço da convidada usar e onde o show cabe |
+| `js/mashup-clip.js` | Abre a convidada e guarda só o pedaço que vai tocar |
+| `js/mashup-mix.js` | Volumes das vozes e batidas, quem soa de verdade, e o respiro para trocar de voz |
+| `js/mashup-player.js` | Agenda o show no relógio do áudio (vozes, batidas, grave, eco, picote) |
+| `js/mashup-view.js` | Botão, ajustes e o mapa do mashup ao vivo |
 | `js/same-song.js` | Descobre se dois arquivos são a mesma música |
 | `js/set-brain.js` | Cérebro do set: arco de energia da noite, a melhor próxima (olhando também a seguinte) e o "Set pronto" |
 | `js/rehearsal.js` | Ensaio: prevê como cada opção de mistura vai soar (buraco, som oco, vozes brigando) e dá nota |
@@ -235,6 +242,19 @@ npm run offline
 
 Atualiza no `sw.js` a lista de arquivos e a versão que ficam guardadas para abrir sem
 internet. Se esquecer, o `npm test` avisa.
+
+## Mashup em 4 decks
+
+No Auto DJ, o botão **Mashup** liga os níveis Leve, Forte e Absurdo ("Fazer um agora" pede um já).
+No meio da música, o app separa voz e batida e traz convidadas nos decks C e D: a voz de uma vai
+para a batida da outra, as duas vozes respondem uma à outra, ou três músicas viram uma.
+
+- **Uma batida (com o grave) e uma voz por vez.** As trocas caem no silêncio entre as palavras.
+- **Tudo na frase**, no mesmo BPM e num tom que combina. Longe demais (mais de 10% de BPM) não entra.
+- **Sempre termina igual:** picote da voz, o grave some, um tempo de silêncio e a música volta inteira.
+- **Só convidada que ainda não tocou hoje**, no máximo 2 vezes por festa.
+- Depois de separar, o app ouve cada pedaço: quem está calada dá a vez, batida vazia é trocada, e sem jeito ele desiste.
+- O tamanho do show segue a velocidade do aparelho para separar vozes. Não deu tempo? A música segue normal.
 
 ## Técnicas de transição do Auto DJ
 

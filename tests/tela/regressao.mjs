@@ -1027,6 +1027,63 @@ await test('voz nas transições: afina só na hora, picota no ritmo e volta ao 
   check(await page.evaluate(() => dj.deckB.isPlaying && !dj.deckA.isPlaying), 'fim');
   await context.close();
 });
+await test('mashup: entra na frase, uma voz por vez, volta inteiro, e pular tira da frente', async () => {
+  const { context, page } = await openApp({ mode: 'easy' });
+  await page.setInputFiles('.autodj-empty .autodj-add-input', SONGS);
+  await allReady(page, 3);
+  await page.click('.btn-autodj-toggle');
+  await page.waitForFunction(() => dj.autoDj.preview && dj.autoDj.current.voice && dj.autoDj.nextDeck.voice, null, { timeout: 40000 });
+  // "Voz" de mentira, pronta na hora: aqui se testa o show, não a rede.
+  await page.evaluate(() => {
+    const { voiceMaker: maker, autoDj, mashup, ctx } = dj;
+    maker.prepare = (buffer) => {
+      if (maker.jobOf(buffer)?.done) return;
+      const track = ctx.createBuffer(1, buffer.length, buffer.sampleRate);
+      track.getChannelData(0).set(buffer.getChannelData(0).map((v) => v * 0.5));
+      maker.byBuffer.set(buffer, { id: 0, track, have: new Set(), count: 1, progress: 1, done: true, error: null });
+    };
+    for (const deck of autoDj.env.decks) {
+      const count = Math.ceil(deck.duration * 2);
+      deck.voice = { chances: new Array(count).fill(1), regions: [{ start: 0, end: deck.duration }] };
+    }
+    autoDj.setLength('full');
+    // Só a próxima serve de convidada, no mesmo tom.
+    const [now, next] = [autoDj.current, autoDj.nextDeck].map((d) => mashup.env.entryOf(d));
+    mashup.badGuests = new Set(dj.library.entries.filter((e) => e !== now && e !== next).map((e) => e.id));
+    next.summary = { ...next.summary, key: now.summary.key, keyIn: null };
+    Object.defineProperty(mashup, 'pace', { value: 0.05 });
+  });
+  await page.click('.btn-mashup');
+  await page.locator('.mashup-level').nth(1).click();
+  await page.click('.mashup-now');
+  await page.click('.mashup-close');
+  await page.waitForFunction(() => dj.mashup.isLive, null, { timeout: 60000, polling: 50 }).catch(async () => {
+    throw new Error(`não entrou: ${JSON.stringify(await page.evaluate(() => ({ note: dj.mashup.note, phase: dj.mashup.phase, limit: dj.autoDj.preview?.musicStart, pos: dj.autoDj.current.position, songs: dj.library.entries.map((e) => [e.name, e.summary.bpm, e.summary.key?.camelot, e.summary.duration]), pace: dj.mashup.pace, level: dj.mashup.level.id, first: dj.autoDj.enteredAt })))}`);
+  });
+  check(await page.locator('.mashup-map').isVisible() && await page.locator('.mashup-lane').count() === 2, 'mapa');
+  const state = () => page.evaluate(() => {
+    const { host, guest } = dj.mashup.show.cast;
+    const level = (deck) => { const full = deck.fullGain.gain.value; return { beat: full, voice: full + deck.voiceGain.gain.value }; };
+    const part = dj.mashup.show.parts.find((p) => dj.mashup.beat < p.to);
+    return { host: level(host.deck), guest: level(guest.deck), part, phase: (dj.mashup.show.start - host.deck.grid.firstBeat) / host.deck.grid.period - host.deck.grid.phraseOffset };
+  });
+  await page.waitForFunction(() => dj.mashup.beat > 3, null, { timeout: 60000, polling: 30 });
+  const s = await state();
+  check(near(s.phase / 16, Math.round(s.phase / 16), 0.01), { quando: 'fora da frase', s });
+  check(s.part.voice === 'guest' && s.host.voice < 0.05 && s.host.beat > 0.95 && s.guest.voice > 0.2 && s.guest.beat < 0.05, s);
+  await page.waitForFunction(() => !dj.mashup.isLive, null, { timeout: 60000, polling: 50 });
+  await page.waitForTimeout(600);
+  check(await page.evaluate(() => { const d = dj.autoDj.current; return d.isPlaying && near(d.fullGain.gain.value, 1) && near(d.voiceGain.gain.value, 0) && near(d.strip.bands.low.gain.value, 0); function near(a, b) { return Math.abs(a - b) < 0.02; } }), 'a música não voltou inteira');
+  check(await page.evaluate(() => dj.mashup.env.decks.every((d) => !d.buffer)), 'C e D não soltaram a memória');
+  // Outro show, e "Pular" no meio dele.
+  await page.evaluate(() => dj.mashup.now());
+  await page.waitForFunction(() => dj.mashup.isLive && dj.mashup.beat > 1, null, { timeout: 90000, polling: 50 });
+  await page.click('.btn-autodj-skip');
+  await page.waitForFunction(() => dj.autoDj.transition && !dj.mashup.isLive, null, { timeout: 10000 });
+  await page.waitForFunction(() => dj.autoDj.current === dj.deckB && !dj.performer.isRunning, null, { timeout: 90000 });
+  check(await page.evaluate(() => dj.deckB.isPlaying && dj.deckB.stem === 'full' && !dj.deckB.stemsAutomated), 'depois de pular');
+  await context.close();
+});
 await test('voz nas transições: o Auto DJ mistura e o botão desliga', async () => {
   const { context, page } = await openApp({ mode: 'easy' });
   await page.setInputFiles('.autodj-empty .autodj-add-input', SONGS);

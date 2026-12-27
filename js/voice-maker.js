@@ -25,13 +25,18 @@ export class VoiceMaker {
     this.ctx = ctx;
     this.onDownload = onDownload;
     this.byBuffer = new WeakMap();
-    this.running = new Map();   // id → { job, buffer, urgent: [pedaços], calm: [pedaços], busy }
+    this.running = new Map();   // id → { job, buffer, urgent, soon, calm: [pedaços] }
     this.nextId = 1;
     this.files = null;
     this.crew = [];             // { worker, task: { id, index, isCalm } ou null }
     this.idleTimer = 0;
+    this.calmHands = 1;         // Workers no que é só preparação (o mashup pede 2, ver mashup-dj.js)
+    this.pieceSeconds = null;   // quanto este aparelho leva em cada pedaço (média)
     this.broken = false;        // falhou uma vez: não insiste sozinho, só se você pedir
   }
+
+  // Dá para usar mais um Worker na preparação sem apertar o aparelho?
+  static spareHands() { return Math.max(1, crewSize() - 1); }
 
   jobOf(buffer) { return buffer ? this.byBuffer.get(buffer) ?? null : null; }
 
@@ -44,6 +49,7 @@ export class VoiceMaker {
     const run = this.#runOf(job, buffer);
     const started = this.crew.filter(({ task }) => task?.id === job.id).map(({ task }) => task.index);
     run.calm = [];
+    run.soon = [];
     run.urgent = piecesInOrder(buffer.length, Math.floor(startAt * buffer.sampleRate))
       .filter((index) => !job.have.has(index) && !started.includes(index));
     this.#work(crewSize());
@@ -51,16 +57,23 @@ export class VoiceMaker {
   }
 
   // Só o trecho (segundos), sem pressa: um Worker, e o que você pedir passa na frente.
-  prepare(buffer, from, to) {
+  // soon = vai ao ar já já (o show do mashup): passa na frente das outras preparações.
+  prepare(buffer, from, to, { soon = false } = {}) {
     if (this.broken || this.jobOf(buffer)?.error) return;
     const job = this.jobOf(buffer) ?? this.#newJob(buffer);
     const known = this.running.get(job.id);
-    const taken = (index) => job.have.has(index) || known?.urgent.includes(index) || known?.calm.includes(index)
+    if (soon && known) {   // o que já esperava com calma muda de fila
+      const wanted = piecesOf(buffer, from, to);
+      const moved = known.calm.filter((index) => wanted.includes(index));
+      known.calm = known.calm.filter((index) => !moved.includes(index));
+      known.soon.push(...moved);
+    }
+    const taken = (index) => job.have.has(index) || known?.urgent.includes(index) || known?.soon.includes(index) || known?.calm.includes(index)
       || this.crew.some(({ task }) => task?.id === job.id && task.index === index);
     const missing = piecesOf(buffer, from, to).filter((index) => !taken(index));
     if (!missing.length || job.error) return;
-    this.#runOf(job, buffer).calm.push(...missing);
-    this.#work(1);
+    this.#runOf(job, buffer)[soon ? 'soon' : 'calm'].push(...missing);
+    this.#work(this.calmHands);
   }
 
   // Em volta deste ponto (segundos), que trecho já tem a voz pronta?
@@ -77,6 +90,13 @@ export class VoiceMaker {
     return Boolean(cover) && cover.to >= Math.min(to, buffer.duration);
   }
 
+  // Quantos pedaços ainda faltam para este trecho ficar pronto?
+  missing(buffer, from, to) {
+    const job = this.jobOf(buffer);
+    if (job?.done) return 0;
+    return piecesOf(buffer, from, to).filter((index) => !job?.have.has(index)).length;
+  }
+
   // Trocaram a música antes de terminar: não gasta bateria à toa.
   cancel(buffer) {
     const job = this.jobOf(buffer);
@@ -86,7 +106,18 @@ export class VoiceMaker {
   }
 
   // Desiste do que era só preparação (o que você pediu continua).
-  forgetCalm() { for (const run of this.running.values()) run.calm = []; }
+  forgetCalm() { this.#forget('calm', 'soon'); }
+
+  // O show caiu: os pedaços dele não furam mais a fila.
+  forgetSoon() { this.#forget('soon'); }
+
+  #forget(...lists) {
+    for (const [id, run] of [...this.running]) {
+      for (const list of lists) run[list] = [];
+      const isBusy = this.crew.some(({ task }) => task?.id === id);
+      if (!isBusy && !run.urgent.length && !run.soon.length && !run.calm.length) this.#finish(id);
+    }
+  }
 
   dismiss() {
     for (const { worker } of this.crew) worker.terminate();
@@ -104,7 +135,7 @@ export class VoiceMaker {
   }
 
   #runOf(job, buffer) {
-    if (!this.running.has(job.id)) this.running.set(job.id, { job, buffer, urgent: [], calm: [] });
+    if (!this.running.has(job.id)) this.running.set(job.id, { job, buffer, urgent: [], soon: [], calm: [] });
     clearTimeout(this.idleTimer);
     return this.running.get(job.id);
   }
@@ -129,22 +160,24 @@ export class VoiceMaker {
     this.crew.push(member);
   }
 
-  // Primeiro o que tem pressa. O resto, só um Worker por vez: sobra aparelho para a música.
+  // Primeiro o que tem pressa. O resto, com calmHands Workers: sobra aparelho para a música.
   #feed(member) {
     if (member.task) return;
     const runs = [...this.running.values()];
     let run = runs.find(({ urgent }) => urgent.length);
     const isCalm = !run;
-    if (isCalm && !this.crew.some(({ task }) => task?.isCalm)) run = runs.find(({ calm }) => calm.length);
+    if (isCalm && this.crew.filter(({ task }) => task?.isCalm).length < this.calmHands) run = runs.find(({ soon }) => soon.length) ?? runs.find(({ calm }) => calm.length);
     if (!run) return;
     const { job, buffer } = run;
-    const index = (isCalm ? run.calm : run.urgent).shift();
-    member.task = { id: job.id, index, isCalm };
+    const index = (!isCalm ? run.urgent : run.soon.length ? run.soon : run.calm).shift();
+    member.task = { id: job.id, index, isCalm, since: performance.now() };
     const sides = [0, 1].map((side) => listenTo(buffer.getChannelData(Math.min(side, buffer.numberOfChannels - 1)), index));
     member.worker.postMessage({ id: job.id, index, left: sides[0], right: sides[1] }, sides.map((side) => side.buffer));
   }
 
   #receive(member, { id, index, start, left, right }) {
+    const seconds = (performance.now() - member.task.since) / 1000;
+    this.pieceSeconds = this.pieceSeconds === null ? seconds : this.pieceSeconds * 0.7 + seconds * 0.3;
     member.task = null;
     const run = this.running.get(id);
     if (run) {
@@ -159,7 +192,7 @@ export class VoiceMaker {
       job.progress = job.have.size / job.count;
       job.done = job.have.size === job.count;
       const isBusy = this.crew.some(({ task }) => task?.id === id);
-      if (job.done || (!run.urgent.length && !run.calm.length && !isBusy)) this.#finish(id);
+      if (job.done || (!run.urgent.length && !run.soon.length && !run.calm.length && !isBusy)) this.#finish(id);
     }
     this.crew.forEach((other) => this.#feed(other));
   }

@@ -86,6 +86,8 @@ import { openAssistant } from './assistant-view.js';
 import { createFourDecks } from './four-decks.js';
 import { VoiceMaker } from './voice-maker.js';
 import { createStemView } from './stem-view.js';
+import { MashupDj } from './mashup-dj.js';
+import { createMashupView } from './mashup-view.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -420,6 +422,24 @@ const autoDj = new AutoDj({
   voices: transitionVoices,
 });
 library.onPrint = (entry) => nightMemory.learn(entry);
+
+// --- Mashup (Auto DJ Pro) ---
+// As convidadas tocam em dois decks só dele (C e D), direto no master: o crossfader
+// continua sendo só do A e do B. Ver mashup-dj.js.
+const guestFx = new Map();
+const guestDecks = ['C', 'D'].map((label) => {
+  const deck = new Deck(ctx, master, label);
+  const fx = new SendFx(ctx, master);
+  deck.output.connect(fx.input);
+  guestFx.set(deck, fx);
+  return deck;
+});
+const mashup = new MashupDj({
+  ctx, autoDj, decks: guestDecks, fxOf: (deck) => guestFx.get(deck), maker: voiceMaker, voices: transitionVoices,
+  entryOf, gridOf: (id) => gridMemory.get(id),
+});
+autoDj.env.mashup = mashup;
+const mashupView = createMashupView(mashup, $('#autodj'), $('.mashup-map'));
 const autoDjView = createAutoDjView(autoDj, $('#autodj'), {
   keyText: deckKeyText,
   entryOf,
@@ -539,7 +559,7 @@ function addScratch(deck) {
 if (ctx.audioWorklet) {
   ctx.audioWorklet.addModule('js/keylock-worklet.js').then(() => {
     keylockReady = true;
-    allDecks.forEach(addKeylock);
+    [...allDecks, ...guestDecks].forEach(addKeylock);
   }).catch((error) => console.warn('Keylock indisponível', error));
   ctx.audioWorklet.addModule('js/scratch-worklet.js').then(() => {
     scratchReady = true;
@@ -1005,6 +1025,7 @@ startClock(CLOCK_MS, () => {
     rememberGrid(deck);
     if (!rememberCues(deck, deckEntryIds[deck.label], cueMemory)) showMessage('O aparelho não deixou guardar este cue: ele some ao fechar o app.');
   }
+  mashup.tick();   // antes: se você pediu para pular, o show sai da frente
   autoDj.tick();
   prepareVoices();
   observeHistory();
@@ -1041,6 +1062,7 @@ function renderLoop() {
     if (Math.abs(trim - deck.trimDb) > 0.01) deck.setTrimDb(trim);
   }
   autoDjView.update();
+  mashupView.render();
   mixCard.update();
   nowPlaying.render();
   stageLight.render();
@@ -1090,4 +1112,4 @@ if ('serviceWorker' in navigator) {
 
 // Para estudar e depurar: no console do navegador, digite "dj" e veja os objetos.
 // Ex.: dj.crossfader.inputA.gain.value mostra o ganho atual do lado A.
-window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, nightMemory, mixCard, trainer, sfx, sampler, taste, bassSwap, buildUp, four, voiceMaker, transitionVoices };
+window.dj = { analyzers: { deck: deckAnalyzer, library: libraryAnalyzer }, ctx, deckA, deckB, crossfader, autoTransition, library, autoDj, performer, cueBus, fxUnits, limiter, settings, recorder, playHistory, nightMemory, mixCard, trainer, sfx, sampler, taste, bassSwap, buildUp, four, voiceMaker, transitionVoices, mashup };
